@@ -52,7 +52,7 @@ export class BossFight {
   toothAt(i: number, bx = this.x, bz = this.z) { const a = this.yaw + (i % 4 - 1.5) * .3, d = lookDir(a, 0), low = i >= 4; return { x: bx + d.x * 5, y: low ? 1 : 3.5, z: bz + d.z * 5 }; }
   ray(o: V3, d: V3, max: number): BossHit | null { let b: BossHit | null = null; if (this.atk === BA.dying) return null; for (const p of this.parts()) { const px = p.x - o.x, py = p.y - o.y, pz = p.z - o.z, t = px * d.x + py * d.y + pz * d.z, q = px * px + py * py + pz * pz; if (q < p.r * p.r) { if (!b || b.t > 0) b = { t: 0, part: p }; continue; } if (t < 0 || t > max + p.r) continue; const e = q - t * t; if (e < p.r * p.r) { const th = t - Math.sqrt(p.r * p.r - e); if (th <= max && (!b || th < b.t)) b = { t: th, part: p }; } } return b; }
   near(x: number, y: number, z: number, r: number) { return this.parts().some(p => Math.hypot(p.x - x, p.y - y, p.z - z) < p.r + r); }
-  hit(h: BossHit, dmg: number, by: number, d: V3) { const p = h.part; if (this.atk === BA.dying || this.atk === BA.intro) return; if (p.id >= 10) return this.tooth(p.id - 10, dmg, by); this.take(dmg * p.k, by, p, p.k < .2, p.k > 1.3); void d; }
+  hit(h: BossHit, dmg: number, by: number, d: V3) { const p = h.part; if (this.atk === BA.dying || this.atk === BA.intro) return; if (p.id >= 10) return this.tooth(p.id - 10, dmg, by); this.take(dmg * p.k, by, p, p.k < .2, p.k > 1.3); }
   private take(d: number, by: number, p: { x: number; y: number; z: number }, armor: boolean, crit: boolean) {
     if (by >= 0 && (this.w.players.find(q => q.id === by)?.buff ?? 0) > 0) d *= 1.25; this.hp -= d; if (armor) this.w.fx(FX.armor, p.x, p.y, p.z, by); else this.w.fx(FX.bossHit, p.x, p.y + .6, p.z, d, by, crit ? 1 : 0); const f = this.hp / this.hpMax;
     if (this.hp <= 0) { this.hp = 0; this.set(BA.dying); this.rings = []; this.w.fx(FX.bossDead, this.x, this.y + 2, this.z, this.kind); return; } const ph = f > .66 ? 0 : f > .33 ? 1 : 2; if (ph > this.phase) this.next(ph);
@@ -72,9 +72,9 @@ export class BossFight {
   private walk(yaw: number, sp: number) { const f = lookDir(yaw, 0), A = this.w.level.arena; this.x += f.x * sp * DT; this.z += f.z * sp * DT; const dx = this.x - A.x, dz = this.z - A.z, d = Math.hypot(dx, dz); let out = false; if (d > A.r - 1.5) { this.x = A.x + dx / d * (A.r - 1.5); this.z = A.z + dz / d * (A.r - 1.5); out = true; } this.y += (floorAt(this.w.level, this.x, this.z, 1, this.y + 1.5) - this.y) * .2; return out; }
 
   tick() {
-    const w = this.w, p = this.target(); this.t += DT; const T = this.t;
+    const p = this.target(); this.t += DT; const T = this.t;
     if (this.atk === BA.dying) { if (T > 4.2 && !this.done) { this.done = true; this.onDead(); } return; } if (!p) { this.alone += DT; if (this.alone > 14) this.fled = true; } else this.alone = 0; if (this.atk === BA.intro) { this.aim(p, 3); this.aux = clamp(T / 1.5, 0, 1); if (T > 2.6) this.set(this.kind === 1 ? BA.sink : this.kind === 0 ? BA.walk : BA.idle); return; }
-    if (this.kind === 0) this.crab(p, T); else if (this.kind === 1) this.eel(p, T); else this.chair(p, T); void w;
+    if (this.kind === 0) this.crab(p, T); else if (this.kind === 1) this.eel(p, T); else this.chair(p, T);
   }
   private crab(p: Player | null, T: number) {
     const w = this.w, bare = this.phase === 2, d = p ? Math.hypot(p.mv.x - this.x, p.mv.z - this.z) : 99; this.ringsTick(8.5, 14, 11);
@@ -124,5 +124,5 @@ export class BossFight {
     }
     for (const q of w.up) { const a = q.mv.x - this.x, b = q.mv.z - this.z, l = Math.hypot(a, b) || 1; if (l < 6 && this.atk !== BA.inhale) w.knock(q, a / l * 1.5, 0, b / l * 1.5); }
   }
-  snap(): BossSnap { const g = this.rings[0]; void g; return { kind: this.kind, phase: this.phase, atk: this.atk, hp: this.hp / this.hpMax, t: this.t, x: this.x, y: this.y, z: this.z, yaw: this.yaw, tx: this.tx, tz: this.tz, aux: clamp(this.aux, 0, 1), bolts: this.bolts }; }
+  snap(): BossSnap { return { kind: this.kind, phase: this.phase, atk: this.atk, hp: this.hp / this.hpMax, t: this.t, x: this.x, y: this.y, z: this.z, yaw: this.yaw, tx: this.tx, tz: this.tz, aux: clamp(this.aux, 0, 1), bolts: this.bolts }; }
 }

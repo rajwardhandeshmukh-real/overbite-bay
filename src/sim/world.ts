@@ -1,8 +1,8 @@
 // The authoritative world. Runs only on the host (or in tests); never draws anything.
 import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, W, WEAPONS } from '../shared/content.ts';
-import { clamp, dist, distXZ, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
-import { buildLevel, CELL, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
+import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
+import { buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
 import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
 import { fishThink, newFish, type FishState } from './fish.ts';
@@ -23,7 +23,7 @@ export interface Player {
 export interface Shoal { sp: number; x: number; z: number; dir: number; t: number; claimed: number }
 
 const G = { stat: 1, player: 2, dyn: 4, held: 8 }, groups = (m: number, f: number) => (m << 16) | f;
-const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), GR_FLY = groups(G.held, 0), RAY_STATIC = groups(0xffff, G.stat);
+const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), RAY_STATIC = groups(0xffff, G.stat);
 export const MAX_FISH = 12, HIST = 32, REACH = 3.1;
 const PROPS: Record<number, { r: number; h: number; m: number; hp: number; box?: boolean; ball?: boolean; bounce: number }> = {
   [PROP.crate]: { r: .42, h: .42, m: 9, hp: 60, box: true, bounce: .1 }, [PROP.barrel]: { r: .36, h: .5, m: 12, hp: 22, bounce: .15 }, [PROP.ball]: { r: .42, h: .42, m: 1.2, hp: 999, ball: true, bounce: .86 }, [PROP.cooler]: { r: .42, h: .27, m: 7, hp: 999, box: true, bounce: .15 },
@@ -42,7 +42,7 @@ export class World {
   // ------------------------------------------------------------ island
   setLevel(isle: number) {
     this.boss = null; this.clearEnts(); for (const c of this.statics) this.phys.removeCollider(c, false); this.statics = []; const L = this.level = buildLevel(isle), H = new Float32Array((N + 1) * (N + 1)); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[i * (N + 1) + j] = L.h[j * (N + 1) + i]!;
-    this.statics.push(this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(.85).setCollisionGroups(GR_STATIC))); void CELL;
+    this.statics.push(this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(.85).setCollisionGroups(GR_STATIC)));
     for (const p of L.solids) { const d = p.k === 'box' ? RAPIER.ColliderDesc.cuboid(p.hx, p.hy, p.hz) : RAPIER.ColliderDesc.cylinder(p.hy, p.hx); this.statics.push(this.phys.createCollider(d.setTranslation(p.x, p.y, p.z).setRotation(qyaw(p.yaw)).setFriction(.7).setRestitution(.1).setCollisionGroups(GR_STATIC))); }
     for (const p of L.props) this.spawnProp(p.t, p.x, p.y + .5, p.z, true); this.shoals = []; for (let i = 0; i < 9; i++) this.shoals.push(this.newShoal()); for (const p of this.players) this.place(p); this.respawnQ = [];
   }
@@ -146,10 +146,11 @@ export class World {
     const e = this.find(p.carry); if (!e) { p.carry = 0; return; } const crew = e.carriers.length, d = lookDir(p.yaw, clamp(p.pitch + .1, -1.4, 1.45)); for (const id of [...e.carriers]) { const q = this.players.find(o => o.id === id); if (q) this.drop(q); }
     const sp = (4.5 + 15 * power) * clamp(1.25 - e.mass / (crew > 1 ? 150 : 70), .22, 1.1); this.vel(e, d.x * sp + p.mv.vx * .6, d.y * sp + 1.5 + Math.max(0, p.mv.vy * .4), d.z * sp + p.mv.vz * .6, true); this.spinUp(e, 5); e.thrown = { by: p.id, x: p.mv.x, z: p.mv.z, t: this.tick }; e.owner = p.id; this.fx(FX.toss, e.x, e.y, e.z, p.id, power);
   }
+  /** Alone, a really heavy fish sags until its belly drags. */
   private carryTick(p: Player) {
     const e = this.find(p.carry); if (!e?.body) { p.carry = 0; return; } const big = clamp(e.mass / (e.carriers.length > 1 ? 130 : 60), 0, .62); p.mv.mul = Math.min(p.mv.mul, 1 - big);
     const crew = e.carriers.map(id => this.players.find(q => q.id === id)).filter((q): q is Player => !!q); if (crew[0] !== p) return; let x = 0, y = 0, z = 0; for (const q of crew) { const d = lookDir(q.yaw, clamp(q.pitch, -.75, .7)), far = 1.15 + e.r + (e.mass > 26 ? .5 : 0); x += q.mv.x + d.x * far + Math.cos(q.yaw) * .18; y += q.mv.y + EYE - .42 + d.y * far - (e.mass > 26 ? .5 : 0); z += q.mv.z + d.z * far - Math.sin(q.yaw) * .18; } x /= crew.length; y /= crew.length; z /= crew.length;
-    const fl = floorAt(this.level, x, z, .1, p.mv.y + 1.2) + e.r; if (y < fl) y = fl; const dx = x - e.x, dy = y - e.y, dz = z - e.z, d = Math.hypot(dx, dy, dz); if (d > 5) { this.drop(p); return; } const k = Math.min(18, 26 / Math.max(1, d)); this.vel(e, clamp(dx * k, -20, 20) + p.mv.vx * .4, clamp(dy * k, -20, 20), clamp(dz * k, -20, 20) + p.mv.vz * .4, true);
+    const fl = floorAt(this.level, x, z, .1, p.mv.y + 1.2) + e.r, sag = crew.length > 1 ? 1 : clamp(1.35 - e.mass / 90, .25, 1); y = y < fl ? fl : fl + (y - fl) * sag; const dx = x - e.x, dy = y - e.y, dz = z - e.z, d = Math.hypot(dx, dy, dz); if (d > 5) { this.drop(p); return; } const k = Math.min(18, 26 / Math.max(1, d)); this.vel(e, clamp(dx * k, -20, 20) + p.mv.vx * .4, clamp(dy * k, -20, 20), clamp(dz * k, -20, 20) + p.mv.vz * .4, true);
     if (e.tail) { const v = e.tail.linvel(); e.tail.setLinvel({ x: v.x * .75 + p.mv.vx * .1, y: Math.min(v.y, 0) - .5, z: v.z * .75 + p.mv.vz * .1 }, true); } this.face(e, p.yaw + Math.PI / 2, 9);
     if (e.kind === EK.fish && !this.dead(e)) { e.data += DT; if (e.data > 2.2) { e.data = 0; this.drop(p); this.vel(e, this.rng.range(-3, 3), 6, this.rng.range(-3, 3), true); this.hurt(p, 3, 0, 2, 0); } }
   }
@@ -256,7 +257,6 @@ export class World {
     const f = p.fishing, M = p.mv, F = PF; return { id: p.id, flags: (p.downT > 0 ? F.fallen : 0) | (p.aiming ? F.aiming : 0) | (p.using ? F.using : 0) | (p.prev & BT.sprint && Math.hypot(M.vx, M.vz) > 5.5 ? F.sprint : 0) | (M.ground ? F.ground : 0) | (M.swim ? F.swim : 0) | (p.reloadT > 0 ? F.reload : 0) | (p.emote > 0 ? F.emote : 0) | (p.burn > 0 ? F.burning : 0) | (p.online ? 0 : F.away) | (p.shock > 0 ? F.shocked : 0) | (p.buff > 0 ? F.buff : 0), x: M.x, y: M.y, z: M.z, yaw: p.yaw, pitch: p.pitch, item: p.slot, hp: p.hp / 100, charge: p.charge, fs: f.st, hx: f.x, hy: f.y, hz: f.z, held: p.carry, tension: f.tension, prog: f.st === FS.fight ? clamp(1 - f.dist / f.dist0, 0, 1) : p.downT > 0 ? clamp(p.reviveT / 1.6, 0, 1) : 0 };
   }
   entSnap(e: Ent): ESnap { return { id: e.id, kind: e.kind, sub: e.sub, flags: e.flags | (e.wet > 0 ? EF.wet : 0), size: e.size, hp: e.max > 0 ? clamp(e.hp / e.max, 0, 1) : 0, bx: e.bx, by: e.by, x: e.x, y: e.y, z: e.z, q: e.q }; }
-  asleepColl() { return GR_FLY; }
 }
 /** Send a fish out of the sea in a high arc that comes down on land near a player. */
 export function launchTo(w: World, e: Ent, p: Player, k: number) {
@@ -264,4 +264,3 @@ export function launchTo(w: World, e: Ent, p: Player, k: number) {
   for (let i = 0; i < 26; i++) { const a = w.rng.range(-1.3, 1.3), r = w.rng.range(1.8, 5.5), c = Math.cos(a), s = Math.sin(a), dx = (ax * c - az * s) / al, dz = (ax * s + az * c) / al, x = p.mv.x + dx * r, z = p.mv.z + dz * r, f = floorAt(L, x, z, .2, p.mv.y + 1); const sc = (f > .55 ? 2 : -2) - Math.abs(f - p.mv.y) * .4 + w.rng.next() * .5; if (sc > best.s) best = { x, z, s: sc }; }
   const top = Math.max(e.y + 3, p.mv.y + 5.4 + k * 3.4), vy = Math.sqrt(2 * GRAV * (top - e.y)), land = floorAt(L, best.x, best.z, .2, p.mv.y + 1) + .3, T = vy / GRAV + Math.sqrt(2 * Math.max(.5, top - land) / GRAV); w.vel(e, (best.x - e.x) / T, vy, (best.z - e.z) / T, true); w.spinUp(e, 6); e.fish!.mode = 0; e.fish!.t = 0; e.fish!.dazed = T + .7; e.owner = p.id; e.air = .1;
 }
-void distXZ; void clamp;

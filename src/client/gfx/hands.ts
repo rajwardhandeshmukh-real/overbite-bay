@@ -12,7 +12,7 @@ const HIP: P5[] = [[.3, -.3, -.5, .5, -.1], [.36, -.2, -.62, .05, 1.15], [.21, -
 const ADS: P5[] = [[.3, -.3, -.5, .5, -.1], [.42, -.02, -.4, -.5, 1.0], [0, -.125, -.46, 0, 0], [0, -.137, -.36, 0, 0], [0, -.215, -.4, 0, 0], [0, -.15, -.22, 0, 0], [.28, -.25, -.55, .1, .2]];
 const KICK = [0, 0, 1.5, .42, 2.2, 2.4, 0];
 function armGeo(w: Wear, s: number): Geo { const g = new Geo(.02); g.push({ rx: -Math.PI / 2, y: 0 }); hand(g, 0, 0, 0, s, w.skin); g.pop(); g.tex(TX.skin, .3).tube([[0, 0, .03, .034], [0, 0, .12, .037], [0, 0, .3, .046], [0, 0, .42, .05]], 9, w.skin); if (s < 0) g.tex(TX.metal, .2).cyl(.043, .043, .024, 12, '#2b2b33', { z: .1, rx: Math.PI / 2 }).cyl(.024, .024, .012, 12, '#ffce4a', { y: .042, z: .1 }).box(.004, .003, .018, '#2b2b33', { y: .05, z: .094 }, 0); g.tex(TX.cloth, .25).tube([[0, 0, .37, .066], [0, 0, .5, .072], [0, 0, .75, .08]], 10, w.top).cyl(.07, .07, .022, 11, shade(w.top, 1.12), { z: .375, rx: Math.PI / 2 }); return g; }
-const Z = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), Q = new THREE.Quaternion(), E = new THREE.Euler();
+const Z = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), Q = new THREE.Quaternion();
 export class Hands {
   root = new THREE.Group(); hold = new THREE.Group(); L: THREE.Mesh; R: THREE.Mesh; mat = surf({ fp: true, wet: false }); rodM: Mat; item = -1; want = -1; rodI = 0; lure = -1; sw = 1; mv: THREE.Mesh | null = null; at: [number, number, number] = [0, 0, 0]; len = 0; left: [number, number, number] | null = null; muzzle = new THREE.Vector3(); ads = 0; kz = 0; kv = 0; kr = 0; krv = 0; roll = 0; ph = 0; swayX = 0; swayY = 0; act = 9; actK = 0; dip = 0; dv = 0; wasG = true; t = 0; spin = 0; tip = new THREE.Vector3(); chg = 0; run = 0; bob: THREE.Mesh | null = null;
   constructor(w: Wear) { this.rodM = surf({ fp: true, bend: true, wet: false }); this.rodM.u.uWave.value = 0; this.L = this.mk(armGeo(w, -1)); this.R = this.mk(armGeo(w, 1)); this.root.add(this.hold, this.L, this.R); }
@@ -46,4 +46,3 @@ export class Hands {
   muzzleWorld(o: THREE.Vector3) { this.hold.updateWorldMatrix(true, false); return o.copy(this.muzzle).applyMatrix4(this.hold.matrixWorld); }
   dispose() { this.root.traverse(o => (o as THREE.Mesh).geometry?.dispose()); this.mat.dispose(); this.rodM.dispose(); this.root.removeFromParent(); }
 }
-void E;

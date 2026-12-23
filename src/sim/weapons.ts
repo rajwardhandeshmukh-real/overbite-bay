@@ -1,7 +1,7 @@
 // Everything in slots 2 to 7. Shots are tested against where fish were on the shooter's screen.
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BT, DT, EK, FX, PROJ, STYLE, TICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
-import { clamp, dist, lookDir, type V3 } from '../shared/math.ts';
+import { BT, DT, EK, FX, PROJ, STYLE, upgDmg, W, WEAPONS } from '../shared/content.ts';
+import { clamp, lookDir, type V3 } from '../shared/math.ts';
 import type { Ent, Player, World } from './world.ts';
 
 export function weaponTick(w: World, p: Player, buttons: number, down: number, up: number): void {
@@ -45,4 +45,3 @@ function lob(w: World, p: Player, k: number) {
   const o = w.eye(p), d = lookDir(p.yaw, clamp(p.pitch + .14, -1.5, 1.5)), sp = 7 + 17 * k, e = w.mk(EK.proj, PROJ.fizz, o.x + d.x * .6, o.y + d.y * .6, o.z + d.z * .6, .14); p.ammo[W.fizz]!--; p.cd = WEAPONS[W.fizz]!.rate; e.owner = p.id; e.ttl = 2.1; e.size = upgDmg(w.levels[W.fizz]!); e.mass = 1;
   e.body = w.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(e.x, e.y, e.z).setCcdEnabled(true).setAngularDamping(1)); e.col = w.phys.createCollider(RAPIER.ColliderDesc.capsule(.1, .09).setMass(.8).setRestitution(.42).setFriction(.6).setCollisionGroups((8 << 16) | 1), e.body); e.body.setLinvel({ x: d.x * sp + p.mv.vx * .5, y: d.y * sp + 1, z: d.z * sp + p.mv.vz * .5 }, true); e.body.setAngvel({ x: 9, y: 2, z: 7 }, true); w.fx(FX.fizz, e.x, e.y, e.z, p.id);
 }
-void TICK; void dist;

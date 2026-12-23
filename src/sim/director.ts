@@ -21,7 +21,7 @@ export class Director {
   }
   private apply() { this.w.owned = [...this.run.weapons]; this.w.levels = [...this.run.levels]; }
   private pay(n: number) { this.run.coins += n; this.dirty = true; this.saveT = Math.min(this.saveT || 9, 2); }
-  private sell(e: Ent, by: number) { const s = this.w.level.spots.find(o => o.id === 'scale')!, v = e.kind === EK.prop ? 400 : fishPrice(e.sub, e.size, (e.flags & EF.gilded) !== 0, e.mult); this.pay(v); this.run.earned += v; const p = this.w.players.find(q => q.id === by); if (p) { p.stats.earned += v; p.stats.best = Math.max(p.stats.best, v); } this.w.fx(FX.sell, s.x, s.y + 1.6, s.z, v, e.mult, by); this.goal('sell', 1); this.goal('earn', v); void PROP; }
+  private sell(e: Ent, by: number) { const s = this.w.level.spots.find(o => o.id === 'scale')!, v = e.kind === EK.prop ? 400 : fishPrice(e.sub, e.size, (e.flags & EF.gilded) !== 0, e.mult); this.pay(v); this.run.earned += v; const p = this.w.players.find(q => q.id === by); if (p) { p.stats.earned += v; p.stats.best = Math.max(p.stats.best, v); } this.w.fx(FX.sell, s.x, s.y + 1.6, s.z, v, e.mult, by); this.goal('sell', 1); this.goal('earn', v); }
 
   // ------------------------------------------------------------ quests
   get quest() { return QUESTS[this.run.quest] ?? null; }

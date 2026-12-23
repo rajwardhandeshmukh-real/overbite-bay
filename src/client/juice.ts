@@ -6,7 +6,7 @@ import type { WorldView } from './gfx/view.ts';
 import * as THREE from 'three';
 export interface Voice { hurt(d: number): void; hit(crit: boolean, kill: boolean): void; trick(name: string, mul: number): void; toast(text: string, cls?: string, ms?: number): void; bite(): void; dry(): void; travel(to: number): void; dentures(n: number): void }
 type T3 = [number, number, number];
-const R = (a = 1) => (Math.random() - .5) * 2 * a, m = new THREE.Vector3(), DUST = ['#efdcb4', '#a98a62', '#6a5c60'], LEAF = ['#8fc04a', '#c9883a', '#a5503a'];
+const R = (a = 1) => (Math.random() - .5) * 2 * a, m = new THREE.Vector3(), DUST = ['#efdcb4', '#a98a62', '#6a5c60'];
 const money = (n: number) => '$' + Math.round(n).toLocaleString('en-US');
 let clangT = 0;
 export function juice(f: number[], me: number, wv: WorldView, hud: Voice, name: (id: number) => string) {
@@ -57,4 +57,4 @@ export function juice(f: number[], me: number, wv: WorldView, hud: Voice, name: 
   function puffs(n: number, p: { x: number; y: number; z: number }, col: string, s: number) { for (let i = 0; i < n * k; i++) P.add(p.x + R(.04), p.y + R(.04), p.z + R(.04), { c: col, s: s * .5, s1: s * (1.6 + Math.random()), life: .5 + Math.random() * .5, a: .42, drag: 2, g: -.8, v: [R(.7), .4 + Math.random() * .5, R(.7)] }); }
 }
 function fishNear(wv: WorldView, x: number, y: number, z: number) { let b = null, bd = 3; for (const f of wv.fish.values()) { const d = Math.hypot(f.x - x, f.y - y, f.z - z); if (d < bd) { bd = d; b = f; } } return b; }
-void EK; void LEAF;
+void EK; 

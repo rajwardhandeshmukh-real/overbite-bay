@@ -1,4 +1,0 @@
-import { start, sleep } from './drive.mjs';
-const g = await start('look'); await sleep(1500); await g.shot('title'); await g.click('Play solo'); await sleep(400); await g.shot('first'); await g.click('Skip it'); await sleep(900); await g.shot('night');
-await g.click('Open the diner'); await sleep(2500); await g.shot('shift1'); await sleep(400); console.log(JSON.stringify(await g.page.evaluate(() => ({ stats: app.stats, phase: app.phase })))); 
-await g.page.evaluate(() => { app.sceneCam = 0; }); await sleep(300); await g.shot('r0-front'); await g.page.evaluate(() => { app.sceneCam = 1; }); await sleep(300); await g.shot('r0-side'); await g.page.evaluate(() => { app.sceneCam = 2; }); await sleep(300); await g.shot('r0-kitchen'); console.log(await g.mem()); console.log([...new Set(g.errors)].slice(0, 8).map(e => e.slice(0, 600))); await g.stop();

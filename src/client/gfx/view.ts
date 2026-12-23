@@ -1,6 +1,6 @@
 // Draws whatever the game says is true right now: people, fish, things, giants, lines, warnings and your own two hands.
 import * as THREE from 'three';
-import { AI, EF, EK, FS, HATS, NPCS, PCOLORS, PF, PROJ, PROP, SPECIES } from '../../shared/content.ts';
+import { AI, EF, EK, FS, NPCS, PCOLORS, PF, PROJ, PROP, SPECIES } from '../../shared/content.ts';
 import { clamp, lerp, smooth, wrapAngle, yawTo, type V3 } from '../../shared/math.ts';
 import { EYE } from '../../shared/move.ts';
 import { groundAt, type Level } from '../../shared/terrain.ts';
@@ -8,7 +8,7 @@ import { BA } from '../../sim/bosses.ts';
 import type { GameClient, View } from '../../net/client.ts';
 import type { BossSnap, ESnap, Look, PSnap } from '../../net/protocol.ts';
 import { bobber, projGeo } from './gear.ts';
-import { FishBody, star } from './fish.ts';
+import { FishBody } from './fish.ts';
 import { Beams, Marks, Particles, Pops, PT, Shadows } from './fx.ts';
 import { Geo } from './geo.ts';
 import { makeGiant, type Giant } from './giants.ts';
@@ -21,13 +21,13 @@ import type { Glow, Stage } from './stage.ts';
 type T3 = [number, number, number];
 interface FV { b: FishBody; x: number; y: number; z: number; sp: number; ph: number; leg: number; jaw: number; puff: number; flash: number; fr: T3; sq: number; sv: number; seen: number; bx: number; by: number; drip: number; wing: number; dead: boolean; born: number }
 interface PV { p: Person; key: string; tag: HTMLElement; name: HTMLElement; bar: HTMLElement; x: number; z: number }
-const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), rand = (a = 1) => (Math.random() - .5) * 2 * a;
-const RED: T3 = [1, .16, .1], CYAN: T3 = [.4, .85, 1], LINE: T3 = [.85, .9, .95];
+const v = new THREE.Vector3(), w = new THREE.Vector3(), rand = (a = 1) => (Math.random() - .5) * 2 * a;
+const RED: T3 = [1, .16, .1], LINE: T3 = [.85, .9, .95];
 export class WorldView {
   st: Stage; P = new Particles(); B = new Beams(); M = new Marks(); S = new Shadows(); pops: Pops; hands: Hands; own: Person; ownKey = ''; people = new Map<number, PV>(); npcs: { p: Person; i: number; yaw: number; talk: number; y0: number }[] = []; fish = new Map<number, FV>(); things = new Map<number, { o: THREE.Object3D; kind: number; sub: number; seen: number; x: number; y: number; z: number; t: number }>(); bobs = new Map<number, { o: THREE.Mesh; lure: number }>(); giant: Giant | null = null; giantK = -1; giantHit = 0; free = new Map<number, FishBody[]>(); root = new THREE.Group(); tags: HTMLElement; bang: THREE.Mesh; frame = 0; lk = '';
   trauma = 0; shakeK = 1; kp = 0; kv = 0; roll = 0; dip = 0; dv = 0; wasG = true; bobT = 0; fovK = 0; downK = 0; eye = new THREE.Vector3(); t = 0; hidden = false; hpBars = true; needle = 0; nv = 0; nw = 0; bellT = 9; reel: { t: number; r: number[] } | null = null; lever = 0; boatGo = 0; lyaw = 0; lpitch = 0; swingT = 9; swingK = 1; geos = new Map<string, THREE.BufferGeometry>(); held: Glow[] = []; freecam = false; stepT = 0;
   constructor(st: Stage, pops: HTMLElement, tags: HTMLElement) {
-    this.st = st; this.pops = new Pops(pops); this.tags = tags; const wear = lookWear({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 }, 0); this.hands = new Hands(wear); this.own = new Person(wear, true); st.cam.add(this.hands.root); st.scene.add(this.root, this.own.root, this.P.o, this.B.o, this.M.o, this.S.o); this.bang = mesh(new Geo(.04).lathe([[.09, 0], [.17, .5], [.13, .58], [0, .6]], 10, '#ffd24a', { y: .25 }).ball(.12, 1, '#ffd24a'), goldMat()); this.bang.visible = false; this.root.add(this.bang); void star;
+    this.st = st; this.pops = new Pops(pops); this.tags = tags; const wear = lookWear({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 }, 0); this.hands = new Hands(wear); this.own = new Person(wear, true); st.cam.add(this.hands.root); st.scene.add(this.root, this.own.root, this.P.o, this.B.o, this.M.o, this.S.o); this.bang = mesh(new Geo(.04).lathe([[.09, 0], [.17, .5], [.13, .58], [0, .6]], 10, '#ffd24a', { y: .25 }).ball(.12, 1, '#ffd24a'), goldMat()); this.bang.visible = false; this.root.add(this.bang);
   }
   // ---- changing places and people
   /** New island: new locals, nothing left over. */
@@ -70,7 +70,7 @@ export class WorldView {
       if (s.id === c.id || s.flags & PF.away) continue; const inf = meta.players.find(p => p.id === s.id); if (!inf) continue; seen.add(s.id); const key = `${inf.skin}.${inf.shirt}.${inf.tie}.${inf.hat}`; let o = this.people.get(s.id); if (o && o.key !== key) { this.drop(s.id, o); o = undefined; } if (!o) { const tag = document.createElement('div'), name = document.createElement('b'), bar = document.createElement('i'), wrap = document.createElement('span'); tag.className = 'tag'; tag.style.setProperty('--c', PCOLORS[s.id]!); wrap.append(bar); tag.append(name, wrap); this.tags.append(tag); const p = new Person(lookWear(inf, s.id)); this.root.add(p.root); o = { p, key, tag, name, bar, x: s.x, z: s.z }; this.people.set(s.id, o); }
       const p = o.p, d = Math.hypot(s.x - this.eye.x, s.z - this.eye.z), k = dt > 0 ? Math.min(1, dt * 12) : 0; p.st.vx = lerp(p.st.vx, dt > 0 ? (s.x - o.x) / dt : 0, k); p.st.vz = lerp(p.st.vz, dt > 0 ? (s.z - o.z) / dt : 0, k); if (Math.hypot(p.st.vx, p.st.vz) > 30) p.st.vx = p.st.vz = 0; o.x = s.x; o.z = s.z; Object.assign(p.st, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, ground: (s.flags & PF.ground) !== 0, swim: (s.flags & PF.swim) !== 0, down: (s.flags & PF.fallen) !== 0, item: s.item, rod: inf.rod, aim: (s.flags & PF.aiming) !== 0, charge: s.charge, fs: s.fs, tension: s.tension, carry: s.held ? 1 : 0, reload: (s.flags & PF.reload) !== 0, emote: (s.flags & PF.emote) !== 0, shocked: (s.flags & PF.shocked) !== 0 }); p.root.visible = this.inView(s.x, s.y + 1, s.z, 3); p.update(dt, d); p.mesh.castShadow = d < 34; if (d < 12) this.st.push(s.x, s.y, s.z, .85); if (s.flags & PF.burning && Math.random() < dt * 24) this.flame(s.x + rand(.25), s.y + Math.random() * 1.2, s.z + rand(.25), .4);
       v.set(s.x, s.y + (s.flags & PF.fallen ? .9 : 2.12), s.z).project(this.st.cam); const on = v.z < 1 && Math.abs(v.x) < 1.1 && d < 60 && !this.freecam; o.tag.style.display = on ? '' : 'none'; if (on) { const nm = s.flags & PF.fallen ? `Help ${inf.name}!` : inf.name; if (o.name.textContent !== nm) o.name.textContent = nm; o.tag.classList.toggle('sos', (s.flags & PF.fallen) !== 0); o.bar.style.width = `${Math.round((s.flags & PF.fallen ? s.prog : s.hp) * 100)}%`; o.tag.style.transform = `translate(${((v.x * .5 + .5) * innerWidth).toFixed(1)}px,${((-v.y * .5 + .5) * innerHeight).toFixed(1)}px) translate(-50%,-100%) scale(${clamp(1.15 - d / 70, .6, 1).toFixed(2)})`; }
-    } for (const [i, o] of this.people) if (!seen.has(i)) this.drop(i, o); void me;
+    } for (const [i, o] of this.people) if (!seen.has(i)) this.drop(i, o);
   }
   inView(x: number, y: number, z: number, r: number) { if (Math.hypot(x - this.eye.x, z - this.eye.z) < r + 6) return true; v.set(x, y, z).applyMatrix4(this.st.cam.matrixWorldInverse); const c = this.st.cam, t = Math.tan(c.fov * Math.PI / 360) * 1.15; return -v.z > -r && Math.abs(v.x) < -v.z * t * c.aspect + r * 1.5; }
   private locals(c: GameClient, V: View, dt: number) {
@@ -78,11 +78,11 @@ export class WorldView {
   }
   /** Set by the app: is the story person waiting for us? */
   wants: (c: GameClient) => boolean = () => false;
-  private shoal(c: GameClient, V: View) { const s = c.snaps[c.snaps.length - 1]; if (!s) return; for (const h of s.shoals) { const S = SPECIES[h.sp]!, n = S.big ? 1 : S.len > .85 ? 3 : 4, L = Math.max(.75, S.len * 1.25); for (let i = 0; i < n; i++) { const a = h.dir + Math.sin(this.t * .6 + i * 2.1 + h.x) * .35, o = i ? .55 + i * .28 : 0, k = i * 2.3 + this.t * .22; this.S.put(h.x + Math.cos(k) * o * L, h.z + Math.sin(k) * o * L, a, L * (1 - i * .08), .62); } } void V; }
+  private shoal(c: GameClient, V: View) { const s = c.snaps[c.snaps.length - 1]; if (!s) return; for (const h of s.shoals) { const S = SPECIES[h.sp]!, n = S.big ? 1 : S.len > .85 ? 3 : 4, L = Math.max(.75, S.len * 1.25); for (let i = 0; i < n; i++) { const a = h.dir + Math.sin(this.t * .6 + i * 2.1 + h.x) * .35, o = i ? .55 + i * .28 : 0, k = i * 2.3 + this.t * .22; this.S.put(h.x + Math.cos(k) * o * L, h.z + Math.sin(k) * o * L, a, L * (1 - i * .08), .62); } } }
 
   // ------------------------------------------------------------ fish and things
   private ents(c: GameClient, V: View, dt: number) {
-    for (const e of V.ents) { if (e.kind === EK.fish) this.aFish(e, dt); else this.aThing(e, dt); } for (const [i, f] of this.fish) if (f.seen !== this.frame) this.putBack(i, f); for (const [i, o] of this.things) if (o.seen !== this.frame) { o.o.removeFromParent(); this.things.delete(i); } void c;
+    for (const e of V.ents) { if (e.kind === EK.fish) this.aFish(e, dt); else this.aThing(e, dt); } for (const [i, f] of this.fish) if (f.seen !== this.frame) this.putBack(i, f); for (const [i, o] of this.things) if (o.seen !== this.frame) { o.o.removeFromParent(); this.things.delete(i); }
   }
   private aFish(e: ESnap, dt: number) {
     const S = SPECIES[e.sub]!, gild = (e.flags & EF.gilded) !== 0; let f = this.fish.get(e.id); if (f && (f.b.sp !== e.sub || f.b.gilded !== gild)) { this.putBack(e.id, f); f = undefined; } if (!f) { const b = this.free.get(e.sub * 2 + (gild ? 1 : 0))?.pop() ?? new FishBody(e.sub, gild); f = { b, x: e.x, y: e.y, z: e.z, sp: 0, ph: Math.random() * 6, leg: 0, jaw: 0, puff: 0, flash: 0, fr: [1, 1, 1], sq: 0, sv: 0, seen: 0, bx: 0, by: 0, drip: 0, wing: 0, dead: false, born: this.t }; b.m.u.uFade.value = 0; this.root.add(b.o); this.fish.set(e.id, f); }
@@ -115,7 +115,7 @@ export class WorldView {
       if (p.fs < FS.fly || p.flags & PF.away || p.item !== 0) continue; live.add(p.id); if (p.id === c.id) this.hands.tipWorld(v); else { const o = this.who(p.id); if (!o) continue; o.tipWorld(v); } const a = { x: v.x, y: v.y, z: v.z }, fight = p.fs === FS.fight, h = { x: p.hx, y: p.hy, z: p.hz }, lure = c.meta!.players.find(q => q.id === p.id)?.lure ?? 0; let b = this.bobs.get(p.id); if (!b || b.lure !== lure) { b?.o.removeFromParent(); b = { o: mesh(this.geo('b' + lure, () => bobber(lure))), lure }; this.root.add(b.o); this.bobs.set(p.id, b); } b.o.visible = !fight; b.o.position.set(h.x, h.y + (p.fs === FS.fly ? 0 : .02), h.z); b.o.scale.setScalar(1.6); b.o.rotation.set(Math.sin(this.t * 2.1) * .16, 0, Math.cos(this.t * 1.7) * .16); if (p.fs === FS.bite) b.o.position.y -= .1 + Math.abs(Math.sin(this.t * 13)) * .2;
       const d = Math.hypot(a.x - h.x, a.y - h.y, a.z - h.z), sag = fight ? lerp(.5, 0, clamp(p.tension * 2, 0, 1)) : p.fs === FS.fly ? d * .05 : p.fs === FS.bite ? .15 : Math.min(d * .13, 1.9), n = 18, l: V3[] = [], sing = fight ? p.tension * .035 : 0; for (let i = 0; i <= n; i++) { const u = i / n, k = Math.sin(u * Math.PI); l.push({ x: lerp(a.x, h.x, u) + Math.sin(this.t * 60 + u * 9) * sing * k, y: Math.max(lerp(a.y, h.y, u) - k * sag, -.4), z: lerp(a.z, h.z, u) + Math.cos(this.t * 57 + u * 8) * sing * k }); } const T = clamp((p.tension - .55) / .45, 0, 1); this.B.line(l, .006, .006, fight ? [lerp(LINE[0], 1, T), lerp(LINE[1], .2, T), lerp(LINE[2], .12, T)] : LINE, fight ? .95 : .75);
       if (fight) { if (h.y < .5) { const s = Math.atan2(h.z - p.z, h.x - p.x); this.S.put(h.x, h.z, s + Math.sin(this.t * 9) * .7, 1.9 + p.tension * .6, .8); } if (Math.random() < dt * (7 + p.tension * 16)) { this.P.add(h.x + rand(.5), Math.max(h.y, 0) + .05, h.z + rand(.5), { k: PT.drop, c: '#eafaff', s: .13, life: .6, g: 11, st: .06, v: [rand(2.4), 2.5 + Math.random() * 3.5, rand(2.4)] }); if (Math.random() < .35) this.st.ripple(h.x, h.z, 1.2); } } else if (p.fs === FS.bite && Math.random() < dt * 14) { this.st.ripple(h.x, h.z, 1); this.P.add(h.x, .05, h.z, { k: PT.drop, c: '#eafaff', s: .09, life: .4, g: 11, v: [rand(1.2), 2.5, rand(1.2)] }); }
-    } for (const [i, b] of this.bobs) if (!live.has(i)) { b.o.removeFromParent(); this.bobs.delete(i); } void me;
+    } for (const [i, b] of this.bobs) if (!live.has(i)) { b.o.removeFromParent(); this.bobs.delete(i); }
   }
 
   // ------------------------------------------------------------ giants
@@ -137,4 +137,3 @@ export class WorldView {
     const got = c.meta!.dentures[L.isle] ?? 0; V.dentures.forEach((o, i) => { const on = !(got & 1 << i); if (o.visible !== on) o.visible = on; if (!on) return; const d = Math.hypot(o.position.x - this.eye.x, o.position.z - this.eye.z), a = Math.sin(this.t * 1.3 + i) > .1 && d < 26, n = a ? Math.abs(Math.sin(this.t * 24)) : 0, T = o.userData.t as THREE.Object3D, l = o.userData.l as THREE.Object3D; T.position.y = .5 + n * .06 + Math.sin(this.t * 2 + i) * .03; l.position.y = .42 - n * .02 + Math.sin(this.t * 2 + i) * .03; T.rotation.y = l.rotation.y = this.t * .8 + i; if (Math.random() < dt * 1.6 && d < 40) this.P.add(o.position.x + rand(.35), o.position.y + .5 + rand(.25), o.position.z + rand(.35), { k: PT.star, c: '#fff6c9', s: .16, s1: 0, life: .7, add: .8, hot: 1.5 }); });
   }
 }
-void HATS; void q; void CYAN;
