@@ -1,4 +1,5 @@
 // Ties everything together: the game loop, hosting and joining, saving, and the title screen.
+import { Pace } from './pace.ts';
 import * as THREE from 'three';
 import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, STYLES } from '../shared/content.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
@@ -39,12 +40,12 @@ const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
-  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; private fresh = false; private v1 = new THREE.Vector3();
+  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; private fresh = false; private v1 = new THREE.Vector3();
 
   async boot() {
     $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
     this.stage = new Stage($('c') as HTMLCanvasElement); this.thumbs = new Thumbs(this.stage); tidy(); this.wv = new WorldView(this.stage, $('pops'), $('tags')); this.wv.wants = c => { const M = c.meta!, q = QUESTS[M.quest]; return !!q && q.isle === M.isle && M.step !== 1; }; this.ctl = new Controls($('c') as HTMLCanvasElement, this.s); this.hud = new Hud($('hud'), this); this.menus = new Menus(this, $('ui')); await initPhysics(); tidy();
-    const c = this.ctl; c.onFirst = () => this.snd.start(); c.onPause = () => this.pause(); c.onNav = d => { if (this.menus.open) this.menus.nav(d); }; c.onSlot = () => this.snd.ui('swap'); addEventListener('resize', () => this.resize()); addEventListener('keydown', e => { if (e.code === 'Escape' && this.menus.open && !c.capture && !e.repeat) { e.preventDefault(); this.menus.goBack(); } });
+    const c = this.ctl; c.onFirst = () => this.snd.start(); c.onPause = () => this.pause(); c.onNav = d => { if (this.menus.open) this.menus.nav(d); }; c.onSlot = () => this.snd.ui('swap'); addEventListener('resize', () => this.resize()); addEventListener('keydown', e => { if (e.code === 'Escape' && this.menus.open && !c.capture && !e.repeat && performance.now() - this.pausedAt > 200) { e.preventDefault(); this.menus.goBack(); } });
     this.settingsChanged(false); this.castTitle(); this.toTitle(); $('boot').remove(); if (sv.status === 'recovered') this.menus.message('Your save was repaired', 'The save file was damaged, so the game opened the spare copy it keeps. At most, the last minute or two is missing.'); else if (sv.status === 'damaged') this.menus.message('Your save could not be read', 'Both copies of the save file were damaged, so this is a fresh start.');
     this.last = this.lastRaf = performance.now(); const raf = (t: number) => { requestAnimationFrame(raf); this.frame(t); }; requestAnimationFrame(raf); setInterval(() => { if (performance.now() - this.lastRaf > 60) this.simulate(performance.now()); }, 15); // keeps hosting when the window is hidden
   }
@@ -110,14 +111,14 @@ class App implements Game {
   // ---- commands from the menus
   say(m: ClientMsg) { this.client?.say(m); } kick(id: number) { this.hostG?.kick(id); } lock(on: boolean) { this.hostG?.setLocked(on); }
   resume() { if (!this.client) return this.toTitle(); this.menus.hide(); this.ctl.setPlaying(true); this.mute = ACT; }
-  pause() { if (!this.client || this.menus.open) return; this.snd.ui('back'); this.over('pause'); }
+  pause() { if (!this.client || this.menus.open) return; this.pausedAt = performance.now(); this.snd.ui('back'); this.over('pause'); }
 
   // ---- things the host tells us
   private meta(m: Meta, first: boolean) {
     const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons];
     if (m.isle !== this.isle) {
       this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
-      if (first && this.fresh) setTimeout(() => { if (this.client === c) this.hud.toast(`Walk with ${(['fwd', 'left', 'back', 'right'] as const).map(a => this.hud.k(a)).join(' ')}, look with the mouse`, 'tip', 6500); }, 4300); this.last = performance.now();
+      if (first && this.fresh) setTimeout(() => { if (this.client === c) this.hud.toast(this.ctl.padUsed ? 'Left stick walks, press it to run. Right stick looks' : `Walk with ${(['fwd', 'left', 'back', 'right'] as const).map(a => this.hud.k(a)).join(' ')}, look with the mouse`, 'tip', 6500); }, 4300); this.last = performance.now();
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
   private effect(f: number[]) {
@@ -136,7 +137,7 @@ class App implements Game {
   }
   scripted: ((i: ReturnType<Controls['take']>) => ReturnType<Controls['take']> | null) | null = null;
   frame(now: number) {
-    if (now - this.last2 < 1000 / 60 - 1.6) return; const real = now - this.last2; this.last2 = now; this.lastRaf = performance.now(); const raw = Math.min(.1, real / 1000); this.time += raw; this.ctl.poll(raw); this.measure(real); this.simulate(performance.now()); const c = this.client, view = c?.meta && c.level && c.id >= 0 && this.isle === c.meta.isle ? c.view(Math.min(1, this.acc / DT)) : null; let dt = raw; if (this.freeze > 0) { this.freeze -= raw; dt = raw * .08; }
+    if (!this.pace.due(now)) return; const real = now - this.last2; this.last2 = now; this.lastRaf = performance.now(); const raw = Math.min(.1, real / 1000); this.time += raw; this.ctl.poll(raw); this.measure(real); this.simulate(performance.now()); const c = this.client, view = c?.meta && c.level && c.id >= 0 && this.isle === c.meta.isle ? c.view(Math.min(1, this.acc / DT)) : null; let dt = raw; if (this.freeze > 0) { this.freeze -= raw; dt = raw * .08; }
     if (c && view) this.gameView(c, view, dt, raw); else if (!c) this.titleView(raw); this.stats.calls = this.stage.info.calls; this.stats.tris = this.stage.info.tris;
   }
   private gameView(c: GameClient, V: View, dt: number, raw: number) {

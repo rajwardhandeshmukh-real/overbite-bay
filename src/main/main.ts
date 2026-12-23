@@ -103,10 +103,9 @@ function createWindow(): void {
   wc.on('before-input-event', (e, input) => {
     if (input.type !== 'keyDown') return;
     const k = input.key.toLowerCase();
-    // F11 everywhere, Ctrl+Cmd+F on a Mac. Reload and zoom shortcuts are swallowed.
+    // F11 everywhere, Ctrl+Cmd+F on a Mac. Reload and zoom shortcuts are swallowed. Ctrl alone is left to the game: it can be the Run key.
     if (input.key === 'F11' || (isMac && input.meta && input.control && k === 'f')) { w.setFullScreen(!w.isFullScreen()); e.preventDefault(); }
-    else if (input.key === 'F5' || ((input.control || input.meta) && ['r', '+', '-', '=', '0', 'p'].includes(k))) e.preventDefault();
-    else if (!isMac && input.control && k === 'w') e.preventDefault(); // Ctrl can be a movement key
+    else if (input.key === 'F5' || (isMac && input.meta && ['r', '+', '-', '=', '0', 'p'].includes(k))) e.preventDefault();
   });
   let crashes = 0;
   wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit' && ++crashes <= 2) wc.reload(); });

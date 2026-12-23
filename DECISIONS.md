@@ -1,7 +1,42 @@
 # Decisions
 
-Made without asking, as requested.
+Made without asking, as requested. Newest game first; the notes for the first game, Skyhook Diner, are at the bottom.
 
+# Overbite Bay (version 2)
+
+## What to make
+- The request was to copy the Steam game *How to Fish* exactly. That game's name, characters, art, islands, writing and music belong to its makers, so this is an original game of the same kind instead: first-person physics fishing with weapons, trick shots, jobs and giants, for one to four players.
+- Nothing was taken from that game. Things specific to it were avoided on purpose, such as its characters, its giant pufferfish and its island layouts.
+- Skyhook Diner was not thrown away. It is in git under the tag `skyhook-diner`, and its zips are in `release/old-skyhook-diner`.
+
+## W and S
+- They really were reversed in Skyhook Diner. One rule for "forward" is now written down in `src/shared/move.ts`, and a test presses the real keys in the real app and checks which way you go, in two directions, with the camera, and with a controller.
+
+## Look and sound
+- Every model, texture, tune and sound effect is still made in code. No downloads and no online generators.
+- Fish bend as they swim and flop as two joined bodies, so a caught fish behaves like a fish and not like a box.
+- Music is louder by default than before (70%), because it was easy to miss.
+
+## Rules of play
+- The crew shares money, rods, bait and weapons. Each player picks which rod and bait to carry.
+- Going down costs a little money and a few seconds, never progress.
+- Heavy fish can be dragged alone, slowly. Two people carry them properly.
+- Running up the beach does not land a fish any faster than standing still: the line has to be reeled in.
+- The slot machine uses game money only, and pays back a little less than it takes.
+- E acts on what you look at most squarely, so a ball at someone's feet does not stop you talking to them.
+
+## Online
+- Joining tries three times by itself. The free service that introduces the two computers sometimes loses a message, and that used to look like a blocked network.
+- What a host learns about you is different in every room, so nobody can use it to pose as you somewhere else.
+- Numbers sent by a host are limited before they reach the screen, so a cheating host cannot freeze a friend's game.
+- Removing a player also works while they are away, and keeps them out of that room.
+
+## Memory and speed
+- The page asks the browser engine to tidy up after each island is loaded. That lowered memory in play from about 164 MB of script data to 94 MB.
+- If the graphics driver resets, the game repaints its textures and carries on.
+- My own programs stayed capped at 1.5 GB. Two full copies of this bigger game do not fit under that, so online play was tested with one full copy and one no-graphics robot player, over the real internet connection.
+
+# Skyhook Diner (version 1)
 ## Machine safety
 - The Mac (8 GB, M2) was already using about 5.5 GB before work started, so my own processes are capped at 1.5 GB instead of 3 GB. "GB" here means what Activity Monitor shows (1024-based).
 - `guard.sh` counts resident memory. That counts memory shared between processes more than once, so its figures are on the high side.

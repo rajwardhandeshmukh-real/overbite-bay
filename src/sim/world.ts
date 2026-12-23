@@ -140,7 +140,7 @@ export class World {
   }
 
   // ------------------------------------------------------------ carrying
-  canGrab(e: Ent) { return (e.kind === EK.prop || (e.kind === EK.fish && (this.dead(e) || (e.mass < 12.5 && e.fish!.mode === 0)))) && !(e.flags & EF.held && e.mass < 26); }
+  canGrab(e: Ent) { return (e.kind === EK.prop || (e.kind === EK.fish && (this.dead(e) || SPECIES[e.sub]!.ai === AI.flop))) && !(e.flags & EF.held && e.mass < 26); }
   /** How squarely a player looks at a thing: 1 is dead on. */
   private gaze(p: Player, e: V3) { const o = this.eye(p), d = lookDir(p.yaw, p.pitch), x = e.x - o.x, y = e.y - o.y, z = e.z - o.z; return (x * d.x + y * d.y + z * d.z) / Math.max(.2, Math.hypot(x, y, z)); }
   grabTarget(p: Player): Ent | null { const o = this.eye(p), d = lookDir(p.yaw, p.pitch); let b: Ent | null = null, bs = -1; for (const e of this.ents) { if (!this.canGrab(e)) continue; const dx = e.x - o.x, dy = e.y - o.y, dz = e.z - o.z, l = Math.hypot(dx, dy, dz); if (l > REACH + e.r + e.half * .6) continue; const dot = (dx * d.x + dy * d.y + dz * d.z) / Math.max(.2, l), s = dot - l * .09 + (e.kind === EK.fish ? .06 : 0); if ((dot > .72 || l < 1.5 && dot > .3) && s > bs) { bs = s; b = e; } } return b; }
