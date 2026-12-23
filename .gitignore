@@ -1,0 +1,8 @@
+node_modules/
+.cache/
+.guard/
+.tools/
+.test/
+dist/
+release/
+*.log

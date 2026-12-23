@@ -1,0 +1,59 @@
+// Usage: node scripts/package.mjs mac-arm64 | mac-x64 | windows     (one per run, on purpose)
+import { packager } from '@electron/packager';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs'; import path from 'node:path';
+const T = {
+  'mac-arm64': { platform: 'darwin', arch: 'arm64', zip: 'SkyhookDiner-Mac-AppleSilicon' },
+  'mac-x64': { platform: 'darwin', arch: 'x64', zip: 'SkyhookDiner-Mac-Intel' },
+  windows: { platform: 'win32', arch: 'x64', zip: 'SkyhookDiner-Windows' },
+}[process.argv[2]];
+if (!T) { console.error('pick mac-arm64, mac-x64 or windows'); process.exit(2); }
+const noZip = process.argv.includes('--no-zip');
+const root = process.cwd(), pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const run = (c, a) => execFileSync(c, a, { stdio: ['ignore', 'pipe', 'inherit'] }).toString();
+const stage = path.join(root, '.cache/stage'), out = path.join(root, '.cache/out'), rel = path.join(root, 'release');
+fs.rmSync(stage, { recursive: true, force: true }); fs.rmSync(out, { recursive: true, force: true });
+fs.mkdirSync(stage, { recursive: true }); fs.mkdirSync(rel, { recursive: true });
+fs.cpSync('dist', path.join(stage, 'dist'), { recursive: true });
+fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, author: pkg.author, main: pkg.main }));
+const mac = T.platform === 'darwin';
+const [dir] = await packager({
+  dir: stage, out, name: 'Skyhook Diner', platform: T.platform, arch: T.arch, electronVersion: pkg.devDependencies.electron,
+  executableName: mac ? undefined : 'SkyhookDiner', asar: true, prune: false, overwrite: true, quiet: true,
+  icon: path.join(root, 'build', mac ? 'icon.icns' : 'icon.ico'), tmpdir: path.join(root, '.cache/tmp'), download: { cacheRoot: path.join(root, '.cache/electron') },
+  appBundleId: 'game.skyhookdiner.app', appCategoryType: 'public.app-category.games', appCopyright: 'Skyhook Diner', darwinDarkModeSupport: true,
+  extendInfo: { NSLocalNetworkUsageDescription: 'Lets you play with friends on the same network.', LSMinimumSystemVersion: '13.0' },
+  win32metadata: { CompanyName: 'Skyhook Diner', FileDescription: 'Skyhook Diner', ProductName: 'Skyhook Diner', InternalName: 'SkyhookDiner', OriginalFilename: 'SkyhookDiner.exe' },
+});
+fs.rmSync(stage, { recursive: true, force: true });
+const folder = path.join(out, T.zip); fs.renameSync(dir, folder);
+for (const f of ['version', 'LICENSE']) fs.rmSync(path.join(folder, f), { force: true });
+let trimmed = 0;
+if (mac) {
+  const app = path.join(folder, 'Skyhook Diner.app'), C = path.join(app, 'Contents');
+  for (const d of [path.join(C, 'Resources'), path.join(C, 'Frameworks/Electron Framework.framework/Versions/A/Resources')])
+    for (const f of fs.readdirSync(d)) if (f.endsWith('.lproj') && f !== 'en.lproj') { fs.rmSync(path.join(d, f), { recursive: true }); trimmed++; }
+  run('xattr', ['-cr', app]);
+  // Sign from the inside out, after every change to the bundle.
+  const F = path.join(C, 'Frameworks'), sign = p => run('codesign', ['--force', '--sign', '-', '--timestamp=none', p]);
+  const EF = path.join(F, 'Electron Framework.framework/Versions/A');
+  for (const f of fs.readdirSync(path.join(EF, 'Libraries')).filter(f => f.endsWith('.dylib'))) sign(path.join(EF, 'Libraries', f));
+  const helpers = path.join(EF, 'Helpers'); if (fs.existsSync(helpers)) for (const f of fs.readdirSync(helpers)) sign(path.join(helpers, f));
+  for (const f of fs.readdirSync(F).filter(f => f.endsWith('.framework'))) {
+    const ship = path.join(F, f, 'Versions/A/Resources/ShipIt'); if (fs.existsSync(ship)) sign(ship); sign(path.join(F, f));
+  }
+  for (const f of fs.readdirSync(F).filter(f => f.endsWith('.app'))) sign(path.join(F, f));
+  sign(app); run('codesign', ['--verify', '--deep', '--strict', app]); console.log('signature verified');
+} else {
+  for (const f of fs.readdirSync(path.join(folder, 'locales'))) if (f !== 'en-US.pak') { fs.rmSync(path.join(folder, 'locales', f)); trimmed++; }
+}
+console.log(`removed ${trimmed} language files`);
+fs.copyFileSync(`scripts/HOW_TO_PLAY-${mac ? 'mac' : 'windows'}.txt`, path.join(folder, 'HOW_TO_PLAY.txt'));
+if (!noZip) {
+  const zip = path.join(rel, T.zip + '.zip'); fs.rmSync(zip, { force: true });
+  if (mac) run('ditto', ['-c', '-k', '--norsrc', '--noextattr', '--keepParent', folder, zip]);
+  else execFileSync('zip', ['-qr9', zip, T.zip], { cwd: out });
+  console.log(path.basename(zip), (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB');
+}
+if (T.arch === process.arch && mac) { const keep = path.join(rel, 'Skyhook Diner.app'); fs.rmSync(keep, { recursive: true, force: true }); fs.renameSync(path.join(folder, 'Skyhook Diner.app'), keep); }
+fs.rmSync(out, { recursive: true, force: true }); fs.rmSync(path.join(root, '.cache/tmp'), { recursive: true, force: true });

@@ -1,0 +1,79 @@
+#!/bin/bash
+# Memory / disk guard for the Skyhook Diner build.
+#   guard.sh status            print the numbers
+#   guard.sh check             print, and stop OUR processes if a limit is passed (exit 1)
+#   guard.sh watch [seconds]   keep checking until stopped
+#   guard.sh run -- cmd ...    check, run cmd, watch it every second while it runs
+#   guard.sh register PID      mark a background process as ours
+#   guard.sh stop-all          stop everything of ours
+# "Ours" = registered pids (pid + start time must match), their descendants, and any
+# process whose executable lives inside this folder (it was empty when work started).
+# Nothing else is ever signalled.
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+STATE="$ROOT/.guard"; mkdir -p "$STATE"
+PIDS="$STATE/pids"; touch "$PIDS"
+OWN_LIMIT_MB="${GUARD_OWN_MB:-$(cat "$STATE/own_limit_mb" 2>/dev/null || echo 3072)}"
+TOTAL_LIMIT_MB="${GUARD_TOTAL_MB:-7168}"
+MIN_DISK_GB=6
+PROJECT_LIMIT_MB=3072
+
+start_of() { ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' '_' ; }
+
+own_table() { # prints: pid rss_kb command
+  local roots=""
+  while IFS='|' read -r pid st; do
+    [ -n "$pid" ] && [ "$(start_of "$pid")" = "$st" ] && roots="$roots $pid"
+  done < "$PIDS"
+  ps -axo pid=,ppid=,rss=,comm= | ROOTDIR="$ROOT/" ROOTS="$roots" SELF="$$" awk '
+    BEGIN{ n=split(ENVIRON["ROOTS"],r," "); for(i=1;i<=n;i++) own[r[i]]=1; dir=ENVIRON["ROOTDIR"] }
+    { p=$1; pp[p]=$2; rss[p]=$3; c=$0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/,"",c); cmd[p]=c; ids[++k]=p
+      if (index(c,dir)==1) own[p]=1 }
+    END{ do { ch=0; for(i=1;i<=k;i++){ p=ids[i]; if(!(p in own) && (pp[p] in own)){ own[p]=1; ch=1 } } } while(ch)
+      for(i=1;i<=k;i++){ p=ids[i]; if((p in own) && p!=ENVIRON["SELF"]) print p, rss[p], cmd[p] } }'
+}
+own_mb()   { own_table | awk '{s+=$2} END{printf "%d", s/1024}'; }
+total_mb() { vm_stat | awk '/page size of/{for(i=1;i<=NF;i++) if($i=="of") ps=$(i+1)}
+  /^Pages active/{a=$3} /^Pages wired/{w=$4} /occupied by compressor/{c=$5}
+  END{printf "%d", (a+w+c)*ps/1048576}'; }
+disk_gb()  { df -g "$ROOT" | awk 'NR==2{print $4}'; }
+
+peak() { # name value
+  local f="$STATE/peak_$1"; local old; old=$(cat "$f" 2>/dev/null || echo 0)
+  [ "$2" -gt "$old" ] && echo "$2" > "$f"; return 0; }
+
+stop_ours() { # everything of ours except caffeinate unless "all"
+  local list; list=$(own_table | { [ "$1" = all ] && cat || grep -v 'caffeinate$'; } | awk '{print $1}')
+  [ -z "$list" ] && return
+  kill -TERM $list 2>/dev/null; sleep 2
+  for p in $list; do ps -p "$p" >/dev/null 2>&1 && kill -KILL "$p" 2>/dev/null; done
+}
+
+report() { OWN=$(own_mb); TOT=$(total_mb); DSK=$(disk_gb); peak own "$OWN"; peak total "$TOT"; }
+line() { echo "[guard $(date +%H:%M:%S)] ours ${OWN}MB/${OWN_LIMIT_MB}MB  mac ${TOT}MB/${TOTAL_LIMIT_MB}MB  disk free ${DSK}GB"; }
+enforce() {
+  report
+  if [ "$OWN" -gt "$OWN_LIMIT_MB" ] || [ "$TOT" -gt "$TOTAL_LIMIT_MB" ]; then
+    line; echo "[guard] LIMIT PASSED - stopping our processes:"; own_table
+    { line; echo STOPPED; own_table; } >> "$STATE/incidents.log"
+    stop_ours; return 1
+  fi
+  if [ "$DSK" -lt "$MIN_DISK_GB" ]; then line; echo "[guard] under ${MIN_DISK_GB}GB free disk"; stop_ours; return 1; fi
+  return 0
+}
+register() { echo "$1|$(start_of "$1")" >> "$PIDS"; }
+
+case "${1:-status}" in
+  status) report; line; own_table; echo "peaks: ours $(cat "$STATE/peak_own")MB  mac $(cat "$STATE/peak_total")MB  project $(du -sm "$ROOT" | cut -f1)MB" ;;
+  check)  enforce && line || exit 1
+          P=$(du -sm "$ROOT" | cut -f1); [ "$P" -gt "$PROJECT_LIMIT_MB" ] && { echo "[guard] project is ${P}MB"; exit 1; }; exit 0 ;;
+  watch)  while enforce; do sleep "${2:-2}"; done; exit 1 ;;
+  register) register "$2" ;;
+  stop-all) stop_ours all; : > "$PIDS"; report; line ;;
+  run) shift; [ "$1" = "--" ] && shift
+    enforce || exit 1; line
+    export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}"
+    "$@" & CHILD=$!; register $CHILD
+    while kill -0 $CHILD 2>/dev/null; do enforce || { wait $CHILD 2>/dev/null; exit 99; }; sleep 1; done
+    wait $CHILD; RC=$?; echo "[guard] exit $RC, peaks: ours $(cat "$STATE/peak_own")MB mac $(cat "$STATE/peak_total")MB"; exit $RC ;;
+  *) echo "unknown command"; exit 2 ;;
+esac

@@ -1,0 +1,23 @@
+{
+  "name": "skyhook-diner",
+  "productName": "Skyhook Diner",
+  "version": "1.0.0",
+  "description": "A co-op game about retired kitchen appliances fishing the clouds.",
+  "author": "Skyhook Diner",
+  "private": true,
+  "main": "dist/main.cjs",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "@electron/packager": "20.3.1",
+    "@types/node": "26.6.12",
+    "@types/three": "0.188.0",
+    "electron": "45.8.2",
+    "esbuild": "0.28.2",
+    "peerjs": "1.5.5",
+    "playwright-core": "1.66.1",
+    "three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.5"
+  }
+}
