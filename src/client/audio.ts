@@ -83,7 +83,7 @@ export class Sound {
       case FX.playerFall: { P(() => { this.tone({ f: 1100, to: 220, dur: 1.1, v: .2, type: 'sine', vib: 24, vibF: 8 }); this.hiss({ f: 900, to: 300, t: 1, dur: .3, v: .25 }); }, 3, mine ? 1 : .15); break; }
       case FX.playerBack: P(() => { this.clang(500, .3, .1); this.chord([60, 67], .2, .1, .08); }, 1.5, mine ? .7 : 0); break;
       case FX.playerHit: P(() => { this.thud(.5, 130); this.boing(210, .16); }, 1.2, mine ? .8 : 0); break;
-      case FX.strikeWarn: P(() => { this.tone({ f: 1400, to: 2100, dur: .5, v: .06, type: 'sine', vib: 60, vibF: 30, a: .2 }); }, 1.6); break;
+      case FX.strikeWarn: P(() => { this.tone({ f: 1400, to: 2100, dur: .5, v: .13, type: 'sine', vib: 60, vibF: 30, a: .12 }); }, 1.6); break;
       case FX.strike: P(() => { this.hiss({ f: 5000, to: 300, dur: .22, v: .8, q: .3 }); this.tone({ f: 95, to: 26, t: .03, dur: .9, v: .6 }); this.hiss({ f: 260, to: 70, t: .1, dur: 1.3, v: .4, q: .4 }); }, 3.5, .2); break;
       case FX.gustWarn: this.tone({ f: 520, to: 780, dur: .7, v: .09, type: 'sine', a: .25, vib: 12, vibF: 6 }); this.tone({ f: 655, to: 975, dur: .7, v: .06, type: 'sine', a: .25, vib: 12, vibF: 6 }); break;
       case FX.gust: this.hiss({ f: 300, to: 900, dur: 1.4, v: .3, q: .9, a: .5 }); break;
