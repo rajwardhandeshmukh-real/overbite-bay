@@ -70,6 +70,14 @@ case "${1:-status}" in
   register) register "$2" ;;
   stop-all) stop_ours all; : > "$PIDS"; report; line ;;
   run) shift; [ "$1" = "--" ] && shift
+    # One heavy job at a time: later ones wait their turn. A job started from inside another one does not wait.
+    if [ -z "${GUARD_HELD:-}" ]; then
+      N=0; until mkdir "$STATE/lock" 2>/dev/null; do
+        H=$(cat "$STATE/lock/pid" 2>/dev/null); if [ -n "$H" ] && ! kill -0 "$H" 2>/dev/null; then rm -f "$STATE/lock/pid"; rmdir "$STATE/lock" 2>/dev/null; continue; fi
+        [ $N -eq 0 ] && echo "[guard] waiting for job $H"; N=$((N+1)); [ $N -gt 900 ] && { echo "[guard] waited 15 minutes, giving up"; exit 98; }; sleep 1
+      done
+      echo $$ > "$STATE/lock/pid"; trap 'rm -f "$STATE/lock/pid"; rmdir "$STATE/lock" 2>/dev/null' EXIT; export GUARD_HELD=$$
+    fi
     enforce || exit 1; line
     export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}"
     "$@" & CHILD=$!; register $CHILD

@@ -10,8 +10,8 @@ import { TX } from './textures.ts';
 export const GRASS = [{ lo: '#4f8f2c', hi: '#b5d84a', dry: '#d9cf62', h: .4 }, { lo: '#33562a', hi: '#8fa63f', dry: '#c08a3a', h: .5 }, { lo: '#3b3436', hi: '#8a5a4a', dry: '#c2603a', h: .36 }] as const;
 const GROUND = [
   { lay: [TX.sand, TX.grass, TX.dirt, TX.rock], tint: ['#f6dfa6', '#86b740', '#d9b27c', '#c9b195'], s: [.24, .34, .3, .13] },
-  { lay: [TX.sand, TX.grass, TX.dirt, TX.rock], tint: ['#c4b494', '#5d7a3c', '#77705c', '#96938f'], s: [.24, .34, .3, .13] },
-  { lay: [TX.sand, TX.grass, TX.basalt, TX.basalt], tint: ['#524d50', '#6a5a4c', '#55525a', '#6b6668'], s: [.24, .34, .16, .12] },
+  { lay: [TX.sand, TX.grass, TX.dirt, TX.rock], tint: ['#d6c6a2', '#6b8a44', '#a48d69', '#a8a39c'], s: [.24, .34, .3, .13] },
+  { lay: [TX.sand, TX.grass, TX.basalt, TX.basalt], tint: ['#6a6468', '#7a6858', '#6a6670', '#827c80'], s: [.24, .34, .16, .12] },
 ] as const;
 
 export function heightTex(L: Level): THREE.DataTexture { const n = N + 1, d = new Uint16Array(n * n); for (let i = 0; i < n * n; i++) d[i] = THREE.DataUtils.toHalfFloat(L.h[i]!); const t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }

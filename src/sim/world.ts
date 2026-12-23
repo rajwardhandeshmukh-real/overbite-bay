@@ -8,7 +8,7 @@ import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
 import { fishThink, newFish, type FishState } from './fish.ts';
 import { weaponTick } from './weapons.ts';
 import { fishingTick, resetFishing, type Fishing } from './fishing.ts';
-import type { BossFight } from './bosses.ts';
+import { bossSolid, type BossFight } from './bosses.ts';
 
 export interface Ent {
   id: number; kind: number; sub: number; flags: number; size: number; hp: number; max: number; r: number; half: number; mass: number;
@@ -180,7 +180,7 @@ export class World {
       if (down & BT.grab) this.interact(p); else if (i.buttons & BT.grab) this.helpUp(p);
       if (p.slot === 0) fishingTick(this, p, (i.buttons & BT.use) !== 0, (down & BT.use) !== 0, (up & BT.use) !== 0); else { if (p.fishing.st) resetFishing(p); weaponTick(this, p, i.buttons, down, up); }
     }
-    stepMove(M, i, L); if (M.swim && !wasSwim && wasAir && vy < -3) this.fx(FX.splash, M.x, 0, M.z, vy < -9 ? 2 : 1); if (M.ground && wasAir && vy < -19) this.hurt(p, (-vy - 18) * 3.2);
+    stepMove(M, i, L); if (this.boss) bossSolid(this.boss, M); if (M.swim && !wasSwim && wasAir && vy < -3) this.fx(FX.splash, M.x, 0, M.z, vy < -9 ? 2 : 1); if (M.ground && wasAir && vy < -19) this.hurt(p, (-vy - 18) * 3.2);
     for (const l of L.lava) if (Math.hypot(M.x - l.x, M.z - l.z) < l.r && M.y < l.y + .45) { if (this.hurt(p, 16, 0, 10, 0)) p.burn = 2; }
   }
   private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
@@ -246,7 +246,7 @@ export class World {
     for (const e of [...this.ents]) { if (e.flags & EF.held || e.mass > 26 || Math.hypot(e.x - g.x, e.z - g.z) > 1.05 || e.y < g.y + .9 || e.y > g.y + 1.7) continue; const fish = e.kind === EK.fish && this.dead(e), st = e.kind === EK.prop && e.sub === PROP.steak; if (!fish && !st) continue; e.cook += DT; if (this.tick % 50 === 0) this.fx(FX.sizzle, e.x, e.y, e.z); if (fish && e.cook > 4.5) { const n = this.spawnProp(PROP.steak, e.x, e.y + .15, e.z); n.owner = e.owner; this.fx(FX.cooked, e.x, e.y, e.z); this.remove(e); } else if (st && e.cook > 14) { this.spawnProp(PROP.burnt, e.x, e.y + .1, e.z).ttl = 40; this.fx(FX.burnt, e.x, e.y, e.z); this.remove(e); } }
   }
   step() {
-    this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); this.boss?.tick();
+    this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); if (this.boss) { this.boss.tick(); if (this.boss) for (const p of this.players) bossSolid(this.boss, p.mv); }
     for (const s of this.shoals) { s.t -= DT; if (s.claimed < 0) { s.dir += Math.sin(this.time * .7 + s.sp) * .6 * DT; const nx = s.x + Math.cos(s.dir) * 1.3 * DT, nz = s.z + Math.sin(s.dir) * 1.3 * DT; if (groundAt(this.level, nx, nz) < -1.4 && Math.hypot(nx, nz) < 70) { s.x = nx; s.z = nz; } else s.dir += 2.4 * DT; if (s.t <= 0) Object.assign(s, this.newShoal()); } else if (!this.players.some(p => p.id === s.claimed && p.fishing.shoal === s)) s.claimed = -1; }
     for (const r of [...this.respawnQ]) if ((r.t -= DT) <= 0) { this.respawnQ.splice(this.respawnQ.indexOf(r), 1); this.spawnProp(r.p, r.x, r.y, r.z, true); }
   }

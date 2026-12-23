@@ -5,6 +5,7 @@ import { buildLevel, type Level } from '../shared/terrain.ts';
 import { newMove, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import { decodeHostMsg, decodeSnapshot, encodeInputs, encodeMsg, MSG, quantizeInput, type BossSnap, type ClientMsg, type ESnap, type HostMsg, type Look, type Meta, type PSnap, type RejectReason, type Snapshot } from './protocol.ts';
 import type { Link } from './transport.ts';
+import { bossSolid } from '../sim/bosses.ts';
 
 export type EndReason = RejectReason | 'closed' | 'lost';
 export interface View { players: PSnap[]; ents: ESnap[]; boss: BossSnap | null; tick: number }
@@ -41,7 +42,7 @@ export class GameClient {
   }
   private reconcile(s: Snapshot) {
     const own = s.own!; this.own = own; if (!this.level) return; this.pending = this.pending.filter(i => i.seq > own.ack); const bx = this.me.x + this.err.x, by = this.me.y + this.err.y, bz = this.me.z + this.err.z, me = { ...own.mv }, fallen = this.mine(s)?.flags! & PF.fallen;
-    for (const i of this.pending) stepMove(me, fallen ? { ...i, buttons: 0, mx: 0, mz: 0 } : i, this.level); this.me = me;
+    for (const i of this.pending) { stepMove(me, fallen ? { ...i, buttons: 0, mx: 0, mz: 0 } : i, this.level); if (s.boss) bossSolid(s.boss, me); } this.me = me;
     this.err = { x: bx - me.x, y: by - me.y, z: bz - me.z }; if (Math.hypot(this.err.x, this.err.y, this.err.z) > 3) this.err = { x: 0, y: 0, z: 0 };
   }
   mine(s = this.snaps[this.snaps.length - 1]): PSnap | undefined { return s?.players.find(p => p.id === this.id); }
@@ -49,7 +50,7 @@ export class GameClient {
   /** One fixed input tick. */
   input(i: Omit<Input, 'seq' | 'vt'>) {
     if (this.id < 0 || this.ended) return; const q = quantizeInput({ ...i, seq: ++this.seq, vt: Math.max(0, Math.round(this.hostTick - this.delay)) }); this.pending.push(q); if (this.pending.length > 180) this.pending.shift(); this.prevMe = { x: this.me.x, y: this.me.y, z: this.me.z };
-    if (this.level) stepMove(this.me, this.mine()?.flags! & PF.fallen ? { ...q, buttons: 0, mx: 0, mz: 0 } : q, this.level); for (const k of ['x', 'y', 'z'] as const) this.err[k] *= .86;
+    if (this.level) stepMove(this.me, this.mine()?.flags! & PF.fallen ? { ...q, buttons: 0, mx: 0, mz: 0 } : q, this.level); const B = this.snaps[this.snaps.length - 1]?.boss; if (B) bossSolid(B, this.me); for (const k of ['x', 'y', 'z'] as const) this.err[k] *= .86;
     if (this.local || this.seq % 2 === 0) this.link.send(encodeInputs(this.pending.length > 8 ? this.pending.slice(-8) : this.pending), false);
     if (this.seq % TICK === 0 && !this.local) { this.pings.set(++this.pingN, this.now); if (this.pings.size > 10) this.pings.clear(); this.say({ t: 'ping', n: this.pingN }); }
   }

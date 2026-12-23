@@ -1,7 +1,7 @@
 // The three giants. Every attack is announced, every fight has three phases, and all of them can be beaten alone.
 import { BOSS_HP, DT, EK, FX, PROJ, PROP } from '../shared/content.ts';
 import { clamp, lerp, lookDir, smooth, wrapAngle, yawTo, type V3 } from '../shared/math.ts';
-import { floorAt } from '../shared/move.ts';
+import { floorAt, type MoveState } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
 import type { BossSnap } from '../net/protocol.ts';
 import type { Player, World } from './world.ts';
@@ -10,6 +10,17 @@ export const BA = { idle: 0, tired: 1, intro: 2, dying: 3, walk: 4, slamTell: 5,
 export const TEETH = 8;
 interface Part { x: number; y: number; z: number; r: number; k: number; id: number }
 export interface BossHit { t: number; part: Part }
+
+/** Keeps a person outside a giant. Run by the host and by each player's own prediction, so nobody sinks into one. */
+export function bossSolid(b: { kind: number; phase: number; atk: number; x: number; y: number; z: number; yaw: number }, m: MoveState): void {
+  if (b.atk === BA.dying || b.kind === 1 && (b.atk === BA.under || b.atk === BA.bubble || b.atk === BA.leap)) return; const dx = m.x - b.x, dz = m.z - b.z, fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+  if (b.kind === 0 && b.phase < 2) { // a shipping container with a face
+    const a = dx * fx + dz * fz, s = dz * fx - dx * fz, back = a + 4.1, front = 3.2 - a, side = 1.62 - Math.abs(s), up = m.y - b.y; if (back <= 0 || front <= 0 || side <= 0 || up > 3.36 || up < -2) return;
+    if (up > 2.5 && m.vy <= .5) { m.y = b.y + 3.36; m.vy = 0; m.ground = true; return; } // the roof can be stood on
+    const k = Math.min(back, front, side), nx = k === side ? -fz * Math.sign(s || 1) : k === front ? fx : -fx, nz = k === side ? fx * Math.sign(s || 1) : k === front ? fz : -fz, p = Math.min(k, .22); m.x += nx * p; m.z += nz * p; const v = m.vx * nx + m.vz * nz; if (v < 0) { m.vx -= nx * v; m.vz -= nz * v; } return;
+  }
+  const r = [1.4, 1.25, 3.7][b.kind]!, l = Math.hypot(dx, dz) || .01; if (l >= r || m.y > b.y + [2, 5, 7][b.kind]!) return; const nx = dx / l, nz = dz / l, p = Math.min(r - l, .22); m.x += nx * p; m.z += nz * p; const v = m.vx * nx + m.vz * nz; if (v < 0) { m.vx -= nx * v; m.vz -= nz * v; }
+}
 
 /** Where the eel's head is. Shared with the drawing code, so what you see is what you can hit. */
 export function eelHead(b: { x: number; z: number; tx: number; tz: number; atk: number; t: number; aux: number; y: number }): { x: number; y: number; z: number; lean: number } {
