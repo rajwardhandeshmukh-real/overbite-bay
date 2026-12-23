@@ -64,6 +64,8 @@ export class Director {
     if (w.tick % 30 === 0) { const q = this.quest; w.want = q && this.run.step === 1 && q.isle === this.run.isle && q.sp !== undefined ? q.sp : -1; } if (w.tick % 10 === 0) { const L = w.level, i = this.run.isle; L.dentures.forEach((d, k) => { if (this.run.dentures[i]! & 1 << k) return; for (const p of w.up) if (Math.hypot(p.mv.x - d.x, p.mv.z - d.z) < 1.5 && Math.abs(p.mv.y - d.y) < 2.2) { this.run.dentures[i]! |= 1 << k; const n = L.dentures.filter((_, j) => this.run.dentures[i]! & 1 << j).length; this.pay(DENTURE_PAY[i]! * (n === DENTURES ? 6 : 1)); w.fx(FX.denture, d.x, d.y + 1, d.z, n, p.id); this.saveT = .5; break; } }); }
     if (this.saveT > 0 && (this.saveT -= 1 / TICK) <= 0) { this.saveT = 0; this.onSave(structuredClone(this.run)); }
   }
+  /** Save right now, for when the host leaves. */
+  flush() { this.saveT = 0; this.onSave(structuredClone(this.run)); }
   meta(): Meta {
     const R = this.run; return { t: 'meta', phase: this.phase, isle: R.isle, open: R.open, coins: R.coins, quest: R.quest, step: R.step, count: R.count, rods: R.rods, lures: R.lures, weapons: R.weapons, levels: R.levels, dentures: R.dentures, beaten: R.beaten, travel: this.travelT > 0 ? this.travelTo : -1, locked: this.locked, players: this.w.players.map(p => ({ id: p.id, ...p.look, on: p.online, rod: p.rod, lure: p.lure, caught: p.stats.caught, kills: p.stats.kills, best: p.stats.best, downs: p.stats.downs, earned: p.stats.earned })) };
   }

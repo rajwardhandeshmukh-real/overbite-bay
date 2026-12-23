@@ -141,6 +141,8 @@ export function wave(out: Buf, f: number, tabs: Buf[], ctl: (t: number, c: Ctl) 
 const shape = (t: number, dur: number, a: number, rel: number) => t < a ? sin(t / a * PI / 2) ** 2 : t < dur ? 1 : exp(-(t - dur) / (rel * .3));
 const vib = (t: number, rate: number, cents: number, after: number, ph: number) => 2 ** (cents / 1200 * sin(TAU * rate * t + ph) * clamp((t - after) / .25, 0, 1));
 /** Glide from the last note of a legato line, or a small scoop from below. */
+/** Nobody holds a note perfectly still: a slow, unrepeatable wander, about -1..1. */
+const wander = (r: Rng, hz: number) => { const a = r.r(0, TAU), b = r.r(0, TAU), c = r.r(0, TAU), k = r.r(.85, 1.2) * hz * TAU; return (t: number) => .5 * sin(k * t + a) + .32 * sin(k * 2.31 * t + b) + .22 * sin(k * 4.17 * t + c); };
 const scoop = (t: number, from: number, m: number, time: number, cents: number) => 2 ** ((from ? (from - m) * exp(-t / time) : -cents / 100 * exp(-t / (time * .7))) / 12);
 
 // ------------------------------------------------------------------ instruments. m: MIDI note, d: seconds, v: 0..1, from: note to slide from (0 = none)
@@ -157,18 +159,18 @@ const BARS: Record<number, number> = { 1: .55, 3: .45, 2: 1, 4: .7, 6: .34, 8: .
 /** A section: several players per side, each a little early or late and a little out. */
 function section(m: number, d: number, tabs: Buf[], r: Rng, players: number, spread: number, a: number, rel: number, vc: number, br: (t: number) => number, from: number, time: number): Samp {
   const n = d + rel, s = { l: buf(n), r: buf(n) }, f = mtof(m);
-  for (let side = 0; side < 2; side++) for (let i = 0; i < players; i++) { const det = ((i + .5) / players * 2 - 1) * spread * (side ? 1 : -1) + r.g() * spread * .15, late = r.next() * a * .35, rate = r.r(4.8, 5.8), ph = r.r(0, TAU), A = a * r.r(.85, 1.2), dr = r.r(.15, .4); wave(side ? s.r : s.l, f, tabs, (t, c) => { const u = max(0, t - late); c.p = 2 ** (det / 1200) * vib(t, rate, vc, .15, ph) * scoop(u, from, m, time, 12) * 2 ** (sin(TAU * dr * t + ph) * 2.2 / 1200); c.a = shape(u, d - late, A, rel) * (u > 0 ? 1 : 0); c.b = br(u); }, 1, r.next()); }
+  for (let side = 0; side < 2; side++) for (let i = 0; i < players; i++) { const det = ((i + .5) / players * 2 - 1) * spread * (side ? 1 : -1) + r.g() * spread * .15, late = r.next() * a * .35, rate = r.r(4.8, 5.8), ph = r.r(0, TAU), A = a * r.r(.85, 1.2), dr = r.r(.15, .4); wave(side ? s.r : s.l, f, tabs, (t, c) => { const u = max(0, t - late); c.p = 2 ** (det / 1200) * vib(t, rate, vc, .15, ph) * scoop(u, from, m, time, 12) * 2 ** (sin(TAU * dr * t + ph) * 2.2 / 1200); c.a = shape(u, d - late, A, rel) * (u > 0 ? 1 : 0); c.b = br(u); }, i && players < 4 ? .62 : 1, r.next()); }
   trim(s.l, .002, .02); trim(s.r, .002, .02); return s;
 }
 /** Breath: noise tuned round the note. */
 function breath(out: Buf, f: number, q: number, amp: (t: number) => number, r: Rng) { const n = out.length, x = new Float32Array(n), off = floor(r.next() * NM); let a = 0; for (let i = 0; i < n; i++) { if (!(i & 31)) a = amp(i / SR); x[i] = NOISE[(off + i) & NM]! * a; } add(out, filt(filt(x, 'bp', f, q), 'bp', f, q * .5)); }
 
 export const INST: Record<string, Inst> = {
-  nylon: (m, d, v, r, from) => level({ l: bend(str(mtof(m), d, { t1: clamp(3.4 * 2 ** ((50 - m) / 26), .9, 5), hi: .3, pos: .19 + r.g() * .012, cut: 900 + v * 3300, noise: .16, rel: .1, beat: 1.1, click: .035 * v }, r), from, m, 5.2, d > .7 ? 7 : 0) }, v),
-  pluck: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(2.6 * 2 ** ((50 - m) / 26), .8, 4), hi: .22, pos: .24 + r.g() * .015, cut: 700 + v * 2300, noise: .12, rel: .16, beat: 1.4, click: .02 }, r) }, v),
-  uke: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(1.15 * 2 ** ((62 - m) / 24), .5, 1.6), hi: .17, pos: .27 + r.g() * .02, cut: 1300 + v * 3200, noise: .22, rel: .07, beat: 1.6, click: .05 * v }, r) }, v),
+  nylon: (m, d, v, r, from) => level({ l: bend(str(mtof(m), d, { t1: clamp(3.4 * 2 ** ((50 - m) / 26), .9, 5), hi: .4, pos: .19 + r.g() * .012, cut: 1900 + v * 5600, noise: .16, rel: .1, beat: 1.1, click: .035 * v }, r), from, m, 5.2, d > .7 ? 7 : 0) }, v),
+  pluck: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(2.6 * 2 ** ((50 - m) / 26), .8, 4), hi: .34, pos: .24 + r.g() * .015, cut: 1800 + v * 4600, noise: .14, rel: .16, beat: 1.4, click: .02 }, r) }, v),
+  uke: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(1.15 * 2 ** ((62 - m) / 24), .5, 1.6), hi: .27, pos: .22 + r.g() * .02, cut: 3400 + v * 6800, noise: .22, rel: .07, beat: 1.6, click: .05 * v }, r) }, v),
   /** Steel string, picked. */
-  steel6: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(3.6 * 2 ** ((50 - m) / 26), 1, 5), hi: .55, pos: .13 + r.g() * .01, cut: 2200 + v * 5200, noise: .2, rel: .08, beat: 1, click: .07 * v }, r) }, v),
+  steel6: (m, d, v, r) => level({ l: str(mtof(m), d, { t1: clamp(3.6 * 2 ** ((50 - m) / 26), 1, 5), hi: .55, pos: .13 + r.g() * .01, cut: 3600 + v * 7600, noise: .2, rel: .08, beat: 1, click: .07 * v }, r) }, v),
   upright: (m, d, v, r, from) => { const f = mtof(m), x = str(f, d, { t1: 1.9, hi: .13, pos: .16, cut: 420 + v * 900, noise: .1, rel: .09, beat: 1.2, click: .03 * v }, r); mode(x, 96, .32 * v, .12, 0); mode(x, 178, .12 * v, .07, 0); return level({ l: bend(x, from, m) }, v); },
   ebass: (m, d, v, r, from) => level({ l: bend(str(mtof(m), d, { t1: 3.2, hi: .34, pos: .13, cut: 900 + v * 2600, noise: .1, rel: .05, beat: .5, pick: .22, click: .05 * v }, r), from, m) }, v),
   surf: (m, d, v, r, from) => level({ l: bend(str(mtof(m), d, { t1: clamp(4 * 2 ** ((52 - m) / 24), 1.2, 5), hi: .8, pos: .1, cut: 2600 + v * 4200, noise: .12, rel: .07, beat: .7, pick: .17, click: .09 * v }, r), from, m, 5.4, d > .35 ? 12 : 0) }, v),
@@ -183,23 +185,23 @@ export const INST: Record<string, Inst> = {
   glock: (m, _d, v, r) => { const f = mtof(m), T = 1.5, x = buf(T); mode(x, f, 1, T, 0, 0, .0008); mode(x, f * 2.71, .24 * v, T * .4, 1); mode(x, f * 5.15, .1 * v, T * .15, 2); mode(x, f * r.r(1.0015, 1.003), .3, T * .8, 1); return level({ l: trim(x) }, v); },
   bell: (m, _d, v) => { const f = mtof(m), x = buf(4.2); for (const [k, a, t] of [[.5, .5, 4], [1, 1, 3.2], [1.19, .55, 2.4], [1.5, .3, 1.8], [2, .6, 1.7], [2.52, .25, 1], [2.66, .22, .9], [3.01, .25, .7], [4.17, .16, .4], [5.43, .1, .25]] as const) { mode(x, f * k, a, t, k); mode(x, f * k * 1.0016, a * .4, t * .9, k + 1); } return level({ l: trim(x, .0005, .05) }, v); },
 
-  accordion: (m, d, v, r, from) => { const f = mtof(m), T = stack('acc', f, 4, reeds, .15), x = buf(d + .12), ph = r.r(0, TAU), A = from ? .03 : .05; for (const [c, g] of [[0, 1], [8.5, .62], [-8.5, .62]] as const) wave(x, f, T, (t, o) => { o.p = 2 ** (c / 1200) * scoop(t, from, m, .02, 10); o.a = shape(t, d, A, .12) * (.86 + .14 * sin(PI * min(1, t / max(.3, d)))) * (1 + .035 * sin(TAU * 4.6 * t + ph)); o.b = (.25 + .6 * v) * (.7 + .3 * min(1, t / .12)); }, g, r.next()); const c = buf(.03); hiss(c, .25, .001, .02, r); add(x, filt(c, 'bp', 1800, .9), .5); return level({ l: trim(x, .002, .02) }, v); },
-  clarinet: (m, d, v, r, from) => { const f = mtof(m), T = stack('clar', f, 4, clar), x = buf(d + .14), rate = r.r(4.7, 5.3); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .024, 18) * vib(t, rate, 9, .3, 0); o.a = shape(t, d, from ? .03 : .055, .14) * (.9 + .1 * sin(PI * min(1, t / max(.4, d)))); o.b = .12 + .75 * v * min(1, t / .09); }, 1, r.next()); breath(x, f * 2.4, 1.2, t => .05 * shape(t, d, .02, .1) * (1 + 2 * exp(-t / .03)), r); return level({ l: trim(x, .002, .02) }, v); },
-  whistle: (m, d, v, r, from) => { const f = mtof(m), T = stack('whis', f, 2, (n, _f, b) => [0, 1, .028 + .05 * b, .014 + .02 * b, .004][n] ?? 0), x = buf(d + .12), rate = r.r(5, 5.7), ph = r.r(0, TAU), a = from ? .025 : .045; wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .03, 45) * vib(t, rate, 17, .16, 0) * 2 ** (sin(TAU * 1.3 * t + ph) * 2.5 / 1200); o.a = shape(t, d, a, .1) * (1 + .07 * sin(TAU * rate * t + 1)); o.b = v; }, 1, 0); breath(x, f, 7, t => (.34 + .8 * exp(-t / .02)) * shape(t, d, .012, .1), r); breath(x, 5200, .7, t => .012 * shape(t, d, .012, .1), r); return level({ l: trim(x, .002, .02) }, v); },
-  flute: (m, d, v, r, from) => { const f = mtof(m), T = stack('flu', f, 3, (n, f, b) => [0, 1, .18 + .42 * b, .1 + .22 * b, .03 + .1 * b, .02 + .05 * b, .02 * b, .012 * b][n] ?? 0 / f), x = buf(d + .16), rate = r.r(4.8, 5.4); wave(x, f, T, (t, o) => { const u = vib(t, rate, 11, .25, 0); o.p = scoop(t, from, m, .025, 22) * u; o.a = shape(t, d, from ? .035 : .07, .16) * (1 + (u - 1) * 16); o.b = v * (.6 + .4 * min(1, t / .15)); }, 1, 0); breath(x, f, 3, t => (.16 + .5 * exp(-t / .03)) * shape(t, d, .015, .12), r); breath(x, f * 2.02, 2, t => .06 * shape(t, d, .015, .12), r); return level({ l: trim(x, .002, .02) }, v); },
+  accordion: (m, d, v, r, from) => { const f = mtof(m), T = stack('acc', f, 4, reeds, .15), x = buf(d + .12), q = wander(r, 1.5), A = from ? .03 : .05; for (const [c, g] of [[0, 1], [8.5, .5], [-7, .38]] as const) wave(x, f, T, (t, o) => { const e = q(t); o.p = 2 ** (c / 1200) * scoop(t, from, m, .02, 10); o.a = shape(t, d, A, .12) * (.84 + .16 * sin(PI * min(1, t / max(.3, d)))) * (1 + .06 * e); o.b = (.25 + .6 * v) * (.7 + .3 * min(1, t / .12)) * (1 + .13 * e); }, g, r.next()); breath(x, 2600, .5, t => .02 * shape(t, d, .03, .1), r); const c = buf(.03); hiss(c, .25, .001, .02, r); add(x, filt(c, 'bp', 1800, .9), .5); return level({ l: trim(x, .002, .02) }, v); },
+  clarinet: (m, d, v, r, from) => { const f = mtof(m), T = stack('clar', f, 4, clar), x = buf(d + .14), rate = r.r(4.7, 5.3), w = wander(r, 1.7), q = wander(r, 2.9); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .024, 18) * vib(t, rate, 9, .3, 0) * 2 ** (w(t) * 3 / 1200); o.a = shape(t, d, from ? .03 : .055, .14) * (.9 + .1 * sin(PI * min(1, t / max(.4, d)))) * (1 + .05 * q(t)); o.b = (.12 + .75 * v * min(1, t / .09)) * (1 + .14 * q(t)); }, 1, r.next()); breath(x, f * 2.4, 1.2, t => .13 * shape(t, d, .02, .1) * (1 + 1.6 * exp(-t / .03)), r); return level({ l: trim(x, .002, .02) }, v); },
+  whistle: (m, d, v, r, from) => { const f = mtof(m), T = stack('whis', f, 2, (n, _f, b) => [0, 1, .1 + .1 * b, .05 + .06 * b, .02, .01][n] ?? 0), x = buf(d + .12), rate = r.r(4.9, 5.7), w = wander(r, 1.9), q = wander(r, 3.4), a = from ? .025 : .045; wave(x, f, T, (t, o) => { const e = w(t); o.p = scoop(t, from, m, .03, 45) * vib(t, rate, 17, .16, 0) * 2 ** (e * 5 / 1200); o.a = shape(t, d, a, .1) * (1 + .07 * sin(TAU * rate * t + 1) + .09 * q(t)); o.b = v * (.8 + .3 * q(t)); }, 1, 0); breath(x, f, 5, t => (1 + 1.6 * exp(-t / .025)) * shape(t, d, .012, .1), r); breath(x, f * 1.9, 1.1, t => (.16 + .3 * exp(-t / .02)) * shape(t, d, .01, .1), r); breath(x, 5600, .7, t => .05 * shape(t, d, .012, .1), r); return level({ l: trim(x, .002, .02) }, v); },
+  flute: (m, d, v, r, from) => { const f = mtof(m), T = stack('flu', f, 3, (n, f, b) => [0, 1, .18 + .42 * b, .1 + .22 * b, .03 + .1 * b, .02 + .05 * b, .02 * b, .012 * b][n] ?? 0 / f), x = buf(d + .16), rate = r.r(4.8, 5.4), w = wander(r, 1.6), q = wander(r, 3.1); wave(x, f, T, (t, o) => { const u = vib(t, rate, 11, .25, 0); o.p = scoop(t, from, m, .025, 22) * u * 2 ** (w(t) * 3.5 / 1200); o.a = shape(t, d, from ? .035 : .07, .16) * (1 + (u - 1) * 16) * (1 + .06 * q(t)); o.b = v * (.6 + .4 * min(1, t / .15)) * (1 + .15 * q(t)); }, 1, 0); breath(x, f, 3, t => (.85 + 1.5 * exp(-t / .035)) * shape(t, d, .015, .12), r); breath(x, f * 2.6, 1, t => (.22 + .3 * exp(-t / .03)) * shape(t, d, .012, .12), r); breath(x, 4600, .6, t => .035 * shape(t, d, .015, .12), r); return level({ l: trim(x, .002, .02) }, v); },
   /** Sliding, singing, slightly unwell. For the eel. */
   saw: (m, d, v, r, from) => { const f = mtof(m), T = stack('ther', f, 2, (n, _f, b) => 1 / n ** (2.6 - b * .9)), x = buf(d + .2); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .07, 120) * vib(t, 5.9, 32, .1, 0); o.a = shape(t, d, .09, .2); o.b = v; }, 1, 0); breath(x, f, 9, t => .1 * shape(t, d, .05, .2), r); return level({ l: trim(x, .002, .03) }, v); },
-  mute: (m, d, v, r, from) => { const f = mtof(m), T = stack('mute', f, 4, muted), x = buf(d + .08), rate = r.r(5.1, 5.7); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .022, 38) * vib(t, rate, 14, .22, 0); o.a = shape(t, d, .022, .07) * (.82 + .3 * exp(-t / .07)); o.b = (.25 + .7 * v) * (.65 + .35 * min(1, t / .06)); }, 1, r.next()); breath(x, 2100, .8, t => .06 * exp(-t / .02) + .008 * shape(t, d, .02, .05), r); return level({ l: trim(x, .0015, .015) }, v); },
-  trumpet: (m, d, v, r, from) => { const f = mtof(m), T = stack('brass', f, 6, brassy), x = buf(d + .1), rate = r.r(5, 5.6); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .02, 42) * vib(t, rate, 13, .28, 0); const e = shape(t, d, .028, .09); o.a = e * (.84 + .3 * exp(-t / .06)); o.b = e * (.3 + .58 * v + .22 * exp(-t / .05)); }, 1, r.next()); breath(x, 1700, .8, t => .05 * exp(-t / .016), r); return level({ l: trim(x, .0015, .015) }, v); },
+  mute: (m, d, v, r, from) => { const f = mtof(m), T = stack('mute', f, 4, muted), x = buf(d + .08), rate = r.r(5.1, 5.7), w = wander(r, 1.8), q = wander(r, 3); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .022, 38) * vib(t, rate, 14, .22, 0) * 2 ** (w(t) * 3 / 1200); o.a = shape(t, d, .022, .07) * (.82 + .3 * exp(-t / .07)) * (1 + .04 * q(t)); o.b = (.25 + .7 * v) * (.65 + .35 * min(1, t / .06)) * (1 + .1 * q(t)); }, 1, r.next()); breath(x, 2100, .8, t => .06 * exp(-t / .02) + .008 * shape(t, d, .02, .05), r); return level({ l: trim(x, .0015, .015) }, v); },
+  trumpet: (m, d, v, r, from) => { const f = mtof(m), T = stack('brass', f, 6, brassy), x = buf(d + .1), rate = r.r(5, 5.6), w = wander(r, 1.8), q = wander(r, 3); wave(x, f, T, (t, o) => { o.p = scoop(t, from, m, .02, 42) * vib(t, rate, 13, .28, 0) * 2 ** (w(t) * 3 / 1200); const e = shape(t, d, .028, .09); o.a = e * (.84 + .3 * exp(-t / .06)) * (1 + .04 * q(t)); o.b = e * (.3 + .58 * v + .22 * exp(-t / .05)) * (1 + .08 * q(t)); }, 1, r.next()); breath(x, 1700, .8, t => .05 * exp(-t / .016), r); return level({ l: trim(x, .0015, .015) }, v); },
   /** Trumpets and trombones standing up together. */
   brass: (m, d, v, r, from) => { const s = section(m, d, stack('brass', mtof(m), 6, brassy), r, 2, 9, .03, .1, 7, t => (.34 + .55 * v) * (min(1, t / .035) * .85 + .3 * exp(-t / .07)), from, .02); return level(s, v); },
   bone: (m, d, v, r, from) => level(section(m, d, stack('bone', mtof(m), 6, (n, f, b) => brassy(n, f * 1.35, b)), r, 2, 8, .035, .12, 5, t => (.3 + .6 * v) * (min(1, t / .045) * .85 + .35 * exp(-t / .09)), from, .03), v),
   strings: (m, d, v, r, from) => level(section(m, d, stack('bow', mtof(m), 4, bowed, .3), r, 3, 13, d > .5 ? .16 : .05, d > .5 ? .4 : .12, 11, t => (.2 + .65 * v) * (.6 + .4 * min(1, t / .4)), from, .045), v),
-  pad: (m, d, v, r) => level(section(m, d, stack('pad', mtof(m), 3, (n, f, b) => 1 / n ** 1.2 / (1 + (f / (420 + 900 * b)) ** 2.4), .8), r, 2, 10, min(.5, d * .4), .7, 4, t => .15 + .6 * v * min(1, t / 1.1), 0, 1), v),
+  pad: (m, d, v, r) => level(section(m, d, stack('pad', mtof(m), 3, (n, f, b) => 1 / n ** 1.2 / (1 + (f / (420 + 900 * b)) ** 2.4), .8), r, 2, 7, min(.5, d * .4), .7, 4, t => .15 + .6 * v * min(1, t / 1.1), 0, 1), v),
   choir: (m, d, v, r, from) => level(section(m, d, stack('aah', mtof(m), 3, aah, .4), r, 4, 16, .11, .35, 16, t => .3 + .6 * v * min(1, t / .3), from, .05), v),
   organ: (m, d, v, r) => { const f = mtof(m) / 2, T = stack('org', f, 1, n => BARS[n] ?? 0, 1), x = buf(d + .05); wave(x, f, T, (t, o) => { o.p = 1; o.a = t < .004 ? t / .004 : t < d ? 1 : exp(-(t - d) / .012); o.b = 0; }, 1, r.next()); mode(x, f * 6, .5 * v, .28, 0); const c = buf(.02); hiss(c, .6, .0004, .008, r); add(x, filt(c, 'bp', 2600, .7), .5); return level({ l: trim(x, .001, .01) }, v); },
   /** Growling synth bass: a saw and a square an octave down with a closing filter. */
-  growl: (m, d, v, r, from) => { const f = mtof(m), T = stack('grw', f, 6, (n, f, b) => (1 / n + (n % 2 ? .3 / n : 0)) / (1 + (f / (130 + 2600 * b * b)) ** 3)), x = buf(d + .05); for (const c of [-5, 5]) wave(x, f, T, (t, o) => { o.p = 2 ** (c / 1200) * scoop(t, from, m, .03, 0); o.a = t < .004 ? t / .004 : t < d ? .8 + .2 * exp(-t / .2) : exp(-(t - d) / .015); o.b = (.32 + .5 * v) * (.55 + .45 * exp(-t / .11)); }, .5, r.next()); mode(x, f, .9, 3, 0, 0, .004); const h = floor(d * SR), q = exp(-1 / (.015 * SR)); let e = 1; for (let i = h; i < x.length; i++) { e *= q; x[i]! *= max(e, .0001); } return level({ l: trim(x, .001, .01) }, v); },
+  growl: (m, d, v, r, from) => { const f = mtof(m), T = stack('grw', f, 6, (n, f, b) => (1 / n + (n % 2 ? .3 / n : 0)) / (1 + (f / (190 + 3400 * b * b)) ** 2.6)), x = buf(d + .05); for (const c of [-5, 5]) wave(x, f, T, (t, o) => { o.p = 2 ** (c / 1200) * scoop(t, from, m, .03, 0); o.a = t < .004 ? t / .004 : t < d ? .8 + .2 * exp(-t / .2) : exp(-(t - d) / .015); o.b = (.32 + .5 * v) * (.55 + .45 * exp(-t / .11)); }, .5, r.next()); mode(x, f, .42, 3, 0, 0, .004); const h = floor(d * SR), q = exp(-1 / (.015 * SR)); let e = 1; for (let i = h; i < x.length; i++) { e *= q; x[i]! *= max(e, .0001); } return level({ l: trim(x, .001, .01) }, v); },
 };
 
 // ------------------------------------------------------------------ drums. Each takes loudness and a generator and gives one hit.
@@ -253,8 +255,6 @@ export const rotary = (hz: number): Fx => {
   const D = 1024, h = new Float32Array(D), d = new Float32Array(D); let p = 0, lp = 0; const k = 1 - exp(-TAU * 780 / SR);
   return { wide: true, run(l, r, n, at, len) { const w = fit(hz, len) * TAU, u = fit(hz * .82, len) * TAU; for (let i = 0; i < n; i++) { const x = l[i]!; lp += (x - lp) * k; h[p] = x - lp; d[p] = lp; const a = w * (at + i), b = u * (at + i), rd = (q: Buf, t: number) => { const y = p - t + D, j = y | 0, f = y - j; return q[j & (D - 1)]! * (1 - f) + q[(j + 1) & (D - 1)]! * f; }; const s = sin(a), c = sin(a + 1.9), e = sin(b); l[i] = rd(h, 40 + 17 * s) * (1 + .38 * s) + rd(d, 60 + 9 * e) * (1 + .16 * e); r[i] = rd(h, 40 + 17 * c) * (1 + .38 * c) + rd(d, 60 - 9 * e) * (1 - .16 * e); p = (p + 1) & (D - 1); } } };
 };
-/** Widens a mono line with two slow detuned copies. */
-export const chorus = (mix: number): Fx => { const D = 4096, q = new Float32Array(D); let p = 0; return { wide: true, run(l, r, n, at, len) { const w = fit(.7, len) * TAU; for (let i = 0; i < n; i++) { const x = l[i]!; q[p] = x; const a = w * (at + i), t0 = 620 + 130 * sin(a), t1 = 790 + 130 * sin(a + 2.2), y0 = p - t0 + D, y1 = p - t1 + D, j = y0 | 0, k = y1 | 0, f = y0 - j, g = y1 - k; l[i] = x + mix * (q[j & (D - 1)]! * (1 - f) + q[(j + 1) & (D - 1)]! * f); r[i] = x + mix * (q[k & (D - 1)]! * (1 - g) + q[(k + 1) & (D - 1)]! * g); p = (p + 1) & (D - 1); } } }; };
 /** Spring tank: a long chain of all-passes smears each echo into a drip. Runs at half rate; springs have no treble. */
 export const spring = (mix: number): Fx => {
   const N = 54, a = .62, x1 = new Float64Array(N), y1 = new Float64Array(N), A = new Float32Array(1024), B = new Float32Array(1400), hp = new Biquad('hp', 170), lp = new Biquad('lp', 3900, .8), t = new Float32Array(4096); let p = 0, q = 0, fa = 0, fb = 0, last = 0, lastR = 0;
@@ -282,6 +282,8 @@ export const amp = (gain: number, out: number): Fx => {
 };
 
 // ------------------------------------------------------------------ rooms
+/** Extra pick-ups part of the way down four of the lines, so the room answers at once instead of after a gap. */
+const EARLY: readonly (readonly [number, number])[] = [[2, .23], [5, .31], [7, .43], [4, .57]];
 /** Feedback delay network: eight wandering, darkening lines mixed by a Hadamard matrix, with diffusers in front. Reads the send, writes the wet. */
 export class Reverb {
   private lines: Buf[]; private pos = new Int32Array(8); private lp = new Float64Array(8); private hp = new Float64Array(8); private g = new Float64Array(8); private ap: Buf[]; private ai = new Int32Array(8); private pre: [Buf, Buf]; private pp = 0; private damp: number;
@@ -290,13 +292,13 @@ export class Reverb {
     this.ap = [4.77, 3.59, 12.73, 9.31, 4.91, 3.73, 12.31, 9.71].map(t => new Float32Array(ceil(t * SR / 1000))); const P = max(1, floor(pre * SR)); this.pre = [new Float32Array(P), new Float32Array(P)]; this.damp = damp;
   }
   run(sl: Buf, sr: Buf, ol: Buf, or: Buf, n: number, gain: number, at: number, len: number) {
-    const { lines, pos, lp, hp, g, ap, ai, pre, damp } = this, x = new Float64Array(8), mod = new Float64Array(8), P = pre[0].length, w = fit(.42, len) * TAU, Rl = 1 / sqrt(8);
+    gain *= .74; const { lines, pos, lp, hp, g, ap, ai, pre, damp } = this, x = new Float64Array(8), mod = new Float64Array(8), P = pre[0].length, [t0, t1, t2, t3] = EARLY.map(([k, u]) => floor(lines[k]!.length * (1 - u))) as [number, number, number, number], tap = (k: number, t: number) => { const q = lines[k]!, j = pos[k]! + t; return q[j >= q.length ? j - q.length : j]!; }, w = fit(.42, len) * TAU, Rl = 1 / sqrt(8);
     for (let i = 0; i < n; i++) {
       if (!(i & 15)) for (let k = 0; k < 8; k++) mod[k] = 14 + 11 * sin(w * (k % 3 + 1) * (at + i) + k * 1.7);
       let a = pre[0][this.pp]!, b = pre[1][this.pp]!; pre[0][this.pp] = sl[i]!; pre[1][this.pp] = sr[i]!; if (++this.pp === P) this.pp = 0;
       for (let k = 0; k < 4; k++) { const q = ap[k]!, j = ai[k]!, d = q[j]!, y = d - a * .62; q[j] = a + y * .62; a = y; ai[k] = j + 1 === q.length ? 0 : j + 1; const q2 = ap[k + 4]!, j2 = ai[k + 4]!, d2 = q2[j2]!, y2 = d2 - b * .62; q2[j2] = b + y2 * .62; b = y2; ai[k + 4] = j2 + 1 === q2.length ? 0 : j2 + 1; }
       for (let k = 0; k < 8; k++) { const q = lines[k]!, N = q.length, m = mod[k]!, z = m | 0, f = m - z; let j = pos[k]! + z; if (j >= N) j -= N; const j2 = j + 1 === N ? 0 : j + 1, v = q[j]! * (1 - f) + q[j2]! * f; lp[k]! += (v - lp[k]!) * (1 - damp); hp[k]! += (lp[k]! - hp[k]!) * .012; x[k] = (lp[k]! - hp[k]!) * g[k]!; }
-      ol[i]! += (x[0]! - x[2]! + x[4]! - x[6]! + .6 * (x[1]! - x[5]!)) * gain; or[i]! += (x[1]! - x[3]! + x[5]! - x[7]! + .6 * (x[0]! - x[4]!)) * gain;
+      ol[i]! += (x[0]! - x[2]! + x[4]! - x[6]! + .6 * (x[1]! - x[5]!) + .24 * a + .8 * (tap(2, t0) - tap(7, t2))) * gain; or[i]! += (x[1]! - x[3]! + x[5]! - x[7]! + .6 * (x[0]! - x[4]!) + .24 * b + .8 * (tap(5, t1) - tap(4, t3))) * gain;
       for (let s = 1; s < 8; s <<= 1) for (let k = 0; k < 8; k++) if (!(k & s)) { const p = x[k]!, q = x[k + s]!; x[k] = p + q; x[k + s] = p - q; }
       for (let k = 0; k < 8; k++) { const q = lines[k]!, j = pos[k]!; q[j] = x[k]! * Rl + (k & 1 ? b : a) * .5 * (k & 2 ? -1 : 1) + 1e-18; pos[k] = j + 1 === q.length ? 0 : j + 1; }
     }
@@ -313,24 +315,24 @@ export class Echo {
 /** at: samples from the start of the loop. key names the note so repeats share one rendering. */
 export interface Hit { at: number; key: string; make: () => Samp; g: number; pan: number }
 export interface Track { name: string; hits: Hit[]; gain: number; pan: number; rev: number; dly: number; fx: Fx[]; stereo: boolean }
-export interface Mix { tracks: Track[]; len: number; room: { sec: number; size: number; damp: number; pre: number; gain: number }; echo: { sec: number; fb: number; gain: number }; lufs: number; glue: number }
+export interface Mix { tracks: Track[]; len: number; room: { sec: number; size: number; damp: number; pre: number; gain: number }; echo: { sec: number; fb: number; gain: number }; lufs: number; glue: number; air?: number; /** How much the sides are lifted. Past 1.5 the widest parts would turn inside out. */ wide?: number }
 export interface Stereo { l: Buf; r: Buf }
 interface Voice { s: Samp; p: number; gl: number; gr: number; key: string }
 const BLOCK = 2048, PRE = 7 * SR;
 /** Renders one stem. Yields its progress 0..1 so a caller without a worker can spread the work out. */
 export function* renderMix(mix: Mix, solo?: string): Generator<number, Stereo, void> {
-  const { len } = mix, pre = min(PRE, len), L: Buf = new Float32Array(len), R: Buf = new Float32Array(len), tracks = mix.tracks.filter(t => !solo || t.name === solo), cache = new Map<string, Samp>(), uses = new Map<string, number>();
-  const plan = tracks.map(t => { const h: { at: number; h: Hit }[] = []; for (const x of t.hits) { const at = ((Math.round(x.at) % len) + len) % len; h.push({ at, h: x }); if (at >= len - pre) h.push({ at: at - len, h: x }); } h.sort((a, b) => a.at - b.at); for (const x of h) uses.set(x.h.key, (uses.get(x.h.key) ?? 0) + 1); return { t, h, i: 0, on: [] as Voice[] }; });
+  const { len } = mix, pre = min(PRE, len), L: Buf = new Float32Array(len), R: Buf = new Float32Array(len), tracks = mix.tracks.filter(t => !solo || t.name === solo), cache = new Map<string, Samp>(), uses = new Map<string, number[]>(), KEEP = 16 * SR; // a note is kept only while it will be wanted again soon
+  const plan = tracks.map(t => { const h: { at: number; h: Hit }[] = []; for (const x of t.hits) { const at = ((Math.round(x.at) % len) + len) % len; h.push({ at, h: x }); if (at >= len - pre) h.push({ at: at - len, h: x }); } h.sort((a, b) => a.at - b.at); for (const x of h) { const u = uses.get(x.h.key); if (u) u.push(x.at); else uses.set(x.h.key, [x.at]); } return { t, h, i: 0, on: [] as Voice[] }; }); for (const u of uses.values()) u.sort((a, b) => b - a);
   const a = new Float32Array(BLOCK), b = new Float32Array(BLOCK), bl = new Float32Array(BLOCK), br = new Float32Array(BLOCK), sl = new Float32Array(BLOCK), sr = new Float32Array(BLOCK), sd = new Float32Array(BLOCK), room = new Reverb(mix.room.sec, mix.room.size, mix.room.damp, mix.room.pre), echo = new Echo(mix.echo.sec, mix.echo.fb);
   for (let at = -pre; at < len; at += BLOCK) {
     const n = min(BLOCK, len - at), end = at + n; bl.fill(0); br.fill(0); sl.fill(0); sr.fill(0); sd.fill(0);
     for (const q of plan) {
-      const t = q.t; a.fill(0); if (t.stereo) b.fill(0);
+      const t = q.t; if (!q.on.length && !t.fx.length && !(q.i < q.h.length && q.h[q.i]!.at < end)) continue; a.fill(0); if (t.stereo) b.fill(0);
       while (q.i < q.h.length && q.h[q.i]!.at < end) { const e = q.h[q.i++]!, h = e.h; let s = cache.get(h.key); if (!s) { s = h.make(); cache.set(h.key, s); } const p = clamp(h.pan, -1, 1); q.on.push({ s, p: at - e.at, gl: h.g * (t.stereo ? cos((p + 1) * PI / 4) * 1.414 : 1), gr: h.g * sin((p + 1) * PI / 4) * 1.414, key: h.key }); }
       for (let k = q.on.length - 1; k >= 0; k--) {
         const v = q.on[k]!, s = v.s.l, i0 = max(0, -v.p), i1 = min(n, s.length - v.p), o = v.p, g = v.gl;
         if (t.stereo) { const u = v.s.r ?? s, h = v.gr; for (let i = i0; i < i1; i++) { a[i]! += s[o + i]! * g; b[i]! += u[o + i]! * h; } } else for (let i = i0; i < i1; i++) a[i]! += s[o + i]! * g;
-        v.p += n; if (v.p >= s.length) { q.on[k] = q.on[q.on.length - 1]!; q.on.pop(); const c = uses.get(v.key)! - 1; uses.set(v.key, c); if (!c) cache.delete(v.key); }
+        v.p += n; if (v.p >= s.length) { q.on[k] = q.on[q.on.length - 1]!; q.on.pop(); const u = uses.get(v.key)!; while (u.length && u[u.length - 1]! < end) u.pop(); if (!u.length || u[u.length - 1]! > end + KEEP) cache.delete(v.key); }
       }
       let wide = t.stereo; for (const f of t.fx) { if (f.wide && !wide) { b.set(a); wide = true; } f.run(a, wide ? b : a, n, at, len); }
       const th = (clamp(t.pan, -1, 1) + 1) * PI / 4, gl = t.gain * cos(th) * 1.414, gr = t.gain * sin(th) * 1.414, y = wide ? b : a, v = t.rev, d = t.dly * t.gain;
@@ -340,7 +342,8 @@ export function* renderMix(mix: Mix, solo?: string): Generator<number, Stereo, v
     if (at + n > 0) { const o = max(0, -at); L.set(bl.subarray(o, n), at + o); R.set(br.subarray(o, n), at + o); }
     yield (at + pre) / (len + pre);
   }
-  clearTables(); if (!solo) master(L, R, mix.lufs, mix.glue); return { l: L, r: R };
+  if (mix.wide) { const w = (mix.wide - 1) / 2; for (let i = 0; i < L.length; i++) { const d = (L[i]! - R[i]!) * w; L[i]! += d; R[i]! -= d; } yield 1; }
+  clearTables(); if (!solo) yield* master(L, R, mix.lufs, mix.glue, mix.air ?? 0); return { l: L, r: R };
 }
 
 // ------------------------------------------------------------------ mastering, on the finished loop, in place and round the corner
@@ -351,16 +354,17 @@ export function loudness(l: Buf, r: Buf, gate = true): number {
   const f = (s: number) => -.691 + 10 * Math.log10(s + 1e-12), mean = (t: number) => { let s = 0, c = 0; for (const x of w) if (f(x) > t) { s += x; c++; } return c ? s / c : 1e-12; }; return f(gate ? mean(f(mean(-70)) - 10) : mean(-120));
 }
 const ceilDb = db(-1.2);
-export function master(l: Buf, r: Buf, lufs: number, glue: number) {
+/** Yields between passes, so that without a worker the page never waits for more than one of them. */
+export function* master(l: Buf, r: Buf, lufs: number, glue: number, air = 0): Generator<number, void, void> {
   const n = l.length, lead = min(n, 3 * SR), scale = (g: number) => { for (let i = 0; i < n; i++) { l[i]! *= g; r[i]! *= g; } };
-  for (const x of [l, r]) { const h = new Biquad('hp', 30, .6); h.run(x.slice(n - lead)); h.run(x); }
-  scale(db(-16 - loudness(l, r)));
+  for (const x of [l, r]) { const f = [new Biquad('hp', 30, .6)]; if (air) f.push(new Biquad('hi', 4200, .6, air)); const end = x.slice(n - lead); for (const h of f) { h.run(end); h.run(x); yield 1; } }
+  scale(db(-16 - loudness(l, r))); yield 1;
   // slow bus compression: about two or three decibels when the band is loud
   const thr = db(-19), at = 1 - exp(-1 / (.03 * SR)), rl = 1 - exp(-1 / (.28 * SR)); let e = 0, g = 1;
-  for (let i = n - lead; i < 2 * n; i++) { const j = i < n ? i : i - n, a = l[j]!, b = r[j]!, p = (a * a + b * b) * .5; e += (p - e) * (p > e ? at : rl); if (!(i & 7)) { const s = sqrt(e); g = s > thr ? (thr / s) ** glue : 1; } if (i >= n) { l[j] = a * g; r[j] = b * g; } }
+  for (let i = n - lead; i < 2 * n; i++) { const j = i < n ? i : i - n, a = l[j]!, b = r[j]!, p = (a * a + b * b) * .5; e += (p - e) * (p > e ? at : rl); if (!(i & 7)) { const s = sqrt(e); g = s > thr ? (thr / s) ** glue : 1; } if (i >= n) { l[j] = a * g; r[j] = b * g; } if (!(i & 0x7ffff)) yield 1; }
   // round off the tallest peaks, then set the level and catch what is left with a look-ahead limiter
-  scale(db(lufs - loudness(l, r))); const knee = .62, cap = ceilDb, rnd = (x: number) => { const a = abs(x); if (a <= knee) return x; const u = (a - knee) / (cap + .12 - knee); return Math.sign(x) * (knee + (cap + .12 - knee) * soft(u)); }; for (let i = 0; i < n; i++) { l[i] = rnd(l[i]!); r[i] = rnd(r[i]!); }
-  scale(db(lufs - loudness(l, r))); const look = 96, q = 1 - exp(-1 / (.06 * SR)), need = (j: number) => { const p = max(abs(l[j]!), abs(r[j]!)); return p > cap ? cap / p : 1; }, G: Buf = new Float32Array(n); let h = 1;
-  for (let i = 0; i < n; i++) G[i] = need(i); for (let i = n - 2; i >= -look; i--) { const j = (i + n) % n, k = (j + 1) % n, up = G[k]! + (1 / look) * .5; if (up < G[j]!) G[j] = up; }
+  yield 1; scale(db(lufs - loudness(l, r))); yield 1; const knee = .62, cap = ceilDb, rnd = (x: number) => { const a = abs(x); if (a <= knee) return x; const u = (a - knee) / (cap + .12 - knee); return Math.sign(x) * (knee + (cap + .12 - knee) * soft(u)); }; for (let i = 0; i < n; i++) { l[i] = rnd(l[i]!); r[i] = rnd(r[i]!); }
+  yield 1; scale(db(lufs - loudness(l, r))); yield 1; const look = 96, q = 1 - exp(-1 / (.06 * SR)), need = (j: number) => { const p = max(abs(l[j]!), abs(r[j]!)); return p > cap ? cap / p : 1; }, G: Buf = new Float32Array(n); let h = 1;
+  for (let i = 0; i < n; i++) G[i] = need(i); yield 1; for (let i = n - 2; i >= -look; i--) { const j = (i + n) % n, k = (j + 1) % n, up = G[k]! + (1 / look) * .5; if (up < G[j]!) G[j] = up; } yield 1;
   for (let i = n - lead; i < 2 * n; i++) { const j = i % n; h = min(G[j]!, h + (1 - h) * q); if (i >= n) { l[j]! *= h; r[j]! *= h; } }
 }

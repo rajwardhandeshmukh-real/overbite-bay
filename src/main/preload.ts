@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 // The whole surface the game page can reach. Nothing here accepts a path or a channel name.
-contextBridge.exposeInMainWorld('skyhook', {
-  test: process.argv.includes('--skyhook-test'),
+contextBridge.exposeInMainWorld('overbite', {
+  test: process.argv.includes('--overbite-test'),
   info: () => ipcRenderer.invoke('app:info'),
   loadSave: () => ipcRenderer.invoke('save:load'),
   writeSave: (json: string) => ipcRenderer.invoke('save:write', json),

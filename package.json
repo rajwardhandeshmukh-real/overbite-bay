@@ -1,9 +1,9 @@
 {
-  "name": "skyhook-diner",
-  "productName": "Skyhook Diner",
-  "version": "1.0.0",
-  "description": "A co-op game about retired kitchen appliances fishing the clouds.",
-  "author": "Skyhook Diner",
+  "name": "overbite-bay",
+  "productName": "Overbite Bay",
+  "version": "2.0.0",
+  "description": "A co-op fishing game about insurance adjusters, stolen dentures and very rude fish.",
+  "author": "Overbite Bay",
   "private": true,
   "type": "module",
   "main": "dist/main.cjs",
@@ -25,6 +25,7 @@
     "check": "tsc -p .",
     "test": "node --test --test-concurrency=3 'tests/*.test.ts'",
     "build": "node scripts/build.mjs",
-    "icon": "node scripts/make-icon.mjs"
+    "icon": "node scripts/make-icon.mjs",
+    "font": "node scripts/make-font.mjs"
   }
 }

@@ -3,16 +3,16 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { loadSafe, saveSafe, MAX_BYTES } from './store.ts';
 
-const SCHEME = 'skyhook';
+const SCHEME = 'overbite';
 const ORIGIN = `${SCHEME}://app`;
 const isMac = process.platform === 'darwin';
-const testMode = process.argv.includes('--skyhook-test');
-const smoke = process.argv.includes('--skyhook-smoke');
+const testMode = process.argv.includes('--overbite-test');
+const smoke = process.argv.includes('--overbite-smoke');
 
 // Tests run two copies side by side, each with its own data folder.
-const dataArg = process.argv.find(a => a.startsWith('--skyhook-data='));
-app.setName('Skyhook Diner');
-app.setPath('userData', dataArg ? path.resolve(dataArg.slice('--skyhook-data='.length)) : path.join(app.getPath('appData'), 'Skyhook Diner'));
+const dataArg = process.argv.find(a => a.startsWith('--overbite-data='));
+app.setName('Overbite Bay');
+app.setPath('userData', dataArg ? path.resolve(dataArg.slice('--overbite-data='.length)) : path.join(app.getPath('appData'), 'Overbite Bay'));
 
 // Local addresses are normally hidden behind .local names that many home routers
 // fail to resolve, which breaks same-house games. Friends in a room see each
@@ -37,7 +37,7 @@ const CSP = [
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
+  '.wasm': 'application/wasm', '.ttf': 'font/ttf', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json',
 };
 
 protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
@@ -69,14 +69,14 @@ let blocker = -1;
 function createWindow(): void {
   const st = loadWindowState();
   win = new BrowserWindow({
-    ...st, minWidth: 960, minHeight: 600, show: false, title: 'Skyhook Diner', backgroundColor: '#2b2140',
+    ...st, minWidth: 960, minHeight: 600, show: false, title: 'Overbite Bay', backgroundColor: '#17245a',
     autoHideMenuBar: true, fullscreenable: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
       backgroundThrottling: false, spellcheck: false, devTools: testMode,
       autoplayPolicy: 'no-user-gesture-required',
-      additionalArguments: testMode ? ['--skyhook-test'] : [],
+      additionalArguments: testMode ? ['--overbite-test'] : [],
     },
   });
   const w = win;
@@ -156,7 +156,7 @@ function setupMenu(): void {
   // Windows gets no menu at all. A Mac app must have one, so it holds only the basics.
   if (!isMac) { Menu.setApplicationMenu(null); return; }
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    { label: 'Skyhook Diner', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
+    { label: 'Overbite Bay', submenu: [{ role: 'about' }, { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' }, { type: 'separator' }, { role: 'quit' }] },
     { label: 'Edit', submenu: [{ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }] },
     { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'togglefullscreen' }] },
   ]));
