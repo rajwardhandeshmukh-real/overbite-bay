@@ -14,11 +14,11 @@ export class BossFight {
   onBolts: (w: World) => void = () => {};
   constructor(kind: number, players: number) {
     this.kind = kind; this.crew = clamp(players, 1, 4); this.max = this.hp = BOSSES[kind]!.hp * CREW_HP[this.crew]!;
-    if (kind === BOSS.cruller) { this.fx0 = { x: -26, y: 14, z: 14 }; this.to = { x: 0, y: 5.5, z: 15 }; } else if (kind === BOSS.barge) { this.fx0 = { x: 0, y: 26, z: 24 }; this.to = { x: 0, y: 7.5, z: 15 }; }
+    if (kind === BOSS.cruller) { this.fx0 = { x: -26, y: 14, z: 14 }; this.to = { x: 0, y: 5.5, z: 15 }; } else if (kind === BOSS.barge) { this.fx0 = { x: 0, y: 26, z: 24 }; this.to = { x: 0, y: 6.4, z: 15.5 }; }
     Object.assign(this, this.fx0);
   }
   snap(): BossSnap { return { kind: this.kind, phase: this.phase, atk: this.atk, hp: clamp(this.hp / this.max, 0, 1), t: this.t, x: this.x, y: this.y, z: this.z, yaw: this.yaw, tx: this.tx, tz: this.tz, aux: clamp(this.aux, 0, 1), bolts: this.bolts }; }
-  get home(): V3 { return this.kind === BOSS.ladle ? { x: 0, y: 0, z: 13 } : this.kind === BOSS.cruller ? { x: 0, y: 5.5, z: 15 } : { x: 0, y: 7.5, z: 15 }; }
+  get home(): V3 { return this.kind === BOSS.ladle ? { x: 0, y: 0, z: 13 } : this.kind === BOSS.cruller ? { x: 0, y: 5.5, z: 15 } : { x: 0, y: 6.4, z: 15.5 }; }
 
   private go(w: World, atk: number, dur: number, to: Partial<V3> = {}) {
     this.atk = atk; this.dur = dur; this.t = 0; this.aux = 0; this.dropT = 0; this.fx0 = { x: this.x, y: this.y, z: this.z }; this.to = { ...this.fx0, ...to };
@@ -32,11 +32,16 @@ export class BossFight {
   tick(w: World) {
     this.t += DT; this.age += DT; const k = clamp(this.t / this.dur, 0, 1), m = smooth(k), a = this.fx0, b = this.to;
     if (this.atk !== BA.dive) { this.x = a.x + (b.x - a.x) * m; this.y = a.y + (b.y - a.y) * m; this.z = a.z + (b.z - a.z) * m; }
-    ringTick(w); if (this.done) return;
+    ringTick(w); if (this.done) return; this.solid(w);
     if (this.kind === BOSS.ladle) this.ladle(w, k); else if (this.kind === BOSS.cruller) this.cruller(w, k); else this.barge(w, k);
     // A steady trickle of things to throw.
     if (this.atk !== BA.dead && Math.floor(this.age / 9) !== Math.floor((this.age - DT) / 9) && w.ents.filter(e => e.kind === EK.prop).length < 9) w.spawnProp(w.rng.pick([0, 1, 1, 2]), w.rng.range(-7, 7), 9, w.rng.range(-2, 5));
     if (this.atk !== BA.dead && Math.floor(this.age / 21) !== Math.floor((this.age - DT) / 21) && w.ents.filter(e => e.fish).length < 4) { const e = w.spawnFish(0, w.rng.range(-6, 6), 10, w.rng.range(-1, 5)); e.fish!.hop = 1.5; }
+  }
+  /** A grounded giant takes up room: nobody gets to stand inside one. */
+  private solid(w: World) {
+    if (this.atk !== BA.stagger && this.atk !== BA.slam) return; const R = this.kind === BOSS.cruller ? 2.1 : 2.95;
+    for (const p of w.active) { if (p.fallT > 0 || p.mv.y > this.y + 3 || this.y - p.mv.y > 4) continue; const dx = p.mv.x - this.x, dz = p.mv.z - this.z, d = Math.hypot(dx, dz); if (d >= R) continue; const s = Math.min(.22, R - d), nx = d > .05 ? dx / d : 0, nz = d > .05 ? dz / d : -1; p.mv.x += nx * s; p.mv.z += nz * s; }
   }
   private stagger(w: World, dur: number, at: Partial<V3> = {}) { this.go(w, BA.stagger, dur, at); }
   private idle(w: World) { this.go(w, BA.idle, 1.5 - this.phase * .35, this.home); }

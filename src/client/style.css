@@ -37,7 +37,7 @@ img { -webkit-user-drag: none; }
 .title { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(43, 33, 64, .8), rgba(43, 33, 64, .35) 46%, transparent 70%); display: flex; flex-direction: column; justify-content: center; padding: 3vh 6vw; }
 .logo { color: var(--cream); font-size: clamp(54px, 9vh, 96px); line-height: .86; text-shadow: 0 6px 0 var(--red2), 0 12px 0 var(--ink); transform: rotate(-3deg); transform-origin: left; margin-bottom: 8px; }
 .logo span { display: block; } .logo .two { color: var(--butter); margin-left: .5em; }
-.tag-line { color: var(--cream); font-size: 17px; margin: 14px 0 22px; max-width: 30em; font-weight: 700; text-shadow: 0 2px 0 var(--ink); }
+.tag-line { color: var(--cream); font-size: 17px; margin: 14px 0 22px; max-width: min(24em, 38vw); font-weight: 700; text-shadow: 0 2px 0 var(--ink); }
 .menu { display: flex; flex-direction: column; gap: 12px; width: 300px; } .menu .btn { text-align: left; font-size: 19px; } .menu .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .menu .two .btn { font-size: 15px; padding: 9px 12px; }
 .corner { position: absolute; right: 18px; bottom: 14px; color: var(--cream); font-size: 13px; opacity: .85; text-shadow: 0 1px 2px var(--ink); }
 
