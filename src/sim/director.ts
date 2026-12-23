@@ -1,113 +1,70 @@
-// The shape of a night at the diner: shifts, orders, giants, rent, shopping, votes and the tutorial.
-import { BOSS, FS, FX, REGIONS, SHIFT_SECONDS, SPECIES, TICK } from '../shared/content.ts';
-import { buy, dishPay, giantFor, rentFor, rentIn, settleRent, styleOf, type BuyKind, type Dish } from '../shared/economy.ts';
-import { OrderBook } from '../shared/orders.ts';
-import { cleanRun, newRun, type RunSave } from '../shared/save.ts';
-import { Rng } from '../shared/math.ts';
-import { POT, SEATS } from '../shared/level.ts';
-import type { Meta, Phase, Results } from '../net/protocol.ts';
+// The office: money, quests, shops, the slot machine, travel and giants.
+import { DENTURE_PAY, DENTURES, EF, EK, FX, GILD_PAY, ISLES, LURES, NPCS, PROP, QUESTS, RODS, SPECIES, TICK, UPG_MAX, upgPrice, WEAPONS, type Goal } from '../shared/content.ts';
+import { distXZ, Rng } from '../shared/math.ts';
+import { newRun, type RunSave } from '../shared/save.ts';
+import type { Meta, Phase } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
-import type { Player, World } from './world.ts';
+import type { Ent, Player, World } from './world.ts';
 
-export const TUTORIAL_STEPS = 6;
-export const GIANT_SECONDS = 330;
+export const SPIN_COST = [20, 100, 400] as const;
+/** Three of a kind pays by symbol, two pays a little. Returns about 90% over time. */
+export function spinResult(r: Rng): { reels: number[]; pay: number } { const W8 = [34, 27, 19, 12, 8], a = [0, 1, 2].map(() => r.weighted(W8)), [x, y, z] = a as [number, number, number]; if (x === y && y === z) return { reels: a, pay: [4, 7, 14, 32, 90][x]! }; return { reels: a, pay: x === y || y === z || x === z ? [0, 1, 1, 2, 3][x === y ? x : z]! : 0 }; }
+export const fishPrice = (sp: number, size: number, gilded: boolean, mult: number) => Math.max(1, Math.round(SPECIES[sp]!.pay * Math.pow(size, 1.6) * (gilded ? GILD_PAY : 1) * mult));
+
 export class Director {
-  w: World; run: RunSave; phase: Phase = 'lobby'; end = 0; book: OrderBook; rng: Rng; step = 0; results: Results | null = null; dirty = true; locked = false;
-  votes = new Map<number, number>(); readySet = new Set<number>(); tally = { earned: 0, served: 0, style: 0, tips: 0, best: '', bestPay: 0 }; startAt = 0; shiftSeconds = SHIFT_SECONDS; readyAt = 0;
-  onSave: (r: RunSave | null) => void = () => {}; onCatch: (sp: number, g: boolean, served: boolean, by: number) => void = () => {}; onWin: () => void = () => {}; onTutorial: () => void = () => {};
+  w: World; run: RunSave; phase: Phase = 'play'; dirty = true; locked = false; rng: Rng; spin: { t: number; reels: number[]; pay: number; by: number; bet: number } | null = null; travelT = 0; travelTo = -1; saveT = 0; endT = 0; won = false;
+  onSave: (r: RunSave) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSay: (p: Player, npc: number, lines: string[], kind: number) => void = () => {}; onWin: () => void = () => {}; onTrick: (by: number, n: number) => void = () => {};
   constructor(w: World, run: RunSave | null, seed: number) {
-    this.w = w; this.run = cleanRun(run) ?? newRun(); this.rng = new Rng(seed ^ 0x5bd1); this.book = new OrderBook(this.rng, 0, this.run.ups, 1, 1);
-    w.onServe = (d, by, e) => this.serve(d, by, e.x, e.z); w.onCaught = (sp, g, by) => { this.onCatch(sp, g, false, by); if (this.phase === 'tutorial' && this.step === 2) this.advance(); }; w.onSteal = n => { const k = n > 0 ? Math.min(n, this.run.coins) : n; this.run.coins -= k; this.dirty = true; return Math.abs(k); };
-    w.onUse = (id, p) => { if (id === 'mystery') this.acceptOffer(p); };
-    w.setLevel(this.run.region, this.run.ups, false);
+    this.w = w; this.run = run ? structuredClone(run) : newRun(); this.rng = new Rng(seed ^ 0x5bd1e995); this.apply(); w.setLevel(this.run.isle);
+    w.onKill = (e, p, st) => { this.goal('kill', 1, e.sub); if (st.includes(0)) this.goal('air', 1); if (st.length) { this.goal('style', st.length); if (p) this.onTrick(p.id, st.length); } };
+    w.onCatch = (sp, g, by, size) => { this.goal('catch', 1, sp); this.onCatch(sp, g, by, size); }; w.onCook = () => this.goal('cook', 1); w.onSell = (e, by) => this.sell(e, by); w.onSteal = n => { if (n < 0) { this.pay(-n); return 0; } const k = Math.min(this.run.coins, Math.max(5, Math.min(400, Math.round(this.run.coins * .06)))); this.run.coins -= k; this.dirty = true; return k; }; w.onDown = () => { const k = Math.min(250, Math.round(this.run.coins * .05)); this.run.coins -= k; this.dirty = true; }; w.onUse = (s, p) => this.use(s, p);
   }
-  get shift() { return this.run.shift; }
-  get crew() { return Math.max(1, this.w.active.length); }
+  private apply() { this.w.owned = [...this.run.weapons]; this.w.levels = [...this.run.levels]; }
+  private pay(n: number) { this.run.coins += n; this.dirty = true; this.saveT = Math.min(this.saveT || 9, 2); }
+  private sell(e: Ent, by: number) { const s = this.w.level.spots.find(o => o.id === 'scale')!, v = e.kind === EK.prop ? 400 : fishPrice(e.sub, e.size, (e.flags & EF.gilded) !== 0, e.mult); this.pay(v); this.run.earned += v; const p = this.w.players.find(q => q.id === by); if (p) { p.stats.earned += v; p.stats.best = Math.max(p.stats.best, v); } this.w.fx(FX.sell, s.x, s.y + 1.6, s.z, v, e.mult, by); this.goal('sell', 1); this.goal('earn', v); void PROP; }
 
-  // ---- commands (already validated and permission-checked by the host)
-  newGame() { if (this.phase !== 'lobby' && this.phase !== 'over' && this.phase !== 'victory') return; this.run = newRun(); this.phase = 'lobby'; this.gearCheck(); this.w.setLevel(0, this.run.ups, false); this.save(); this.dirty = true; }
-  startTutorial() { if (this.phase !== 'lobby') return; this.phase = 'tutorial'; this.step = 0; this.w.tutorialFish = true; this.w.setLevel(0, this.run.ups, false); this.w.hazards = false; this.dirty = true; }
-  endTutorial() { if (this.phase !== 'tutorial') return; this.phase = 'lobby'; this.w.tutorialFish = false; this.w.setLevel(this.run.region, this.run.ups, false); this.dirty = true; }
-  startShift() {
-    if (this.phase !== 'lobby' && this.phase !== 'results') return;
-    if (this.phase === 'results' || this.votes.size) this.run.region = this.countVotes();
-    this.run.shift++; this.run.crewMax = Math.max(this.shift % 3 === 1 ? 1 : this.run.crewMax, this.crew); this.phase = 'shift'; this.end = this.w.tick + this.shiftSeconds * TICK; this.startAt = this.w.tick; this.results = null; this.votes.clear(); this.readySet.clear(); this.readyAt = 0; this.tally = { earned: 0, served: 0, style: 0, tips: 0, best: '', bestPay: 0 };
-    this.w.boss = null; this.w.setLevel(this.run.region, this.run.ups, false); this.w.hazards = true; this.w.gildBonus = 1;
-    this.book = new OrderBook(this.rng, this.run.region, this.run.ups, this.crew, this.run.shift); this.book.start(this.w.tick); this.w.fx(FX.ding, 0, 2, -8, 1); this.dirty = true;
-  }
-  countVotes(): number { const n = REGIONS.map(() => 0); for (const [id, v] of this.votes) if (this.w.players.some(p => p.id === id && p.online)) n[v]!++; const top = Math.max(...n); if (!top) return this.run.region; return this.rng.pick(n.map((c, i) => c === top ? i : -1).filter(i => i >= 0)); }
-  vote(id: number, region: number) { if (this.phase !== 'results' && this.phase !== 'lobby') return; this.votes.set(id, region); this.dirty = true; }
-  ready(id: number, on: boolean) { if (this.phase !== 'results') return; if (on) this.readySet.add(id); else this.readySet.delete(id); this.dirty = true; }
-  buy(kind: BuyKind, id: number): boolean { if (this.phase !== 'results' && this.phase !== 'lobby') return false; const ok = buy(this.run, kind, id); if (ok) { this.w.fx(FX.coins, 0, 2, -8, -1); if (kind === 'up' && this.phase === 'lobby') this.w.setLevel(this.run.region, this.run.ups, false); this.save(); } this.dirty = true; return ok; }
-  equip(p: Player, rod: number, tools: readonly number[]) {
-    if (this.run.rods[rod] && p.fishing.st === FS.none) p.rod = rod; const t = tools.map(i => i >= 0 && this.run.tools[i] ? i : -1); p.tools = t.map((v, i) => v >= 0 && t.indexOf(v) !== i ? -1 : v); this.dirty = true;
-  }
-  gearCheck() { for (const p of this.w.players) this.equip(p, p.rod, p.tools); }
-  save() { this.onSave({ ...this.run, ups: [...this.run.ups], tools: [...this.run.tools], rods: [...this.run.rods] }); }
-
-  acceptOffer(p: Player) {
-    if (this.phase !== 'shift') return; const stake = this.book.accept(this.w.tick, this.run.coins); if (!stake) return;
-    this.run.coins -= stake; this.w.fx(FX.mystery, p.mv.x, p.mv.y + 1.5, p.mv.z, 1, stake); this.dirty = true;
-  }
-  serve(d: Dish, by: number, x: number, z: number) {
-    const w = this.w, P = w.players.find(p => p.id === by), st = styleOf(d); this.onCatch(d.sp, d.gilded, true, Math.max(0, by));
-    if (this.phase === 'tutorial') { w.fx(FX.served, POT.x, 1.6, POT.z, 22, 2); w.fx(FX.serve, SEATS[2]!.x, 1.4, SEATS[2]!.z, d.sp, 2); if (this.step === 4) this.advance(); return; }
-    if (this.phase !== 'shift') { w.fx(FX.serve, SEATS[2]!.x, 1.4, SEATS[2]!.z, d.sp, 2); w.fx(FX.ding, x, 1.5, z, 0); return; }
-    const r = this.book.serve(d), pay = dishPay(d, this.run.region, this.run.ups, !!r, r ? this.book.patience(r.order, w.tick) : 0), seat = r ? r.order.seat : 2; let total = pay.total;
-    if (r && r.order.mystery >= 0) { total = r.order.pay + pay.style; w.fx(FX.mystery, SEATS[seat]!.x, 2, SEATS[seat]!.z, 2, r.order.pay); }
-    this.run.coins += total; this.tally.earned += total; this.tally.tips += r ? pay.tip : 0; this.tally.style += pay.style; if (total > this.tally.bestPay) { this.tally.bestPay = total; this.tally.best = `${d.gilded ? 'Gilded ' : ''}${SPECIES[d.sp]!.name}`; }
-    if (r?.done) this.tally.served++; if (P) { P.stats.served++; P.stats.style += st.points; }
-    w.fx(FX.serve, SEATS[seat]!.x, 1.4, SEATS[seat]!.z, d.sp, seat); w.fx(r ? FX.served : FX.wrong, POT.x, 1.6, POT.z, total, seat); if (st.points) w.fx(FX.style, POT.x, 2, POT.z, st.bits, st.points); this.dirty = true;
-  }
-
-  // ---- the clock
-  tick() {
-    const w = this.w; if (this.phase === 'tutorial') return this.tutorial();
-    if (this.phase === 'shift') {
-      const c = this.book.update(w.tick, this.run.coins); if (c.added.length || c.expired.length || c.offered) this.dirty = true;
-      for (const o of c.added) w.fx(FX.orderNew, SEATS[o.seat]!.x, 2, SEATS[o.seat]!.z, o.sp, o.seat); for (const o of c.expired) w.fx(o.mystery >= 0 ? FX.mystery : FX.orderLate, SEATS[o.seat]!.x, 2, SEATS[o.seat]!.z, o.mystery >= 0 ? 3 : o.sp, o.seat); if (c.offered) w.fx(FX.mystery, -6.6, 2, -5.4, 0, 0);
-      w.wanted = [...new Set(this.book.orders.map(o => o.sp).concat(this.book.offer ? [this.book.offer.sp] : []))];
-      if (w.tick >= this.end) this.closeShift();
-    } else if (this.phase === 'giant') {
-      const b = w.boss; if (!b || b.done) this.settle(b ? b.kind : -1); else if (w.tick >= this.end && b.hp > 0 && b.kind !== BOSS.barge) { this.run.coins -= Math.round(this.run.coins * .2); w.boss = null; this.settle(-1); }
-    } else if (this.phase === 'results') {
-      const a = w.active; const all = a.length > 0 && a.every(p => this.readySet.has(p.id)); if (all && !this.readyAt) this.readyAt = w.tick + 1.2 * TICK; if (!all) this.readyAt = 0; if (this.readyAt && w.tick >= this.readyAt) this.startShift();
+  // ------------------------------------------------------------ quests
+  get quest() { return QUESTS[this.run.quest] ?? null; }
+  private goal(g: Goal, n: number, sp?: number) { const q = this.quest; if (!q || this.run.step !== 1 || q.goal !== g || (q.sp !== undefined && q.sp !== sp) || q.isle !== this.run.isle) return; this.run.count = Math.min(q.n, this.run.count + n); this.dirty = true; if (this.run.count >= q.n) { this.run.step = 2; const s = this.storyNpc(); this.w.fx(FX.questNew, s.x, s.y + 2, s.z, 1); this.saveT = 1; } }
+  private storyNpc() { return this.w.level.npcs.find(n => NPCS[n.i]!.role === 'story')!; }
+  private talk(i: number, p: Player) {
+    const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + 1.6, at.z, i, p.id);
+    if (n.role === 'story' && q && q.isle === this.run.isle) {
+      if (this.run.step === 0) { this.run.step = 1; this.run.count = 0; this.dirty = true; this.saveT = 1; if (q.goal === 'buy' && this.run.weapons.some((o, k) => o && WEAPONS[k]!.price > 0)) this.goal('buy', 1); this.onSay(p, i, q.ask, 1); this.w.fx(FX.questNew, at.x, at.y + 2, at.z, 0); return; }
+      if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = 0; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? ['Come back when you have shaken off the sand. I have something else.'] : [])], 2); this.dirty = true; this.saveT = .5; return; }
+      this.onSay(p, i, [q.hint + '.'], 0); return;
     }
+    this.onSay(p, i, [this.rng.pick(n.idle)], 0);
   }
-  closeShift() {
-    const w = this.w; w.hazards = false; w.wanted = []; this.book.orders = []; this.book.offer = null; const g = giantFor(this.run.shift); w.fx(FX.ding, 0, 2, -8, 2);
-    if (g < 0) return this.settle(-1);
-    this.phase = 'giant'; w.setLevel(this.run.region, this.run.ups, true); w.boss = new BossFight(g, this.crew); this.end = w.tick + GIANT_SECONDS * TICK; w.fx(FX.bossRoar, 0, 0, 13, g);
-    w.boss.onBolts = () => { const n = Math.min(this.run.coins, 120); this.run.coins -= n; this.dirty = true; }; this.dirty = true;
+  private use(spot: string, p: Player) {
+    if (spot.startsWith('npc')) return this.talk(Number(spot.slice(3)), p); const L = this.w.level;
+    if (spot === 'shop') { const n = L.npcs.find(o => NPCS[o.i]!.role === 'shop')!; this.onSay(p, n.i, [], 3); } else if (spot === 'scale') { const n = L.npcs.find(o => NPCS[o.i]!.role === 'scale')!; this.talk(n.i, p); } else if (spot === 'boat') this.onSay(p, -1, [], 4);
+    else if (spot === 'grill') { const e = this.w.ents.find(o => o.kind === EK.prop && o.sub === PROP.steak && distXZ(o, L.structs.find(s => s.t === 'grill')!) < 1.6); if (e) this.w.grab(p, e); else this.onSay(p, -1, ['Throw a fish on the grill. Take it off when the bell rings.'], 0); }
+    else if (spot === 'slots') this.pull(p); else if (spot === 'bell') this.ring(p);
   }
-  settle(giant: number) {
-    const w = this.w, r = this.run; w.boss = null; w.hazards = false; if (giant >= 0) { const prize = 120 + giant * 60 + (this.crew - 1) * 40; r.coins += prize; this.tally.earned += prize; }
-    const due = rentIn(r.shift) === 1, rent = rentFor(r.shift, r.crewMax); let paid = false, strike = false, over = false;
-    if (due) { const s = settleRent(r.coins, rent, r.strikes); r.coins = s.coins; paid = s.paid; strike = !s.paid; r.strikes = s.strikes; over = s.over; r.crewMax = this.crew; }
-    const won = giant === BOSS.barge && !r.endless; if (won) { over = false; r.strikes = 0; r.endless = true; }
-    this.results = { shift: r.shift, earned: this.tally.earned, served: this.tally.served, missed: this.book.missed, style: this.tally.style, tips: this.tally.tips, rent: due ? rent : 0, rentPaid: paid, giant, strike, best: this.tally.best.slice(0, 40) };
-    this.phase = won ? 'victory' : over ? 'over' : 'results'; w.setLevel(r.region, r.ups, false); this.dirty = true; if (won) this.onWin(); if (over) { this.onSave(null); this.run = newRun(); this.gearCheck(); } else this.save();
+  private pull(p: Player) { const c = SPIN_COST[this.run.isle]!, s = this.w.level.spots.find(o => o.id === 'slots')!; if (this.spin) return; if (this.run.coins < c) { this.onSay(p, -1, [`The machine wants $${c}. It can smell that you do not have it.`], 0); return; } this.run.coins -= c; this.spin = { t: 2.3, ...spinResult(this.rng), by: p.id, bet: c }; this.dirty = true; this.w.fx(FX.spin, s.x, s.y + 1, s.z, this.spin.reels[0]! * 25 + this.spin.reels[1]! * 5 + this.spin.reels[2]!, p.id); this.goal('spin', 1); }
+  private ring(p: Player) {
+    if (this.w.boss) return; const q = this.quest, i = this.run.isle, ready = this.run.beaten[i]! > 0 || (q?.isle === i && q.goal === 'boss' && this.run.step === 1); if (!ready) { this.onSay(p, -1, ['The bell is cold. Better to ask around before waking anything.'], 0); return; } const s = this.w.level.spots.find(o => o.id === 'bell')!; this.w.fx(FX.cooked, s.x, s.y + 2, s.z, 9); const b = this.w.boss = new BossFight(this.w, i); this.phase = 'boss'; this.dirty = true;
+    b.onDead = () => { const first = this.run.beaten[i] === 0; this.run.beaten[i]!++; this.goal('boss', 1); const n = first ? 0 : [250, 900, 3000][i]!; if (n) this.pay(n); if (first && i + 1 < ISLES.length) this.run.open = Math.max(this.run.open, i + 2); this.endBoss(); if (first && i === ISLES.length - 1) { this.won = true; this.phase = 'victory'; this.endT = 6; this.onWin(); } this.saveT = .2; };
   }
-  /** Leave the ending or game-over screen. */
-  proceed() { if (this.phase === 'victory') { this.phase = 'results'; this.dirty = true; } else if (this.phase === 'over') { this.phase = 'lobby'; this.results = null; this.w.setLevel(0, this.run.ups, false); this.dirty = true; } }
+  private endBoss() { this.w.boss = null; this.phase = 'play'; this.dirty = true; for (const e of [...this.w.ents]) if (e.kind === EK.prop && e.home === null && e.ttl < 60) e.ttl = Math.min(e.ttl, 20); }
 
-  // ---- tutorial: 0 walk to the edge, 1 cast, 2 reel it in, 3 stun it, 4 serve it, 5 done
-  advance() { this.step++; this.w.fx(FX.ding, 0, 2, 0, 0); this.dirty = true; if (this.step === 5) { this.end = this.w.tick + 5 * TICK; this.onTutorial(); } }
-  tutorial() {
-    const w = this.w, a = w.active;
-    if (this.step === 0 && a.some(p => p.mv.z > 6)) this.advance();
-    else if (this.step === 1 && a.some(p => p.fishing.st >= FS.wait)) this.advance();
-    else if (this.step === 3) { const f = w.ents.filter(e => e.fish); if (f.some(e => w.stunned(e))) this.advance(); else if (!f.length) { this.step = 1; this.dirty = true; } }
-    else if (this.step === 4) { const f = w.ents.filter(e => e.fish); if (!f.length) { this.step = 1; this.dirty = true; } }
-    else if (this.step === 5 && w.tick >= this.end) this.endTutorial();
+  // ------------------------------------------------------------ shop and travel
+  buy(p: Player, kind: 'rod' | 'lure' | 'weapon' | 'upgrade', id: number) {
+    const R = this.run; let price = 0; if (kind === 'rod') { const r = RODS[id]; if (!r || R.rods[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'lure') { const r = LURES[id]; if (!r || R.lures[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'weapon') { const r = WEAPONS[id]; if (!r || R.weapons[id] || r.isle > R.isle) return; price = r.price; } else { if (!WEAPONS[id] || !R.weapons[id] || R.levels[id]! >= UPG_MAX || R.levels[id]! > R.isle) return; price = upgPrice(id, R.levels[id]!); }
+    if (R.coins < price) return; R.coins -= price; if (kind === 'rod') { R.rods[id] = true; p.rod = id; } else if (kind === 'lure') { R.lures[id] = true; p.lure = id; } else if (kind === 'weapon') { R.weapons[id] = true; for (const q of this.w.players) q.ammo[id] = WEAPONS[id]!.mag; this.goal('buy', 1); } else R.levels[id]!++; this.apply(); this.dirty = true; this.saveT = .5; this.w.fx(FX.buy, p.mv.x, p.mv.y + 1.4, p.mv.z, p.id);
+  }
+  equip(p: Player, rod: number, lure: number) { if (this.run.rods[rod]) p.rod = rod; if (this.run.lures[lure]) p.lure = lure; this.dirty = true; }
+  travel(to: number) { if (this.travelT > 0 || this.w.boss || to === this.run.isle || to >= this.run.open || to < 0) return; this.travelTo = to; this.travelT = 2.2; const s = this.w.level.spots.find(o => o.id === 'boat')!; this.w.fx(FX.travel, s.x, s.y, s.z, to); }
+  tick() {
+    const w = this.w;
+    if (this.travelT > 0 && (this.travelT -= 1 / TICK) <= 0) { this.travelT = 0; this.run.isle = this.travelTo; w.setLevel(this.travelTo); this.dirty = true; this.saveT = .1; }
+    if (this.spin && (this.spin.t -= 1 / TICK) <= 0) { const s = this.spin, at = w.level.spots.find(o => o.id === 'slots')!; this.spin = null; const n = s.pay * s.bet; if (n) this.pay(n); w.fx(n > 0 ? FX.win : FX.lose, at.x, at.y + 1.3, at.z, n, s.by); }
+    if (w.boss?.fled) { this.endBoss(); w.fxq.push([FX.lose, w.level.arena.x, w.level.arena.y + 2, w.level.arena.z, 0, -1]); } if (this.endT > 0 && (this.endT -= 1 / TICK) <= 0) { this.phase = 'play'; this.dirty = true; }
+    if (w.tick % 30 === 0) { const q = this.quest; w.want = q && this.run.step === 1 && q.isle === this.run.isle && q.sp !== undefined ? q.sp : -1; } if (w.tick % 10 === 0) { const L = w.level, i = this.run.isle; L.dentures.forEach((d, k) => { if (this.run.dentures[i]! & 1 << k) return; for (const p of w.up) if (Math.hypot(p.mv.x - d.x, p.mv.z - d.z) < 1.5 && Math.abs(p.mv.y - d.y) < 2.2) { this.run.dentures[i]! |= 1 << k; const n = L.dentures.filter((_, j) => this.run.dentures[i]! & 1 << j).length; this.pay(DENTURE_PAY[i]! * (n === DENTURES ? 6 : 1)); w.fx(FX.denture, d.x, d.y + 1, d.z, n, p.id); this.saveT = .5; break; } }); }
+    if (this.saveT > 0 && (this.saveT -= 1 / TICK) <= 0) { this.saveT = 0; this.onSave(structuredClone(this.run)); }
   }
   meta(): Meta {
-    const r = this.run, n = Math.max(1, r.shift), next = this.phase === 'results' || this.phase === 'lobby' ? r.shift + 1 : n;
-    return {
-      t: 'meta', phase: this.phase, shift: r.shift, region: r.region, arena: this.w.arena, coins: Math.floor(r.coins), rent: rentFor(next, Math.max(this.crew, r.crewMax)), rentIn: rentIn(next), strikes: r.strikes, end: this.end, step: Math.min(20, this.step),
-      orders: this.book.orders.map(o => ({ ...o })), offer: this.book.offer ? { kind: this.book.offer.kind, stake: this.book.offer.stake, sp: this.book.offer.sp, end: Math.round(this.book.offer.end) } : null, ups: [...r.ups], tools: [...r.tools], rods: [...r.rods],
-      players: this.w.players.map(p => ({ id: p.id, name: p.look.name, crew: p.look.crew, hat: p.look.hat, paint: p.look.paint, on: p.online, rod: p.rod, tools: [...p.tools], ready: this.readySet.has(p.id), vote: this.votes.get(p.id) ?? -1, ...p.stats })),
-      results: this.results, endless: r.endless, locked: this.locked,
-    };
+    const R = this.run; return { t: 'meta', phase: this.phase, isle: R.isle, open: R.open, coins: R.coins, quest: R.quest, step: R.step, count: R.count, rods: R.rods, lures: R.lures, weapons: R.weapons, levels: R.levels, dentures: R.dentures, beaten: R.beaten, travel: this.travelT > 0 ? this.travelTo : -1, locked: this.locked, players: this.w.players.map(p => ({ id: p.id, ...p.look, on: p.online, rod: p.rod, lure: p.lure, caught: p.stats.caught, kills: p.stats.kills, best: p.stats.best, downs: p.stats.downs, earned: p.stats.earned })) };
   }
 }

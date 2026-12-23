@@ -1,7 +1,7 @@
 // A player's side of the connection: prediction for yourself, smooth interpolation for everything else.
 import { BT, DT, EF, GAME_VERSION, PF, PROTOCOL, TICK } from '../shared/content.ts';
 import { clamp, lerp, lerpAngle, type Q4 } from '../shared/math.ts';
-import { buildLevel, type Level } from '../shared/level.ts';
+import { buildLevel, type Level } from '../shared/terrain.ts';
 import { newMove, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import { decodeHostMsg, decodeSnapshot, encodeInputs, encodeMsg, MSG, quantizeInput, type BossSnap, type ClientMsg, type ESnap, type HostMsg, type Look, type Meta, type PSnap, type RejectReason, type Snapshot } from './protocol.ts';
 import type { Link } from './transport.ts';
@@ -13,7 +13,7 @@ const nlerp = (a: Q4, b: Q4, t: number): Q4 => { const s = a.x * b.x + a.y * b.y
 export class GameClient {
   link: Link; local: boolean; id = -1; meta: Meta | null = null; level: Level | null = null; levelKey = ''; snaps: Snapshot[] = []; me: MoveState = newMove(0, 0, 0); pending: Input[] = []; seq = 0; ended: EndReason | null = null; hostVersion = '';
   err = { x: 0, y: 0, z: 0 }; clock = 0; offset: number | null = null; delay: number; rtt = 0; lastHeard = 0; now = 0; own: Snapshot['own'] = null; pings = new Map<number, number>(); pingN = 0; prevMe = { x: 0, y: 0, z: 0 }; late = 0;
-  onFx: (l: number[][]) => void = () => {}; onMeta: (m: Meta, first: boolean) => void = () => {}; onEnd: (r: EndReason, ver: string) => void = () => {}; onCatch: (sp: number, g: boolean, served: boolean, by: number) => void = () => {}; onWelcome: () => void = () => {};
+  onFx: (l: number[][]) => void = () => {}; onMeta: (m: Meta, first: boolean) => void = () => {}; onEnd: (r: EndReason, ver: string) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSay: (npc: number, lines: string[], kind: number) => void = () => {}; onWin: () => void = () => {}; onTrick: (by: number, n: number) => void = () => {}; onWelcome: () => void = () => {};
   constructor(link: Link, look: Look, token: string, o: { local?: boolean; proto?: number; version?: string } = {}) {
     this.link = link; this.local = !!o.local; this.delay = this.local ? 1.2 : 6.5; // ticks behind the host
     link.onData = b => this.data(b); link.onClose = () => this.end('lost'); this.say({ t: 'hello', proto: o.proto ?? PROTOCOL, ver: o.version ?? GAME_VERSION, token, look });
@@ -28,9 +28,9 @@ export class GameClient {
   }
   private message(m: HostMsg) {
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.onWelcome(); break; case 'reject': this.end(m.reason, m.ver); break; case 'bye': this.end(m.reason); break; case 'fx': this.onFx(m.l); break; case 'catch': this.onCatch(m.sp, m.g, m.served, m.by); break;
+      case 'welcome': this.id = m.id; this.onWelcome(); break; case 'reject': this.end(m.reason, m.ver); break; case 'bye': this.end(m.reason); break; case 'fx': this.onFx(m.l); break; case 'catch': this.onCatch(m.sp, m.g, m.by, m.size); break; case 'say': this.onSay(m.npc, m.lines, m.kind); break; case 'win': this.onWin(); break; case 'trick': this.onTrick(m.by, m.n); break;
       case 'pong': { const t = this.pings.get(m.n); if (t !== undefined) { this.rtt = this.rtt ? lerp(this.rtt, this.now - t, .2) : this.now - t; this.pings.delete(m.n); } break; }
-      case 'meta': { const first = !this.meta; this.meta = m; const key = `${m.region}|${m.ups.map(Number).join('')}|${m.arena}`; if (key !== this.levelKey) { this.levelKey = key; this.level = buildLevel(m.region, m.ups, m.arena); } this.onMeta(m, first); break; }
+      case 'meta': { const first = !this.meta; this.meta = m; const key = 'i' + m.isle; if (key !== this.levelKey) { this.levelKey = key; this.level = buildLevel(m.isle); this.pending = []; } this.onMeta(m, first); break; }
     }
   }
   private snapshot(s: Snapshot) {
@@ -41,15 +41,15 @@ export class GameClient {
   }
   private reconcile(s: Snapshot) {
     const own = s.own!; this.own = own; if (!this.level) return; this.pending = this.pending.filter(i => i.seq > own.ack); const bx = this.me.x + this.err.x, by = this.me.y + this.err.y, bz = this.me.z + this.err.z, me = { ...own.mv }, fallen = this.mine(s)?.flags! & PF.fallen;
-    if (!fallen) for (const i of this.pending) stepMove(me, i, this.level); this.me = me;
-    this.err = { x: bx - me.x, y: by - me.y, z: bz - me.z }; if (Math.hypot(this.err.x, this.err.y, this.err.z) > 3 || fallen && this.pending.length > 90) this.err = { x: 0, y: 0, z: 0 };
+    for (const i of this.pending) stepMove(me, fallen ? { ...i, buttons: 0, mx: 0, mz: 0 } : i, this.level); this.me = me;
+    this.err = { x: bx - me.x, y: by - me.y, z: bz - me.z }; if (Math.hypot(this.err.x, this.err.y, this.err.z) > 3) this.err = { x: 0, y: 0, z: 0 };
   }
   mine(s = this.snaps[this.snaps.length - 1]): PSnap | undefined { return s?.players.find(p => p.id === this.id); }
 
   /** One fixed input tick. */
-  input(i: Omit<Input, 'seq'>) {
-    if (this.id < 0 || this.ended) return; const q = quantizeInput({ ...i, seq: ++this.seq }); this.pending.push(q); if (this.pending.length > 180) this.pending.shift(); this.prevMe = { x: this.me.x, y: this.me.y, z: this.me.z };
-    if (this.level && !(this.mine()?.flags! & PF.fallen)) stepMove(this.me, q, this.level); for (const k of ['x', 'y', 'z'] as const) this.err[k] *= .86;
+  input(i: Omit<Input, 'seq' | 'vt'>) {
+    if (this.id < 0 || this.ended) return; const q = quantizeInput({ ...i, seq: ++this.seq, vt: Math.max(0, Math.round(this.hostTick - this.delay)) }); this.pending.push(q); if (this.pending.length > 180) this.pending.shift(); this.prevMe = { x: this.me.x, y: this.me.y, z: this.me.z };
+    if (this.level) stepMove(this.me, this.mine()?.flags! & PF.fallen ? { ...q, buttons: 0, mx: 0, mz: 0 } : q, this.level); for (const k of ['x', 'y', 'z'] as const) this.err[k] *= .86;
     if (this.local || this.seq % 2 === 0) this.link.send(encodeInputs(this.pending.length > 8 ? this.pending.slice(-8) : this.pending), false);
     if (this.seq % TICK === 0 && !this.local) { this.pings.set(++this.pingN, this.now); if (this.pings.size > 10) this.pings.clear(); this.say({ t: 'ping', n: this.pingN }); }
   }
@@ -67,9 +67,9 @@ export class GameClient {
     const mix = <T extends { x: number; y: number; z: number }>(p: T, q: T): T => ({ ...q, x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k), z: lerp(p.z, q.z, k) });
     let dx = 0, dy = 0, dz = 0, held = 0;
     const players = b.players.map(q => { const p = pa.get(q.id); let r = !p || jump(p, q) ? q : { ...mix(p, q), yaw: lerpAngle(p.yaw, q.yaw, k), pitch: lerp(p.pitch, q.pitch, k), charge: lerp(p.charge, q.charge, k), tension: lerp(p.tension, q.tension, k), prog: lerp(p.prog, q.prog, k), hx: p.fs === q.fs ? lerp(p.hx, q.hx, k) : q.hx, hy: p.fs === q.fs ? lerp(p.hy, q.hy, k) : q.hy, hz: p.fs === q.fs ? lerp(p.hz, q.hz, k) : q.hz };
-      if (q.id === this.id && !(q.flags & PF.fallen)) { const m = this.me, x = lerp(this.prevMe.x, m.x, alpha) + this.err.x, y = lerp(this.prevMe.y, m.y, alpha) + this.err.y, z = lerp(this.prevMe.z, m.z, alpha) + this.err.z; dx = x - r.x; dy = y - r.y; dz = z - r.z; held = q.held; r = { ...r, x, y, z }; } return r; });
-    const ents = b.ents.map(q => { const p = ea.get(q.id); let r = !p || p.kind !== q.kind || jump(p, q) ? q : { ...mix(p, q), q: nlerp(p.q, q.q, k), aux: q.kind === 8 || q.kind === 9 ? lerp(p.aux, q.aux, k) : q.aux, aux2: lerp(p.aux2, q.aux2, k) }; if (held && q.id === held && q.flags & EF.held) r = { ...r, x: r.x + dx, y: r.y + dy, z: r.z + dz }; return r; }); // what you carry moves with you, not with the network
-    const ba = a.boss, bb = b.boss, boss = bb ? ba && ba.kind === bb.kind ? { ...bb, x: lerp(ba.x, bb.x, k), y: lerp(ba.y, bb.y, k), z: lerp(ba.z, bb.z, k), t: ba.atk === bb.atk ? lerp(ba.t, bb.t, k) : bb.t, hp: lerp(ba.hp, bb.hp, k) } : bb : null;
+      if (q.id === this.id) { const m = this.me, x = lerp(this.prevMe.x, m.x, alpha) + this.err.x, y = lerp(this.prevMe.y, m.y, alpha) + this.err.y, z = lerp(this.prevMe.z, m.z, alpha) + this.err.z; dx = x - r.x; dy = y - r.y; dz = z - r.z; held = q.held; r = { ...r, x, y, z }; } return r; });
+    const ents = b.ents.map(q => { const p = ea.get(q.id); let r = !p || p.kind !== q.kind || jump(p, q) ? q : { ...mix(p, q), q: nlerp(p.q, q.q, k), bx: lerp(p.bx, q.bx, k), by: lerp(p.by, q.by, k) }; if (held && q.id === held && q.flags & EF.held) r = { ...r, x: r.x + dx, y: r.y + dy, z: r.z + dz }; return r; }); // what you carry moves with you, not with the network
+    const ba = a.boss, bb = b.boss, boss = bb ? ba && ba.kind === bb.kind ? { ...bb, x: lerp(ba.x, bb.x, k), y: lerp(ba.y, bb.y, k), z: lerp(ba.z, bb.z, k), t: ba.atk === bb.atk ? lerp(ba.t, bb.t, k) : bb.t, yaw: lerpAngle(ba.yaw, bb.yaw, k), tx: lerp(ba.tx, bb.tx, k), tz: lerp(ba.tz, bb.tz, k), aux: lerp(ba.aux, bb.aux, k), hp: lerp(ba.hp, bb.hp, k) } : bb : null;
     return { players, ents, boss, tick: Math.max(0, t) };
   }
 }

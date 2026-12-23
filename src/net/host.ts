@@ -1,6 +1,6 @@
 // Owns the world and everyone connected to it. The host's own player joins through
 // an in-memory link, so solo play and online play run exactly the same code.
-import { GAME_VERSION, PROTOCOL, TICK } from '../shared/content.ts';
+import { GAME_VERSION, PROTOCOL, TICK, W, WEAPONS } from '../shared/content.ts';
 import { World, type Player } from '../sim/world.ts';
 import { Director } from '../sim/director.ts';
 import type { RunSave } from '../shared/save.ts';
@@ -14,7 +14,7 @@ export const SNAP_EVERY = TICK / 20;
 export class GameHost {
   w: World; d: Director; conns: Conn[] = []; tokens = new Map<string, number>(); banned = new Set<string>(); locked = false; acc = 0; last = 0; closed = false; metaAt = 0; opts: HostOptions; clock = 0;
   onRoster: () => void = () => {};
-  constructor(opts: HostOptions) { this.opts = opts; this.w = new World(opts.seed); this.d = new Director(this.w, opts.run, opts.seed); this.d.onCatch = (sp, g, served, by) => this.all({ t: 'catch', sp, g, served, by }); }
+  constructor(opts: HostOptions) { this.opts = opts; this.w = new World(opts.seed); this.d = new Director(this.w, opts.run, opts.seed); this.d.onCatch = (sp, g, by, size) => this.all({ t: 'catch', sp, g, by, size }); this.d.onSay = (p, npc, lines, kind) => { const c = this.conns.find(o => o.player === p); if (c) this.send(c, { t: 'say', npc, lines, kind }); }; this.d.onWin = () => this.all({ t: 'win' }); this.d.onTrick = (by, n) => this.all({ t: 'trick', by, n }); }
 
   addLink(link: Link, local = false): void {
     if (this.closed || this.conns.length >= 12) { link.close(); return; }
@@ -53,8 +53,8 @@ export class GameHost {
   }
   private message(c: Conn, p: Player, m: ClientMsg) {
     switch (m.t) {
-      case 'look': p.look = this.named(m.look, p.id); this.d.dirty = true; break; case 'buy': this.d.buy(m.kind, m.id); break; case 'equip': this.d.equip(p, m.rod, m.tools); break;
-      case 'vote': this.d.vote(p.id, m.region); break; case 'ready': this.d.ready(p.id, m.on); break; case 'ping': this.send(c, { t: 'pong', n: m.n }); break; default: break;
+      case 'look': p.look = this.named(m.look, p.id); this.d.dirty = true; break; case 'buy': this.d.buy(p, m.kind, m.id); break; case 'equip': this.d.equip(p, m.rod, m.lure); break;
+      case 'travel': this.d.travel(m.to); break; case 'ping': this.send(c, { t: 'pong', n: m.n }); break; default: break;
     }
   }
   private gone(c: Conn) { if (!this.conns.includes(c)) return; this.conns = this.conns.filter(o => o !== c); if (c.player) { this.w.setOnline(c.player, false); c.player = null; this.d.dirty = true; this.onRoster(); } }
@@ -75,8 +75,8 @@ export class GameHost {
     let shared: Omit<Snapshot, 'own'> | null = null;
     for (const c of this.conns) {
       const p = c.player; if (!p || (!c.local && !net) || !c.link.ready()) continue;
-      shared ??= { tick: w.tick, windX: w.windX, windZ: w.windZ, tide: w.tide, players: w.players.map(q => w.playerSnap(q)), ents: w.ents.map(e => w.entSnap(e)), shoals: w.shoalSnaps(), boss: w.boss?.snap() ?? null };
-      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, cds: [0, 1, 2].map(i => { const t = p.tools[i] ?? -1; return t < 0 ? 0 : t === 3 ? (p.cds[3]! > 0 ? 1 : p.heat) : Math.max(0, p.cds[t]!) / [.45, .9, .32, 1, .8, 2.4][t]!; }), grip: Math.min(1, p.grip) } }), false);
+      shared ??= { tick: w.tick, players: w.players.map(q => w.playerSnap(q)), ents: w.ents.map(e => w.entSnap(e)), shoals: w.shoalSnaps(), boss: w.boss?.snap() ?? null };
+      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, ammo: p.ammo, reload: p.reloadT > 0 ? 1 - p.reloadT / (WEAPONS[p.slot - 1]?.reload || 1) : 0, fizz: p.fizzT / WEAPONS[W.fizz]!.reload } }), false);
     }
   }
 }

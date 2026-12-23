@@ -1,161 +1,117 @@
-// Two giants and one landlord. All share a small state machine: every attack is a
-// tell, then the hit, then a window where the giant can be hurt properly.
-import RAPIER from '@dimforge/rapier3d-compat';
-import { BA, BOSS, BOSSES, DT, EK, FX } from '../shared/content.ts';
-import { BOLTS } from '../shared/level.ts';
-import { clamp, distXZ, smooth, type V3 } from '../shared/math.ts';
+// The three giants. Every attack is announced, every fight has three phases, and all of them can be beaten alone.
+import { BOSS_HP, DT, EK, FX, PROJ, PROP } from '../shared/content.ts';
+import { clamp, lerp, lookDir, smooth, wrapAngle, yawTo, type V3 } from '../shared/math.ts';
+import { floorAt } from '../shared/move.ts';
+import { groundAt } from '../shared/terrain.ts';
 import type { BossSnap } from '../net/protocol.ts';
-import type { Ent, Player, World } from './world.ts';
+import type { Player, World } from './world.ts';
 
-const CREW_HP = [1, 1, 1.6, 2.15, 2.7];
-export class BossFight {
-  kind: number; max: number; hp: number; phase = 0; atk: number = BA.intro; t = 0; dur = 3; x = 0; y = -10; z = 13; yaw = 0; tx = 0; tz = 4; aux = 0;
-  fx0: V3 = { x: 0, y: -10, z: 13 }; to: V3 = { x: 0, y: 0, z: 13 }; step = 0; left = 0; fed = 0; bolts = 15; bolt = 0; clawHp = 0; clawMax = 1; done = false; crew: number; age = 0; dropT = 0; lastBy = 0;
-  onBolts: (w: World) => void = () => {};
-  constructor(kind: number, players: number) {
-    this.kind = kind; this.crew = clamp(players, 1, 4); this.max = this.hp = BOSSES[kind]!.hp * CREW_HP[this.crew]!;
-    if (kind === BOSS.cruller) { this.fx0 = { x: -26, y: 14, z: 14 }; this.to = { x: 0, y: 5.5, z: 15 }; } else if (kind === BOSS.barge) { this.fx0 = { x: 0, y: 26, z: 24 }; this.to = { x: 0, y: 6.4, z: 15.5 }; }
-    Object.assign(this, this.fx0);
-  }
-  snap(): BossSnap { return { kind: this.kind, phase: this.phase, atk: this.atk, hp: clamp(this.hp / this.max, 0, 1), t: this.t, x: this.x, y: this.y, z: this.z, yaw: this.yaw, tx: this.tx, tz: this.tz, aux: clamp(this.aux, 0, 1), bolts: this.bolts }; }
-  get home(): V3 { return this.kind === BOSS.ladle ? { x: 0, y: 0, z: 13 } : this.kind === BOSS.cruller ? { x: 0, y: 5.5, z: 15 } : { x: 0, y: 6.4, z: 15.5 }; }
+export const BA = { idle: 0, tired: 1, intro: 2, dying: 3, walk: 4, slamTell: 5, slam: 6, chargeTell: 7, charge: 8, spinTell: 9, spin: 10, throwTell: 11, burst: 12, under: 14, bubble: 15, up: 16, biteTell: 17, bite: 18, sink: 19, leap: 20, chompTell: 25, chomp: 26, inhaleTell: 27, inhale: 28, fireTell: 29, fire: 30, belch: 31, choke: 32 } as const;
+export const TEETH = 8;
+interface Part { x: number; y: number; z: number; r: number; k: number; id: number }
+export interface BossHit { t: number; part: Part }
 
-  private go(w: World, atk: number, dur: number, to: Partial<V3> = {}) {
-    this.atk = atk; this.dur = dur; this.t = 0; this.aux = 0; this.dropT = 0; this.fx0 = { x: this.x, y: this.y, z: this.z }; this.to = { ...this.fx0, ...to };
-    if (([BA.slamTell, BA.inhaleTell, BA.spitTell, BA.boltTell, BA.diveTell, BA.ringTell, BA.clawTell] as number[]).includes(atk)) w.fx(FX.bossTell, this.x, this.y, this.z, atk, this.kind);
-    else if (([BA.slam, BA.inhale, BA.spit, BA.dive, BA.claw, BA.low] as number[]).includes(atk)) w.fx(FX.bossAttack, this.x, this.y, this.z, atk, this.kind);
-  }
-  private aim(w: World): Player | null { const a = w.active.filter(p => p.fallT <= 0); return a.length ? w.rng.pick(a) : null; }
-  private marker(w: World, x: number, z: number, r: number, ttl: number) { const e = w.mk(EK.marker, 1, x, .03, z, r); e.ttl = ttl; e.data = ttl; }
-  private ring(w: World, x: number, z: number, max: number) { const e = w.mk(EK.ring, 0, x, .1, z, .5); e.ttl = max / 8.5; e.data = max; w.fx(FX.stomp, x, .1, z, max); }
-
-  tick(w: World) {
-    this.t += DT; this.age += DT; const k = clamp(this.t / this.dur, 0, 1), m = smooth(k), a = this.fx0, b = this.to;
-    if (this.atk !== BA.dive) { this.x = a.x + (b.x - a.x) * m; this.y = a.y + (b.y - a.y) * m; this.z = a.z + (b.z - a.z) * m; }
-    ringTick(w); if (this.done) return; this.solid(w);
-    if (this.kind === BOSS.ladle) this.ladle(w, k); else if (this.kind === BOSS.cruller) this.cruller(w, k); else this.barge(w, k);
-    // A steady trickle of things to throw.
-    if (this.atk !== BA.dead && Math.floor(this.age / 9) !== Math.floor((this.age - DT) / 9) && w.ents.filter(e => e.kind === EK.prop).length < 9) w.spawnProp(w.rng.pick([0, 1, 1, 2]), w.rng.range(-7, 7), 9, w.rng.range(-2, 5));
-    if (this.atk !== BA.dead && Math.floor(this.age / 21) !== Math.floor((this.age - DT) / 21) && w.ents.filter(e => e.fish).length < 4) { const e = w.spawnFish(0, w.rng.range(-6, 6), 10, w.rng.range(-1, 5)); e.fish!.hop = 1.5; }
-  }
-  /** A grounded giant takes up room: nobody gets to stand inside one. */
-  private solid(w: World) {
-    if (this.atk !== BA.stagger && this.atk !== BA.slam) return; const R = this.kind === BOSS.cruller ? 2.1 : 2.95;
-    for (const p of w.active) { if (p.fallT > 0 || p.mv.y > this.y + 3 || this.y - p.mv.y > 4) continue; const dx = p.mv.x - this.x, dz = p.mv.z - this.z, d = Math.hypot(dx, dz); if (d >= R) continue; const s = Math.min(.22, R - d), nx = d > .05 ? dx / d : 0, nz = d > .05 ? dz / d : -1; p.mv.x += nx * s; p.mv.z += nz * s; }
-  }
-  private stagger(w: World, dur: number, at: Partial<V3> = {}) { this.go(w, BA.stagger, dur, at); }
-  private idle(w: World) { this.go(w, BA.idle, 1.5 - this.phase * .35, this.home); }
-
-  // ---- Old Mother Ladle: slams, slurps, spits
-  private ladle(w: World, k: number) {
-    if (this.atk !== BA.inhale && w.windZ && !w.hazards) w.windZ = 0;
-    switch (this.atk) {
-      case BA.intro: case BA.recover: if (k >= 1) this.idle(w); break;
-      case BA.idle: if (k >= 1) {
-        const n = this.step++ % 3, p = this.aim(w);
-        if (n === 0 || n === 2 && this.phase === 2) { this.tx = clamp(p?.mv.x ?? 0, -7, 7); this.tz = clamp(p?.mv.z ?? 4, 0, 5.5); const d = 1.45 - this.phase * .2; this.go(w, BA.slamTell, d, { x: this.tx, y: 5.5, z: 11.5 }); this.marker(w, this.tx, this.tz, 2.9, d + .22); }
-        else if (n === 1) { this.fed = 0; this.go(w, BA.inhaleTell, 1.3, { x: 0, y: .6, z: 11.8 }); for (let i = 0; i < 2; i++) if (w.ents.filter(e => e.kind === EK.prop).length < 10) w.spawnProp(w.rng.pick([1, 2]), w.rng.range(-5, 5), 7, w.rng.range(-1, 4)); }
-        else this.go(w, BA.spitTell, 1, { y: 2.5 });
-      } break;
-      case BA.slamTell: if (k >= 1) this.go(w, BA.slam, .22, { x: this.tx, y: 1.1, z: this.tz + 1.6 }); break;
-      case BA.slam: if (k >= 1) { w.blast(this.tx, .2, this.tz, 2.9, 7, 40, -1, { players: 9, lift: 7 }); if (this.phase > 0) this.ring(w, this.tx, this.tz, 10); else w.fx(FX.stomp, this.tx, .1, this.tz, 3); this.stagger(w, 3.6 - this.phase * .3); } break;
-      case BA.stagger: if (k >= 1) this.go(w, BA.recover, .8, this.home); break;
-      case BA.inhaleTell: if (k >= 1) this.go(w, BA.inhale, 4.2); break;
-      case BA.inhale: {
-        this.aux = this.fed / 3; w.windZ = 3.9 * Math.min(1, this.t * 2, (this.dur - this.t) * 3); const mx = this.x, my = 1.3, mz = this.z - 2.4;
-        for (const e of [...w.ents]) { if (!e.body || e.carriers.length) continue; const d = Math.hypot(e.x - mx, e.y - my, e.z - mz); if (d > 13) continue; const v = e.body.linvel(), g = (w.isBig(e) ? 12 : 30) * DT; e.body.setLinvel({ x: v.x + (mx - e.x) / d * g, y: v.y + (my - e.y) / d * g + 9 * DT, z: v.z + (mz - e.z) / d * g }, true); e.quiet = .1; if (d < 1.9) this.eat(w, e); if (this.atk !== BA.inhale) return; }
-        for (const p of w.active) if (p.fallT <= 0 && Math.hypot(p.mv.x - mx, p.mv.z - mz) < 1.9 && p.mv.y < 3) { w.knock(p, w.rng.range(-3, 3), 9, -15, .9); w.fx(FX.spitOut, mx, my, mz, 99); }
-        if (k >= 1) this.go(w, BA.recover, .8, this.home); break;
-      }
-      case BA.spitTell: if (k >= 1) this.go(w, BA.spit, 1.1); break;
-      case BA.spit: this.volley(w, 2 + this.phase + this.crew, 0); if (k >= 1) this.go(w, BA.recover, .7, this.home); break;
-      case BA.dead: this.ending(w, k); break;
-    }
-  }
-  private eat(w: World, e: Ent) {
-    const bomb = e.kind === EK.pepper, dmg = bomb ? 58 : e.kind === EK.fish ? 24 : 17; this.fed += bomb ? 3 : 1; w.fx(FX.bossHit, e.x, e.y, e.z, dmg, 1);
-    if (e.home) { e.body!.setTranslation({ x: e.home.x, y: e.home.y + 7, z: e.home.z }, true); e.body!.setLinvel({ x: 0, y: 0, z: 0 }, true); e.quiet = .3; } else w.remove(e);
-    this.harm(w, dmg, e.owner); if (this.fed >= 3 && this.hp > 0) { w.windZ = 0; this.stagger(w, 3.6, { y: 1.1, z: 9.3 }); } // indigestion
-  }
-  /** Lobs things at people. A pan sends them straight back. */
-  private volley(w: World, count: number, sub: number) {
-    this.dropT -= DT; if (this.dropT > 0 || this.aux >= 1) return; const i = this.left = this.aux === 0 ? count : this.left; if (i <= 0) { this.aux = 1; return; }
-    this.left--; this.aux = Math.min(.99, 1 - this.left / count + .01); this.dropT = .9 / count; const p = this.aim(w), tx = (p?.mv.x ?? 0) + (p?.mv.vx ?? 0) * .4 + w.rng.range(-1, 1), tz = (p?.mv.z ?? 3) + w.rng.range(-1, 1), x = this.x, y = this.y + (sub ? -1 : .6), z = this.z - 2.4, T = 1.35;
-    const e = w.mk(EK.dumpling, sub, x, y, z, .34); e.ttl = T + 1.2; w.attach(e, RAPIER.ColliderDesc.ball(.32), 1.5, { bounce: .3, ccd: true, proj: true }); e.body!.setLinvel({ x: (tx - x) / T, y: (.4 - y) / T + 8 * T, z: (tz - z) / T }, true); e.quiet = .3; this.marker(w, clamp(tx, -9.8, 9.8), clamp(tz, -5, 7.8), .9, T);
-  }
-
-  // ---- The Thunder Cruller: strikes, dives, rings
-  private cruller(w: World, k: number) {
-    switch (this.atk) {
-      case BA.intro: case BA.recover: if (k >= 1) this.idle(w); break;
-      case BA.idle: this.x += Math.sin(this.age * 1.3) * .03; if (k >= 1) {
-        const n = this.step++ % (this.phase > 0 ? 3 : 2);
-        if (n === 0) this.go(w, BA.boltTell, 1.7, { y: 9 }); else if (n === 1) { this.left = 1 + this.phase; this.startDive(w); } else { this.go(w, BA.ringTell, 1.3, { x: 0, y: 7, z: 9 }); this.left = 1 + this.phase; }
-      } break;
-      case BA.boltTell: if (this.t - DT <= 0) { for (let i = 0; i < 2 + this.phase; i++) w.lightning(w.rng.range(-8, 8), w.rng.range(-3.5, 6.5), 1.5, 2.1); for (const p of w.active) w.lightning(p.mv.x, p.mv.z, 1.5, 2.1); } if (k >= 1) { if (this.phase === 2 && this.aux === 0 && w.rng.next() < .5) { this.go(w, BA.boltTell, 1.7); this.aux = .5; } else this.go(w, BA.recover, .7, this.home); } break;
-      case BA.diveTell: if (k >= 1) this.go(w, BA.dive, .95); break;
-      case BA.dive: {
-        const s = this.yaw > Math.PI ? 1 : -1, u = clamp(this.t / this.dur, 0, 1); this.x = -s * 17 + s * 34 * u; this.z = this.tz; this.y = .9 + Math.pow(Math.abs(u - .5) * 2, 2) * 6;
-        for (const p of w.active) if (p.hurt <= 0 && Math.hypot(p.mv.x - this.x, p.mv.y + .7 - this.y, p.mv.z - this.z) < 2.1) w.knock(p, s * 11, 6, (p.mv.z - this.z) * 3, .8);
-        for (const e of w.ents) if (e.body && e.quiet <= 0 && Math.hypot(e.x - this.x, e.y - this.y, e.z - this.z) < 2) w.kick(e, s * 9, 6, 0);
-        if (k >= 1) { if (--this.left > 0) this.startDive(w); else { this.x = -s * 11; this.y = 4; this.stagger(w, 4.2 - this.phase * .3, { x: 0, y: .9, z: clamp(this.tz, 1, 5) }); this.fx0 = { x: s * 11, y: 5, z: this.tz }; } } break;
-      }
-      case BA.ringTell: if (k >= 1) { this.ring(w, 0, 2, 12); if (--this.left > 0) this.go(w, BA.ringTell, 1.15); else this.stagger(w, 3, { x: 0, y: .9, z: 4 }); } break;
-      case BA.stagger: if (this.t > .8) { this.x = this.to.x; this.y = this.to.y; this.z = this.to.z; } if (k >= 1) this.go(w, BA.recover, 1, this.home); break;
-      case BA.dead: this.ending(w, k); break;
-    }
-  }
-  private startDive(w: World) { const p = this.aim(w), s = w.rng.next() < .5 ? 1 : -1; this.tz = clamp(p?.mv.z ?? 3, -2.5, 6); this.yaw = s > 0 ? 4.7 : 1.57; const d = 1.35 - this.phase * .12; this.go(w, BA.diveTell, d, { x: -s * 17, y: 7, z: this.tz }); this.tx = s; for (let i = -4; i <= 4; i++) this.marker(w, i * 2.4, this.tz, 1.5, d + .45); }
-
-  // ---- The Final Notice: Lord Pennywrench, a barge and a very large wrench
-  private barge(w: World, k: number) {
-    switch (this.atk) {
-      case BA.intro: case BA.recover: if (k >= 1) this.idle(w); break;
-      case BA.idle: if (k >= 1) {
-        const n = this.step++ % 3;
-        if (n === 0) { const open = [0, 1, 2, 3].filter(i => this.bolts & 1 << i); this.bolt = w.rng.pick(open.length ? open : [0]); const b = BOLTS[this.bolt]!; this.tx = b.x; this.tz = b.z; this.go(w, BA.clawTell, 1.5, { x: b.x * .5 }); this.marker(w, b.x, b.z, 1.5, 1.5); }
-        else if (n === 1) this.go(w, BA.spitTell, 1); else this.go(w, BA.low, 13, { x: 0, y: 2.6, z: 15.5 });
-      } break;
-      case BA.clawTell: if (k >= 1) { this.clawHp = this.clawMax = (52 + this.phase * 13) * (1 + (this.crew - 1) * .4); this.go(w, BA.claw, 11 - this.phase); w.blast(this.tx, .3, this.tz, 1.6, 6, 0, -1); } break;
-      case BA.claw: {
-        this.aux = k; if (this.phase > 0 && this.t % 3.4 < DT) { const l = this.left; this.left = 1; this.dropOne(w); this.left = l; }
-        if (k >= 1) { this.bolts &= ~(1 << this.bolt); w.fx(FX.bolt, this.tx, .2, this.tz, 0); for (const p of w.active) w.knock(p, w.rng.range(-3, 3), 6, w.rng.range(-3, 3), .5); this.hp = Math.min(this.max, this.hp + this.max * .05); if (!this.bolts) { this.bolts = 15; this.hp = Math.min(this.max, this.hp + this.max * .2); this.onBolts(w); } this.go(w, BA.recover, .8, this.home); } break;
-      }
-      case BA.spitTell: if (k >= 1) this.go(w, BA.spit, 1.4); break;
-      case BA.spit: this.volley(w, 3 + this.phase + this.crew, 1); if (k >= 1) this.go(w, BA.recover, .7, this.home); break;
-      case BA.low: { const busy = w.players.some(p => p.fishing.st === 5 && p.fishing.sp === 200); if (k >= 1 && !busy || this.t > 24) this.go(w, BA.recover, .8, this.home); break; }
-      case BA.stagger: if (k >= 1) this.go(w, BA.recover, 1, this.home); break;
-      case BA.dead: this.ending(w, k); break;
-    }
-  }
-  private dropOne(w: World) { const p = this.aim(w); if (!p) return; const x = p.mv.x, z = p.mv.z, e = w.mk(EK.dumpling, 1, x, 13, z, .34); e.ttl = 3; w.attach(e, RAPIER.ColliderDesc.ball(.32), 1.5, { bounce: .3, ccd: true, proj: true }); e.quiet = .3; this.marker(w, clamp(x, -9.8, 9.8), clamp(z, -5, 7.8), .9, 1.25); }
-  hookable() { return this.kind === BOSS.barge && this.atk === BA.low; }
-  hookTest(x: number, y: number, z: number) { return this.hookable() && this.t > .6 && Math.abs(x - this.x) < 5 && Math.abs(z - this.z) < 3.4 && y < this.y + 3 && y > this.y - 9; }
-  reeled(w: World, by: number) { if (!this.hookable()) return; this.harm(w, 48, by); w.fx(FX.bossHit, this.x, this.y, this.z, 48, 1); if (this.hp > 0) this.stagger(w, 5, { x: 0, y: 1.7, z: 9.6 }); }
-
-  // ---- being hit
-  /** Where it can be struck, and how much that hurts. */
-  private spots(): { x: number; y: number; z: number; r: number; k: number; claw?: boolean }[] {
-    if (this.done || this.atk === BA.intro || this.atk === BA.dead) return [];
-    const open = this.atk === BA.stagger, out: { x: number; y: number; z: number; r: number; k: number; claw?: boolean }[] = [{ x: this.x, y: this.y + (this.kind === BOSS.ladle ? .6 : 0), z: this.z, r: this.kind === BOSS.barge ? 3.2 : 2.6, k: open ? 1 : .4 }];
-    if (this.atk === BA.claw) out.push({ x: this.tx, y: .9, z: this.tz, r: 1.25, k: 1, claw: true }); return out;
-  }
-  hurtAt(w: World, x: number, y: number, z: number, r: number, dmg: number, by: number): boolean {
-    let hit = false; for (const s of this.spots()) if (!hit && Math.hypot(x - s.x, y - s.y, z - s.z) < s.r + r) { hit = true; if (s.claw) this.hitClaw(w, dmg, by); else { w.fx(FX.bossHit, x, y, z, dmg * s.k, s.k); this.harm(w, dmg * s.k, by); } } return hit;
-  }
-  hurtRay(w: World, o: V3, d: V3, max: number, dmg: number, by: number): boolean {
-    for (const s of this.spots()) { const dx = s.x - o.x, dy = s.y - o.y, dz = s.z - o.z, t = dx * d.x + dy * d.y + dz * d.z; if (t < 0 || t > max + s.r) continue; if (Math.hypot(dx - d.x * t, dy - d.y * t, dz - d.z * t) < s.r) { const q = Math.max(0, t - s.r); return this.hurtAt(w, o.x + d.x * q, o.y + d.y * q, o.z + d.z * q, .3, dmg, by); } } return false;
-  }
-  private hitClaw(w: World, dmg: number, by: number) {
-    this.clawHp -= dmg; w.fx(FX.bossHit, this.tx, 1, this.tz, dmg, 1); this.harm(w, dmg * .45, by); if (this.clawHp <= 0 && this.atk === BA.claw) { w.fx(FX.bolt, this.tx, .4, this.tz, 1); this.go(w, BA.recover, 1.1, this.home); }
-  }
-  private harm(w: World, dmg: number, by: number) {
-    if (this.atk === BA.dead) return; this.hp -= dmg; this.lastBy = by; const ph = this.hp > this.max * .66 ? 0 : this.hp > this.max * .33 ? 1 : 2;
-    if (this.hp <= 0) { this.hp = 0; w.windZ = 0; w.fx(FX.bossDown, this.x, this.y, this.z, this.kind); this.go(w, BA.dead, 4.5, { y: this.kind === BOSS.barge ? -14 : -12, z: this.z + 6 }); }
-    else if (ph > this.phase) { this.phase = ph; w.fx(FX.bossPhase, this.x, this.y, this.z, ph, this.kind); }
-  }
-  private ending(w: World, k: number) { if (Math.floor(this.t * 4) !== Math.floor((this.t - DT) * 4)) w.fx(FX.boom, this.x + w.rng.range(-3, 3), this.y + w.rng.range(0, 3), this.z - 2, 2); if (k >= 1) this.done = true; }
+/** Where the eel's head is. Shared with the drawing code, so what you see is what you can hit. */
+export function eelHead(b: { x: number; z: number; tx: number; tz: number; atk: number; t: number; aux: number; y: number }): { x: number; y: number; z: number; lean: number } {
+  const dx = b.tx - b.x, dz = b.tz - b.z, l = Math.hypot(dx, dz) || 1, up = smooth(b.aux); let reach = 1.1 * up, y = -2 + up * (b.y + 6.4), lean = .25;
+  if (b.atk === BA.biteTell) { const k = smooth(b.t / .5); reach -= k * 1.7; y += k * .8; lean = -.35 * k; } if (b.atk === BA.bite) { const k = b.t < .16 ? smooth(b.t / .16) : 1 - smooth((b.t - .55) / .5); reach = lerp(1.1, Math.min(l, 8.5), k); y = lerp(b.y + 4.4, b.y + .7, k); lean = 1.2 * k; } if (b.atk === BA.tired) { const k = smooth(b.t / .5); reach = lerp(1.1, 3.9, k); y = lerp(b.y + 4.4, b.y + .75, k); lean = 1.2 * k; } if (b.atk === BA.dying) { const k = smooth(b.t / 1.4); reach = lerp(1.1, 4.4, k); y = lerp(b.y + 4.4, b.y + .5, k); lean = 1.3 * k; }
+  if (b.atk === BA.leap) { const k = clamp(b.t / 1.25, 0, 1); return { x: b.x + dx * k, z: b.z + dz * k, y: -1.5 + Math.sin(k * Math.PI) * 7.5, lean: (k - .5) * 2.4 }; }
+  return { x: b.x + dx / l * reach, z: b.z + dz / l * reach, y, lean };
 }
-function ringTick(w: World) {
-  for (const e of [...w.ents]) { if (e.kind !== EK.ring) continue; e.r += 8.5 * DT; e.aux2 = clamp(e.r / 20, 0, 1); e.aux = clamp(e.r / e.data, 0, 1); if (e.r > e.data) { w.remove(e); continue; } for (const p of w.active) if (p.hurt <= 0 && p.mv.ground && p.fallT <= 0) { const d = distXZ(p.mv, e); if (Math.abs(d - e.r) < .35) w.knock(p, (p.mv.x - e.x) / Math.max(d, .3) * 6, 5, (p.mv.z - e.z) / Math.max(d, .3) * 6, .4); } }
+
+export class BossFight {
+  w: World; kind: number; phase = 0; atk: number = BA.intro; t = 0; hpMax: number; hp: number; x: number; y: number; z: number; yaw = 0; tx = 0; tz = 0; aux = 0; bolts = 0; tired = 0; count = 0; last = -1; alone = 0; teeth: number[]; rings: { x: number; z: number; r: number; hit: Set<number> }[] = []; hitOnce = new Set<number>(); feel = 0; done = false; fled = false; hole = 0; onDead: () => void = () => {};
+  constructor(w: World, kind: number) {
+    this.w = w; this.kind = kind; const A = w.level.arena, n = Math.max(1, w.active.length); this.hpMax = this.hp = BOSS_HP[kind]! * (1 + .65 * (n - 1)); this.x = A.x; this.y = A.y; this.z = A.z; this.teeth = Array.from({ length: TEETH }, () => BOSS_HP[2] * .028 * (1 + .5 * (n - 1))); this.bolts = kind === 2 ? 255 : 0; if (kind === 0) { this.x = A.x + 6; this.z = A.z - 7; } if (kind === 1) { this.hole = 5; this.x = w.level.holes[5]!.x; this.z = w.level.holes[5]!.z; }
+    const p = w.nearest(this.x, this.z); if (p) { this.tx = p.mv.x; this.tz = p.mv.z; this.yaw = yawTo(p.mv.x - this.x, p.mv.z - this.z); } w.fx(FX.roar, this.x, this.y + 2, this.z, kind);
+  }
+  get fwd() { return lookDir(this.yaw, 0); }
+  private set(a: number) { this.atk = a; this.t = 0; this.hitOnce.clear(); if (([BA.slamTell, BA.chargeTell, BA.spinTell, BA.throwTell, BA.biteTell, BA.bubble, BA.chompTell, BA.inhaleTell, BA.fireTell] as number[]).includes(a)) this.w.fx(FX.bossTell, this.x, this.y + 2, this.z, this.kind); }
+  private target(): Player | null { return this.w.nearest(this.x, this.z, 46); }
+  private aim(p: Player | null, rate: number) { if (!p) return; this.yaw += clamp(wrapAngle(yawTo(p.mv.x - this.x, p.mv.z - this.z) - this.yaw), -rate * DT, rate * DT); }
+
+  // ------------------------------------------------------------ being hit
+  parts(): Part[] {
+    const f = this.fwd, open = this.atk === BA.tired;
+    if (this.kind === 0) { if (this.phase === 2) return [{ x: this.x, y: this.y + 1, z: this.z, r: 1.25, k: open ? 1.5 : 1, id: 0 }]; const spin = this.atk === BA.spin; return [{ x: this.x + f.x * 2.35, y: this.y + 1.35, z: this.z + f.z * 2.35, r: 1, k: spin ? .05 : open ? 2 : this.atk === BA.charge || this.atk === BA.slam || this.atk === BA.slamTell ? .8 : .4, id: 0 }, { x: this.x - f.x * 1.1, y: this.y + 1.9, z: this.z - f.z * 1.1, r: 1.75, k: .06, id: 1 }, { x: this.x + f.x * .7, y: this.y + 1.9, z: this.z + f.z * .7, r: 1.7, k: .06, id: 1 }]; }
+    if (this.kind === 1) { if (this.atk === BA.under || this.atk === BA.bubble) return []; const h = eelHead(this), l: Part[] = [{ ...h, r: 1.1, k: open ? 2.2 : 1, id: 0 }]; for (let i = 1; i < 5; i++) { const u = i / 5, a = this.atk === BA.leap; l.push({ x: lerp(h.x, this.x, a ? u * .5 : u), y: a ? h.y - i * .5 : lerp(h.y, -.5, u * u), z: lerp(h.z, this.z, a ? u * .5 : u), r: .8, k: .55, id: 1 }); } return l; }
+    const lift = this.atk === BA.chomp ? 3.2 * Math.sin(clamp(this.t / .5, 0, 1) * Math.PI) : 0, bx = this.x + f.x * lift, bz = this.z + f.z * lift, l: Part[] = [{ x: bx, y: 2.2, z: bz, r: 4.6, k: this.phase === 2 ? .8 : .45, id: 1 }, { x: bx + f.x * 5.2, y: 7.4, z: bz + f.z * 5.2, r: .85, k: 1.8, id: 2 }]; if (this.atk === BA.inhale || this.atk === BA.choke || open) l.push({ x: bx + f.x * 4.4, y: 2, z: bz + f.z * 4.4, r: 2, k: 2, id: 0 });
+    for (let i = 0; i < TEETH; i++) if (this.bolts & 1 << i) { const q = this.toothAt(i, bx, bz); l.push({ ...q, r: .62, k: 1, id: 10 + i }); } return l;
+  }
+  toothAt(i: number, bx = this.x, bz = this.z) { const a = this.yaw + (i % 4 - 1.5) * .3, d = lookDir(a, 0), low = i >= 4; return { x: bx + d.x * 5, y: low ? 1 : 3.5, z: bz + d.z * 5 }; }
+  ray(o: V3, d: V3, max: number): BossHit | null { let b: BossHit | null = null; if (this.atk === BA.dying) return null; for (const p of this.parts()) { const px = p.x - o.x, py = p.y - o.y, pz = p.z - o.z, t = px * d.x + py * d.y + pz * d.z, q = px * px + py * py + pz * pz; if (q < p.r * p.r) { if (!b || b.t > 0) b = { t: 0, part: p }; continue; } if (t < 0 || t > max + p.r) continue; const e = q - t * t; if (e < p.r * p.r) { const th = t - Math.sqrt(p.r * p.r - e); if (th <= max && (!b || th < b.t)) b = { t: th, part: p }; } } return b; }
+  near(x: number, y: number, z: number, r: number) { return this.parts().some(p => Math.hypot(p.x - x, p.y - y, p.z - z) < p.r + r); }
+  hit(h: BossHit, dmg: number, by: number, d: V3) { const p = h.part; if (this.atk === BA.dying || this.atk === BA.intro) return; if (p.id >= 10) return this.tooth(p.id - 10, dmg, by); this.take(dmg * p.k, by, p, p.k < .2, p.k > 1.3); void d; }
+  private take(d: number, by: number, p: { x: number; y: number; z: number }, armor: boolean, crit: boolean) {
+    if (by >= 0 && (this.w.players.find(q => q.id === by)?.buff ?? 0) > 0) d *= 1.25; this.hp -= d; if (armor) this.w.fx(FX.armor, p.x, p.y, p.z, by); else this.w.fx(FX.bossHit, p.x, p.y + .6, p.z, d, by, crit ? 1 : 0); const f = this.hp / this.hpMax;
+    if (this.hp <= 0) { this.hp = 0; this.set(BA.dying); this.rings = []; this.w.fx(FX.bossDead, this.x, this.y + 2, this.z, this.kind); return; } const ph = f > .66 ? 0 : f > .33 ? 1 : 2; if (ph > this.phase) this.next(ph);
+  }
+  private next(ph: number) { this.phase = ph; this.count = 0; this.w.fx(FX.phase, this.x, this.y + 2, this.z, this.kind, ph); if (this.kind === 0 && ph === 2) { this.set(BA.burst); this.w.fx(FX.boom, this.x, this.y + 2, this.z, 2); for (const p of this.w.up) { const a = p.mv.x - this.x, b = p.mv.z - this.z, l = Math.hypot(a, b) || 1; if (l < 7) this.w.hurt(p, 8, a / l * 14, 8, b / l * 14, .4); } for (let i = 0; i < 4; i++) { const c = this.w.spawnProp(PROP.crate, this.x, this.y + 3, this.z); c.ttl = 40; this.w.vel(c, this.w.rng.range(-8, 8), 9, this.w.rng.range(-8, 8), true); } } else if (this.kind === 2 && this.atk !== BA.choke) this.set(BA.tired); }
+  private tooth(i: number, dmg: number, by: number) { if (!(this.bolts & 1 << i)) return; const q = this.toothAt(i); this.w.fx(FX.hit, q.x, q.y, q.z, dmg, by, 0); this.teeth[i]! -= dmg; if (this.teeth[i]! > 0) return; this.bolts &= ~(1 << i); this.w.fx(FX.tooth, q.x, q.y, q.z, i, by); const e = this.w.spawnProp(PROP.tooth, q.x, q.y, q.z), f = lookDir(this.yaw + this.w.rng.range(-.5, .5), 0); e.owner = by; this.w.vel(e, f.x * 8, 8, f.z * 8, true); this.take(this.hpMax * .03, by, q, false, true); }
+  blast(x: number, y: number, z: number, R: number, dmg: number, by: number) {
+    if (this.atk === BA.dying || this.atk === BA.intro) return; let best: Part | null = null, bd = 9e9; for (const p of this.parts()) { const d = Math.hypot(p.x - x, p.y - y, p.z - z) - p.r; if (d < bd) { bd = d; best = p; } } if (!best || bd > R) return; const k = 1 - Math.max(0, bd) / R * .6;
+    if (this.kind === 2 && this.atk === BA.inhale) { const f = this.fwd, m = Math.hypot(this.x + f.x * 4.6 - x, 1.8 - y, this.z + f.z * 4.6 - z); if (m < 4) { this.set(BA.choke); this.take(dmg * 7, by, { x: this.x + f.x * 5, y: 3, z: this.z + f.z * 5 }, false, true); return; } }
+    if (this.kind === 2) for (let i = 0; i < TEETH; i++) { const q = this.toothAt(i); if (this.bolts & 1 << i && Math.hypot(q.x - x, q.y - y, q.z - z) < R * .7) this.tooth(i, dmg * .8, by); } this.take(dmg * k * Math.max(.5, Math.min(1.2, best.k)), by, best, false, best.k > 1.3);
+  }
+
+  // ------------------------------------------------------------ attacks
+  private smash(x: number, z: number, r: number, dmg: number, ring: boolean) { const y = groundAt(this.w.level, x, z); this.w.fx(FX.slam, x, y, z, this.kind, r / 3); for (const p of this.w.up) { const a = p.mv.x - x, b = p.mv.z - z, l = Math.hypot(a, b) || 1; if (l < r && p.mv.y < y + 2.6) this.w.hurt(p, dmg, a / l * 11, 7, b / l * 11, .5); } for (const e of this.w.ents) if (e.kind !== EK.proj && Math.hypot(e.x - x, e.z - z) < r + 1.5) this.w.vel(e, 0, 6, 0); if (ring) this.rings.push({ x, z, r: 1, hit: new Set() }); }
+  private ringsTick(speed: number, dmg: number, far: number) { for (const g of [...this.rings]) { g.r += speed * DT; if (g.r > far) { this.rings.splice(this.rings.indexOf(g), 1); continue; } for (const p of this.w.up) { const d = Math.hypot(p.mv.x - g.x, p.mv.z - g.z); if (Math.abs(d - g.r) < .5 && p.mv.ground && !g.hit.has(p.id)) { g.hit.add(p.id); if (this.w.hurt(p, dmg, 0, 6, 0)) p.shock = .6; } } if (Math.round(g.r * 2) !== Math.round((g.r - speed * DT) * 2)) this.w.fx(FX.shock, g.x, groundAt(this.w.level, g.x, g.z), g.z, -g.r); } }
+  private bump(r: number, dmg: number, k: number) { for (const p of this.w.up) { const a = p.mv.x - this.x, b = p.mv.z - this.z, l = Math.hypot(a, b) || 1; if (l < r && p.mv.y < this.y + 3 && !this.hitOnce.has(p.id)) { this.hitOnce.add(p.id); this.w.hurt(p, dmg, a / l * k, 8, b / l * k, .5); } else if (l < r * .8) this.w.knock(p, a / l * 2, 0, b / l * 2); } }
+  private walk(yaw: number, sp: number) { const f = lookDir(yaw, 0), A = this.w.level.arena; this.x += f.x * sp * DT; this.z += f.z * sp * DT; const dx = this.x - A.x, dz = this.z - A.z, d = Math.hypot(dx, dz); let out = false; if (d > A.r - 1.5) { this.x = A.x + dx / d * (A.r - 1.5); this.z = A.z + dz / d * (A.r - 1.5); out = true; } this.y += (floorAt(this.w.level, this.x, this.z, 1, this.y + 1.5) - this.y) * .2; return out; }
+
+  tick() {
+    const w = this.w, p = this.target(); this.t += DT; const T = this.t;
+    if (this.atk === BA.dying) { if (T > 4.2 && !this.done) { this.done = true; this.onDead(); } return; } if (!p) { this.alone += DT; if (this.alone > 14) this.fled = true; } else this.alone = 0; if (this.atk === BA.intro) { this.aim(p, 3); this.aux = clamp(T / 1.5, 0, 1); if (T > 2.6) this.set(this.kind === 1 ? BA.sink : this.kind === 0 ? BA.walk : BA.idle); return; }
+    if (this.kind === 0) this.crab(p, T); else if (this.kind === 1) this.eel(p, T); else this.chair(p, T); void w;
+  }
+  private crab(p: Player | null, T: number) {
+    const w = this.w, bare = this.phase === 2, d = p ? Math.hypot(p.mv.x - this.x, p.mv.z - this.z) : 99; this.ringsTick(8.5, 14, 11);
+    switch (this.atk) {
+      case BA.walk: this.aim(p, bare ? 5 : 2.4); if (d > (bare ? 3 : 5)) this.walk(this.yaw, bare ? 6.2 : 3.4 + this.phase); this.bump(bare ? 1.6 : 2.5, 6, 6); if (T > (bare ? .75 : 1.25) && p) { if (this.count >= (bare ? 4 : 3)) { this.count = 0; this.set(BA.tired); break; } this.count++; const o = bare ? [BA.slamTell, BA.chargeTell] : this.phase ? [BA.spinTell, BA.slamTell, BA.throwTell, BA.chargeTell] : [BA.slamTell, BA.chargeTell]; let a = d < 6.5 ? BA.slamTell : BA.chargeTell as number; if (w.rng.next() < .55) a = w.rng.pick(o); if (a === this.last && o.length > 2) a = w.rng.pick(o); this.last = a; this.set(a); } break;
+      case BA.slamTell: this.aim(p, 3); if (T < .55 && p) { this.tx = p.mv.x; this.tz = p.mv.z; } if (T > (bare ? .65 : .9)) { this.set(BA.slam); const f = this.fwd, r = bare ? 1.6 : 4; if (bare) { this.smash(this.tx, this.tz, 2.4, 14, false); this.x = lerp(this.x, this.tx, .7); this.z = lerp(this.z, this.tz, .7); } else this.smash(this.x + f.x * r, this.z + f.z * r, 3.5, 20, this.phase > 0); } break;
+      case BA.slam: if (T > .7) this.set(BA.walk); break;
+      case BA.chargeTell: this.aim(p, T < .6 ? 5 : .5); if (T > .95) this.set(BA.charge); break;
+      case BA.charge: { const out = this.walk(this.yaw, bare ? 15 : 14); this.bump(bare ? 1.9 : 2.9, 20, 14); if (T > 1.15 || out) { if (out) { this.smash(this.x, this.z, 2.5, 8, false); this.set(BA.tired); this.count = 0; } else this.set(BA.walk); } break; }
+      case BA.spinTell: if (T > 1) this.set(BA.spin); break;
+      case BA.spin: { this.yaw += 15 * DT; if (p) { const a = yawTo(p.mv.x - this.x, p.mv.z - this.z); this.walk(a, 6); } if (T % 1 < DT) this.hitOnce.clear(); this.bump(3.5, 16, 16); if (T > 4) { this.count = 0; this.set(BA.tired); } break; }
+      case BA.throwTell: this.aim(p, 4); if (T > .9 && p) { for (let i = 0; i < 2 + w.active.length; i++) { const q = w.rng.pick(w.up), c = w.spawnProp(w.rng.next() < .3 ? PROP.barrel : PROP.crate, this.x + (i - 1) * 1.1, this.y + 4.2, this.z), t = .95 + i * .12; c.ttl = 14; w.vel(c, (q.mv.x - c.x) / t, 18 * t / 2 - 2.5 / t, (q.mv.z - c.z) / t, true); c.data = 1; } this.set(BA.slam); } break;
+      case BA.burst: if (T > 1.3) this.set(BA.walk); break;
+      case BA.tired: if (T > (bare ? 2.4 : 3.8)) this.set(BA.walk); break;
+    }
+    for (const c of w.ents) if (c.kind === EK.prop && c.data === 1) { if (c.age > 3) c.data = 0; for (const q of w.up) if (Math.hypot(c.x - q.mv.x, c.y - q.mv.y - .9, c.z - q.mv.z) < 1.05 && Math.hypot(c.vx, c.vy, c.vz) > 5) { c.data = 0; w.hurt(q, 13, c.vx * .6, 5, c.vz * .6, .4); } }
+  }
+  private eel(p: Player | null, T: number) {
+    const w = this.w, H = w.level.holes, ph = this.phase; this.ringsTick(9.5, 16, 15);
+    switch (this.atk) {
+      case BA.sink: this.aux = clamp(1 - T / .7, 0, 1); if (T > .8) { this.aux = 0; this.set(BA.under); } break;
+      case BA.under: if (T > (ph === 2 ? .35 : .7)) { let b = this.hole, bd = 1e9; H.forEach((h, i) => { const d = (p ? Math.hypot(h.x - p.mv.x, h.z - p.mv.z) : 5) + w.rng.range(0, 9); if (i !== this.hole && d < bd) { bd = d; b = i; } }); this.hole = b; this.x = H[b]!.x; this.z = H[b]!.z; this.y = .85; if (p) { this.tx = p.mv.x; this.tz = p.mv.z; } this.set(BA.bubble); } break;
+      case BA.bubble: if (T > (ph ? .85 : 1.15)) { w.fx(FX.splash, this.x, 0, this.z, 3); for (const q of w.up) if (Math.hypot(q.mv.x - this.x, q.mv.z - this.z) < 3) w.hurt(q, 12, 0, 12, 0, .4); if (ph === 2 && this.count % 2 === 0) { let b = this.hole; while (b === this.hole) b = w.rng.int(H.length); this.tx = H[b]!.x; this.tz = H[b]!.z; this.bolts = b; this.set(BA.leap); } else this.set(BA.up); this.count++; } break;
+      case BA.leap: { const h = eelHead(this); for (const q of w.up) if (Math.hypot(q.mv.x - h.x, q.mv.y + .9 - h.y, q.mv.z - h.z) < 1.7) w.hurt(q, 18, 0, 9, 0, .4); if (T > 1.25) { this.hole = this.bolts; this.smash(this.tx, this.tz, 3.4, 14, true); this.x = this.tx; this.z = this.tz; this.aux = 0; this.set(BA.under); } break; }
+      case BA.up: this.aux = clamp(T / .5, 0, 1); if (p) { this.tx = lerp(this.tx, p.mv.x, .08); this.tz = lerp(this.tz, p.mv.z, .08); } if (T > (ph ? .8 : 1.2)) this.set(BA.biteTell); break;
+      case BA.biteTell: if (p && T < .5) { this.tx = lerp(this.tx, p.mv.x, .2); this.tz = lerp(this.tz, p.mv.z, .2); } if (T > (ph === 2 ? .6 : .75)) this.set(BA.bite); break;
+      case BA.bite: { const h = eelHead(this); if (T < .4) for (const q of w.up) if (!this.hitOnce.has(q.id) && Math.hypot(q.mv.x - h.x, q.mv.y + .8 - h.y, q.mv.z - h.z) < 1.9) { this.hitOnce.add(q.id); w.hurt(q, 24, (q.mv.x - this.x) * .8, 7, (q.mv.z - this.z) * .8, .5); } if (T > .17 && !this.hitOnce.has(-1)) { this.hitOnce.add(-1); this.smash(h.x, h.z, 1.6, 10, ph > 0); } if (T > 1.1) { this.tired++; if (this.tired >= (ph === 2 ? 2 : 3)) { this.tired = 0; this.set(BA.tired); } else this.set(w.rng.next() < .55 ? BA.biteTell : BA.sink); } break; }
+      case BA.tired: if (T > 4) this.set(BA.sink); break;
+    }
+  }
+  private chair(p: Player | null, T: number) {
+    const w = this.w, f = this.fwd; this.y = -.4; if (([BA.idle, BA.chompTell, BA.inhaleTell, BA.fireTell, BA.fire] as number[]).includes(this.atk)) this.aim(p, this.atk === BA.idle ? 1.6 : .8);
+    switch (this.atk) {
+      case BA.idle: if (T > (this.phase ? 1 : 1.6) && p) { this.count++; if (this.count % 5 === 0) { this.set(BA.belch); break; } const o = [BA.chompTell, BA.fireTell, BA.inhaleTell] as number[]; let a = this.count % 3 === 0 ? BA.inhaleTell as number : w.rng.pick(o); if (a === this.last) a = o[(o.indexOf(a) + 1) % 3]!; this.last = a; this.tx = p.mv.x; this.tz = p.mv.z; this.set(a); } break;
+      case BA.chompTell: if (p && T < .8) { const a = p.mv.x - this.x, b = p.mv.z - this.z, l = Math.hypot(a, b) || 1, r = clamp(l, 11, 17); this.tx = this.x + a / l * r; this.tz = this.z + b / l * r; } if (T > 1.15) { this.set(BA.chomp); } break;
+      case BA.chomp: if (T > .24 && !this.hitOnce.has(-1)) { this.hitOnce.add(-1); this.smash(this.tx, this.tz, 4.1, 32, false); w.fx(FX.chomp, this.tx, 1, this.tz, 2); } if (T > 1.2) this.set(this.phase && w.rng.next() < .45 ? BA.chompTell : BA.idle); break;
+      case BA.fireTell: if (T > .9) this.set(BA.fire); break;
+      case BA.fire: { const n = 4 + this.phase * 2 + w.active.length; if (this.hitOnce.size < n && T > this.hitOnce.size * .22) { this.hitOnce.add(100 + this.hitOnce.size); const q = w.up.length ? w.rng.pick(w.up) : null; if (q) { const e = w.mk(EK.proj, PROJ.spit, this.x + f.x * 3, 5.5, this.z + f.z * 3, .35), tx = q.mv.x + w.rng.range(-3, 3), tz = q.mv.z + w.rng.range(-3, 3), t = 1.35; e.size = 2.2; e.vx = (tx - e.x) / t; e.vz = (tz - e.z) / t; e.vy = (q.mv.y - e.y) / t + 13 * t / 2; e.ttl = 5; e.data = 20; w.fx(FX.spit, e.x, e.y, e.z, 2); } } if (T > n * .22 + .8) this.set(BA.idle); break; }
+      case BA.inhaleTell: if (T > 1.1) this.set(BA.inhale); break;
+      case BA.inhale: {
+        const mx = this.x + f.x * 5, mz = this.z + f.z * 5; for (const q of w.up) { const a = mx - q.mv.x, b = mz - q.mv.z, l = Math.hypot(a, b) || 1, dot = (-a * f.x - b * f.z) / l; if (l > 24 || dot < .35) continue; const k = (this.phase === 2 ? 40 : 34) * (1.25 - l / 24) * DT; q.mv.vx += a / l * k; q.mv.vz += b / l * k; if (l < 2.9) { if (w.hurt(q, 34)) { q.hurtT = 1.2; w.knock(q, f.x * 20, 13, f.z * 20, .6); w.fx(FX.chomp, mx, 2, mz, 2); } } }
+        for (const e of w.ents) if (e.body && !(e.flags & 1)) { const a = mx - e.x, b = mz - e.z, l = Math.hypot(a, b) || 1; if (l > 24 || (-a * f.x - b * f.z) / l < .3) continue; w.vel(e, a / l * 26 * DT, (2.2 - e.y) * 2 * DT, b / l * 26 * DT); if (l < 2.6) { if (e.kind === EK.proj) w.fizzGo(e); else if (e.kind === EK.prop && e.sub === PROP.barrel) { e.flags |= 2; e.ttl = Math.min(e.ttl, .02); e.owner = w.up[0]?.id ?? 0; } else if (e.sub !== PROP.tooth || e.kind === EK.fish) { w.remove(e); this.hp = Math.min(this.hpMax, this.hp + this.hpMax * .002); w.fx(FX.chomp, mx, 2, mz, 2); } } }
+        if (T > 4) this.set(BA.idle); break;
+      }
+      case BA.belch: if (T > .7 && !this.hitOnce.has(-1)) { this.hitOnce.add(-1); w.fx(FX.roar, this.x, 3, this.z, 2); const n = 1 + Math.ceil(w.active.length / 2); for (let i = 0; i < n; i++) { const e = w.spawnFish(w.rng.pick([0, 1, 10]), this.x + f.x * 6, 4, this.z + f.z * 6, 1.1), a = this.yaw + w.rng.range(-.6, .6), g = lookDir(a, 0); w.vel(e, g.x * 11, 8, g.z * 11, true); } if (w.ents.filter(e => e.sub === PROP.barrel && e.kind === EK.prop).length < 3) { const e = w.spawnProp(PROP.barrel, this.x + f.x * 6, 4, this.z + f.z * 6); w.vel(e, f.x * 12, 8, f.z * 12, true); } } if (T > 1.5) this.set(BA.idle); break;
+      case BA.choke: if (T > 4.5) this.set(BA.idle); break; case BA.tired: if (T > 3.5) this.set(BA.idle); break;
+    }
+    for (const q of w.up) { const a = q.mv.x - this.x, b = q.mv.z - this.z, l = Math.hypot(a, b) || 1; if (l < 6 && this.atk !== BA.inhale) w.knock(q, a / l * 1.5, 0, b / l * 1.5); }
+  }
+  snap(): BossSnap { const g = this.rings[0]; void g; return { kind: this.kind, phase: this.phase, atk: this.atk, hp: this.hp / this.hpMax, t: this.t, x: this.x, y: this.y, z: this.z, yaw: this.yaw, tx: this.tx, tz: this.tz, aux: clamp(this.aux, 0, 1), bolts: this.bolts }; }
 }

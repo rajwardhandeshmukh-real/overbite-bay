@@ -42,3 +42,11 @@ export const qrot = (q: Q4, v: V3): V3 => {
   const tx = 2 * (q.y * v.z - q.z * v.y), ty = 2 * (q.z * v.x - q.x * v.z), tz = 2 * (q.x * v.y - q.y * v.x);
   return { x: v.x + q.w * tx + q.y * tz - q.z * ty, y: v.y + q.w * ty + q.z * tx - q.x * tz, z: v.z + q.w * tz + q.x * ty - q.y * tx };
 };
+const h2 = (x: number, y: number, s: number) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(s | 0, 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1103515245); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** Smooth value noise, -1..1. The same numbers everywhere, so every player gets the same island. */
+export function noise(x: number, y: number, seed = 0): number {
+  const xi = Math.floor(x), yi = Math.floor(y), u = x - xi, v = y - yi, a = u * u * u * (u * (u * 6 - 15) + 10), b = v * v * v * (v * (v * 6 - 15) + 10);
+  return (lerp(lerp(h2(xi, yi, seed), h2(xi + 1, yi, seed), a), lerp(h2(xi, yi + 1, seed), h2(xi + 1, yi + 1, seed), a), b)) * 2 - 1;
+}
+export function fbm(x: number, y: number, oct: number, seed = 0): number { let s = 0, a = .5, n = 0; for (let i = 0; i < oct; i++) { s += noise(x, y, seed + i * 17) * a; n += a; a *= .5; x = x * 2.03 + 11.7; y = y * 2.03 - 4.3; } return s / n; }
+export const smoothstep = (a: number, b: number, x: number) => smooth((x - a) / (b - a));

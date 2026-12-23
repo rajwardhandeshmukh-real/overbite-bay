@@ -1,0 +1,24 @@
+# OVERBITE BAY - design
+
+**One line.** First-person, 1-4 player physics fishing with weapons: hook it, launch it, shoot it out of the air, sell it.
+
+**Why this and not a copy.** The owner pointed at a commercial Steam game (How to Fish) and asked for the same kind of fun.
+Genre and mechanics are shared by many games; its name, characters, art, maps, creatures, text and music are not ours to copy.
+Everything here is original: premise, cast, islands, creatures, bosses, writing, models, textures, sound.
+
+**Premise.** A cargo ship carrying 40,000 dentures sank in the bay. The fish found them. Now everything bites.
+Bay Mutual Insurance sends its four worst claims adjusters (shirt, tie, snorkel mask, flippers) to settle the claim.
+
+**Loop.** Cast -> bite -> physical tug of war -> fish is yanked out of the sea -> shoot/bonk it mid-air for bonus -> it lands and fights back
+-> carry, throw or dunk it into the scale -> buy rods, lures, weapons -> quests -> giant -> next island.
+
+**Islands.** Milktooth Key (bright tropical day), Canine Cove (pine forest, golden evening, mist), Wisdom Rock (black volcanic, night, lava).
+**Giants.** Rent-Free Rita (hermit crab in a shipping container), The Long Goodbye (eel), The Chairman (colossal angler with gold dentures).
+**15 fish**, each with its own behaviour and a gold-toothed variant. **6 weapons**, **4 rods**, **3 lures**. Grill, slot machine (game coins only),
+hidden denture crates, quests, field guide, hats.
+
+**Technical targets.** 60 fps on integrated graphics, < 200 draw calls, < 250k triangles, < 60 active bodies, < 800 MB.
+Host is authoritative; clients predict themselves; shots are checked against what the shooter saw (lag compensation).
+
+**Approaches considered.** (a) Reskin Skyhook Diner: cheapest, but its flat decks and cooking loop are not what was asked for.
+(b) New world, combat, look and audio on the existing network/packaging/saving code: chosen. (c) Start again in another engine: ruled out by the "no large tools" rule.

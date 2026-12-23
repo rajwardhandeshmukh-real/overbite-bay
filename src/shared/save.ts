@@ -1,26 +1,22 @@
 // What is kept between sessions. Every field is checked when loaded; anything odd falls back to a safe value.
-import { CREW, HATS, PAINTS, REGIONS, RODS, SPECIES, START_COINS, TOOLS, UPGRADES } from './content.ts';
+import { HATS, ISLES, LURES, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, UPG_MAX, WEAPONS } from './content.ts';
 import { cleanName, type Look } from '../net/protocol.ts';
-export interface GuideEntry { c: number; s: number; g: number }
-export interface RunSave { shift: number; coins: number; region: number; strikes: number; ups: boolean[]; tools: boolean[]; rods: boolean[]; endless: boolean; crewMax: number }
-export interface SaveData { v: 1; look: Look; token: string; run: RunSave | null; guide: GuideEntry[]; tutorialDone: boolean; wins: number; best: number; gear: { rod: number; tools: number[] } }
-export const newRun = (): RunSave => ({ shift: 0, coins: START_COINS, region: 0, strikes: 0, ups: UPGRADES.map(() => false), tools: TOOLS.map(t => t.price === 0), rods: RODS.map(r => r.price === 0), endless: false, crewMax: 1 });
-export function newSave(token: string): SaveData { return { v: 1, look: { name: '', crew: 0, hat: 0, paint: 0 }, token, run: null, guide: SPECIES.map(() => ({ c: 0, s: 0, g: 0 })), tutorialDone: false, wins: 0, best: 0, gear: { rod: 0, tools: [0, 1, -1] } }; }
+export interface GuideEntry { c: number; g: number; best: number }
+export interface RunSave { coins: number; isle: number; open: number; quest: number; step: number; count: number; rods: boolean[]; lures: boolean[]; weapons: boolean[]; levels: number[]; dentures: number[]; beaten: number[]; earned: number }
+export interface SaveData { v: 2; look: Look; token: string; run: RunSave | null; guide: GuideEntry[]; gear: { rod: number; lure: number }; tricks: number; wins: number; hints: string[] }
+export const newRun = (): RunSave => ({ coins: 0, isle: 0, open: 1, quest: 0, step: 0, count: 0, rods: RODS.map(r => r.price === 0), lures: LURES.map(r => r.price === 0), weapons: WEAPONS.map(w => w.price === 0), levels: WEAPONS.map(() => 0), dentures: ISLES.map(() => 0), beaten: ISLES.map(() => 0), earned: 0 });
+export const newLook = (): Look => ({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 });
+export const newSave = (token: string): SaveData => ({ v: 2, look: newLook(), token, run: null, guide: SPECIES.map(() => ({ c: 0, g: 0, best: 0 })), gear: { rod: 0, lure: 0 }, tricks: 0, wins: 0, hints: [] });
 const I = (v: unknown, lo: number, hi: number, d: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
 const flags = (v: unknown, base: boolean[]) => base.map((b, i) => b || (Array.isArray(v) && v[i] === true));
+const ints = (v: unknown, n: number, hi: number) => Array.from({ length: n }, (_, i) => I(Array.isArray(v) ? v[i] : 0, 0, hi, 0));
 const O = (v: unknown): Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function cleanRun(v: unknown): RunSave | null {
-  if (v === null || typeof v !== 'object') return null; const r = O(v), n = newRun();
-  return { shift: I(r.shift, 0, 999, 0), coins: I(r.coins, 0, 1e6, n.coins), region: I(r.region, 0, REGIONS.length - 1, 0), strikes: I(r.strikes, 0, 1, 0), ups: flags(r.ups, n.ups), tools: flags(r.tools, n.tools), rods: flags(r.rods, n.rods), endless: r.endless === true, crewMax: I(r.crewMax, 1, 4, 1) };
+  if (v === null || typeof v !== 'object') return null; const r = O(v), n = newRun(), open = I(r.open, 1, ISLES.length, 1);
+  return { coins: I(r.coins, 0, 1e8, 0), isle: I(r.isle, 0, open - 1, 0), open, quest: I(r.quest, 0, QUESTS.length, 0), step: I(r.step, 0, 2, 0), count: I(r.count, 0, 1e7, 0), rods: flags(r.rods, n.rods), lures: flags(r.lures, n.lures), weapons: flags(r.weapons, n.weapons), levels: ints(r.levels, WEAPONS.length, UPG_MAX), dentures: ints(r.dentures, ISLES.length, 255), beaten: ints(r.beaten, ISLES.length, 1e6), earned: I(r.earned, 0, 1e9, 0) };
 }
+export function cleanLook(v: unknown): Look { const l = O(v); return { name: l.name ? cleanName(l.name) : '', skin: I(l.skin, 0, SKINS.length - 1, 0), shirt: I(l.shirt, 0, SHIRTS.length - 1, 0), tie: I(l.tie, 0, TIES.length - 1, 0), hat: I(l.hat, 0, HATS.length - 1, 0) }; }
 export function cleanSave(v: unknown, token: string): SaveData {
-  const s = O(v), n = newSave(token), l = O(s.look), g = O(s.gear); if (s.v !== 1) return n;
-  const guide = Array.isArray(s.guide) ? s.guide : [], tools = Array.isArray(g.tools) ? g.tools : n.gear.tools;
-  return {
-    v: 1, look: { name: l.name ? cleanName(l.name) : '', crew: I(l.crew, 0, CREW.length - 1, 0), hat: I(l.hat, 0, HATS.length - 1, 0), paint: I(l.paint, 0, PAINTS.length - 1, 0) },
-    token: typeof s.token === 'string' && /^[a-z0-9-]{16,40}$/.test(s.token) ? s.token : token, run: cleanRun(s.run),
-    guide: SPECIES.map((_, i) => { const e = O(guide[i]); return { c: I(e.c, 0, 1e6, 0), s: I(e.s, 0, 1e6, 0), g: I(e.g, 0, 1e6, 0) }; }),
-    tutorialDone: s.tutorialDone === true, wins: I(s.wins, 0, 1e6, 0), best: I(s.best, 0, 1e7, 0),
-    gear: { rod: I(g.rod, 0, RODS.length - 1, 0), tools: [0, 1, 2].map(i => I(tools[i], -1, TOOLS.length - 1, -1)) },
-  };
+  const s = O(v), n = newSave(token), g = O(s.gear); if (s.v !== 2) return n; const guide = Array.isArray(s.guide) ? s.guide : [];
+  return { v: 2, look: cleanLook(s.look), token: typeof s.token === 'string' && /^[a-z0-9-]{16,40}$/.test(s.token) ? s.token : token, run: cleanRun(s.run), guide: SPECIES.map((_, i) => { const e = O(guide[i]); return { c: I(e.c, 0, 1e6, 0), g: I(e.g, 0, 1e6, 0), best: typeof e.best === 'number' && Number.isFinite(e.best) ? Math.min(3, Math.max(0, e.best)) : 0 }; }), gear: { rod: I(g.rod, 0, RODS.length - 1, 0), lure: I(g.lure, 0, LURES.length - 1, 0) }, tricks: I(s.tricks, 0, 1e7, 0), wins: I(s.wins, 0, 1e6, 0), hints: Array.isArray(s.hints) ? s.hints.filter((h): h is string => typeof h === 'string' && h.length < 24).slice(0, 60) : [] };
 }

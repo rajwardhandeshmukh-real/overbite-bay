@@ -1,109 +1,70 @@
-// Twelve fish, twelve ways to ruin an afternoon.
-import { DT, EF, EK, FX, PROPS, SP, SPECIES } from '../shared/content.ts';
-import { clamp, distXZ, type Rng } from '../shared/math.ts';
-import { floorAt } from '../shared/move.ts';
-import type { Ent, World } from './world.ts';
+// What a fish does once it is on land and annoyed. One small brain per species.
+import { AI, DT, EF, EK, FX, PROJ, SPECIES } from '../shared/content.ts';
+import { clamp, lookDir, qrot, wrapAngle, yawTo, type Rng } from '../shared/math.ts';
+import { blocked, floorAt } from '../shared/move.ts';
+import { groundAt } from '../shared/terrain.ts';
+import type { Ent, Player, World } from './world.ts';
 
-export interface FishState { daze: number; stun: number; calm: number; t: number; hop: number; dir: number; power: number; mode: number; prey: number; loot: number }
-export const newFishState = (r: Rng): FishState => ({ daze: 0, stun: 0, calm: 0, t: 0, hop: r.range(.2, .7), dir: r.range(0, 6.28), power: 0, mode: 0, prey: 0, loot: 0 });
-export const FUSE_CYCLE = 4.2, FUSE_WARN = 1.1, FUSE_R = 3.1;
-
-/** Species reactions to being hit. Returns how dizzy it actually gets. */
-export function fishHit(w: World, e: Ent, amount: number, hit: boolean): number {
-  const f = e.fish!;
-  if (e.sub === SP.cod && !(e.flags & EF.mini) && hit && amount >= 12) { // there is always a smaller cod in there
-    const g = (e.flags & EF.gilded) !== 0; w.fx(FX.split, e.x, e.y, e.z, e.sub); w.remove(e);
-    for (let i = 0; i < 3; i++) { const a = i / 3 * 6.28 + f.dir, m = w.spawnFish(SP.cod, e.x + Math.cos(a) * .4, e.y + .3, e.z + Math.sin(a) * .4, g, true); w.kick(m, Math.cos(a) * 4, 5, Math.sin(a) * 4, true); m.owner = e.owner; }
-    return 0;
-  }
-  if (e.sub === SP.puff && f.power > .15) { f.mode = 1; f.t = 0; f.dir = w.rng.range(0, 6.28); w.fx(FX.deflate, e.x, e.y, e.z, f.power); } // raspberry
-  if (e.sub === SP.jelly) return e.vy < -.5 ? amount * 1.8 : e.vy > 2 ? amount * .5 : amount;
-  if (e.sub === SP.magpie && f.loot > 0) f.loot = w.returnLoot(e);
-  if (e.sub === SP.prickle) f.mode = 0;
-  return amount;
-}
-
-function setRadius(e: Ent, r: number) { e.r = r; e.col?.setRadius(r); }
-const vel = (e: Ent) => e.body!.linvel();
+/** mode 0 = flopping about, not dangerous, small ones can be picked up. Other modes depend on the species. */
+export interface FishState { mode: number; t: number; dazed: number; cool: number; yaw: number; angry: number; n: number; loot: number; side: number; hop: number }
+export const newFish = (r: Rng): FishState => ({ mode: 0, t: 0, dazed: .8, cool: r.range(.4, 1.2), yaw: r.range(-3, 3), angry: 0, n: 0, loot: 0, side: r.next() < .5 ? -1 : 1, hop: r.range(.1, .4) });
+const LIFE = 55;
 
 export function fishThink(w: World, e: Ent): void {
-  const f = e.fish!, b = e.body!, s = SPECIES[e.sub]!, mini = !!(e.flags & EF.mini), held = e.carriers.length > 0;
-  f.t += DT; e.aux2 = 0;
-  if (w.stunned(e)) {
-    if (!held) f.stun -= DT; else f.stun -= DT * .5; // being carried is oddly soothing
-    if (e.sub === SP.puff) { f.power = Math.max(0, f.power - DT * 1.5); setRadius(e, s.r * (1 + .8 * f.power)); e.aux2 = f.power; }
-    if (f.stun <= 0) { f.stun = 0; f.daze = 0; f.hop = .2; f.mode = 0; e.flags &= ~EF.stunned; e.air.stun = false; w.fx(FX.wake, e.x, e.y, e.z, e.sub); }
-    return;
-  }
-  if (f.calm > 0) f.calm -= DT; else f.daze = Math.max(0, f.daze - DT * 7);
-  const sauce = e.sauce > 0 ? .45 : 1, tied = e.tie ? .35 : 1, k = sauce * tied;
-  if (held) { if (e.sub === SP.puff) { f.power = Math.min(.5, f.power); e.aux2 = f.power; } return; }
-  f.hop -= DT;
-  const roam = () => { const out = Math.hypot(e.x, e.z - 1) / 8; f.dir = w.rng.next() < .3 + out * .5 ? Math.atan2(1 - e.z, -e.x) + w.rng.range(-.9, .9) : w.rng.range(0, 6.28); };
-  const hop = (h: number, up: number, spin = 5) => { const a = f.dir; b.setLinvel({ x: Math.cos(a) * h * k, y: up * (k < 1 ? .75 : 1), z: Math.sin(a) * h * k }, true); b.setAngvel({ x: w.rng.range(-spin, spin), y: w.rng.range(-spin, spin), z: w.rng.range(-spin, spin) }, true); e.quiet = .12; };
-  const cruise = (sp: number, grip = .12) => { const v = vel(e); b.setLinvel({ x: v.x + (Math.cos(f.dir) * sp * k - v.x) * grip, y: v.y, z: v.z + (Math.sin(f.dir) * sp * k - v.z) * grip }, true); };
-  switch (e.sub) {
-    case SP.eel: { // no friction at all: it slithers, and rebounds off whatever it meets
-      const v = vel(e), sp = Math.hypot(v.x, v.z); if (sp > .8) f.dir = Math.atan2(v.z, v.x); f.dir += Math.sin(f.t * 5) * .07; if (w.grounded(e, .25)) cruise(6.2, .05); b.setAngvel({ x: 0, y: Math.cos(f.t * 5) * 3, z: 0 }, true); if (e.sauce > 0) e.col?.setFriction(1); else e.col?.setFriction(0); break;
+  const F = e.fish!, s = SPECIES[e.sub]!, floor = w.onFloor(e, .2), held = (e.flags & EF.held) !== 0; F.t += DT; F.cool -= DT; F.angry = Math.max(0, F.angry - DT);
+  if (e.wet > (w.boss ? 3 : 1.6) && !held) { w.fx(FX.splash, e.x, 0, e.z, 1); if (F.loot) F.loot = 0; w.remove(e); return; } // back in the sea, gone
+  if (held) { F.hop -= DT; if (F.hop <= 0) { F.hop = .18; const k = 6; e.tail?.setAngvel({ x: w.rng.range(-k, k), y: w.rng.range(-k * 2, k * 2), z: 0 }, true); } return; }
+  if (F.dazed > 0) { F.dazed -= DT; F.mode = 0; flop(w, e, F, floor, .55); return; }
+  const p = w.nearest(e.x, e.z, e.age > LIFE ? 0 : 34); if (!p) { F.mode = 0; toSea(w, e, F, floor, s.speed); return; }
+  const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), touch = d < e.r + e.half * .75 + .55 && p.mv.y < e.y + e.r + .3 && p.mv.y + 1.7 > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
+  e.flags &= ~(EF.angry | EF.shock);
+  switch (s.ai) {
+    case AI.flop: F.mode = 0; flop(w, e, F, floor, 1, p); if (touch && F.cool < 0) { F.cool = 1.1; bite(s.dmg, 3, 2); } break;
+    case AI.hop:
+      if (floor && F.cool < 0) { F.cool = w.rng.range(.75, 1.3); const T = clamp(d / 7.5, .35, .85), v = 18 * T / 2 + .6; F.mode = 1; F.yaw = want; w.vel(e, dx / T * .92, v, dz / T * .92, true); w.fx(FX.bounce, e.x, e.y, e.z, 0); } else if (floor && F.cool < .3) w.face(e, want, 9, .5); if (!floor) w.face(e, Math.hypot(e.vx, e.vz) > 1 ? yawTo(e.vx, e.vz) : want, 8, clamp(e.vy * .09, -.8, .8)); if (touch && !floor) bite(s.dmg, 5, 3.5); break;
+    case AI.bounce: { const big = e.flags & EF.puffed ? 1 : 0; F.mode = 1; if (floor && F.cool < 0) { F.cool = .32; const l = d || 1, k = 2.6 + big * 1.6; w.vel(e, dx / l * k + w.rng.range(-1.5, 1.5), 6.2 + big * 4.2, dz / l * k + w.rng.range(-1.5, 1.5), true); w.fx(FX.bounce, e.x, e.y, e.z, 1); } w.face(e, want, 5); if (touch) bite(s.dmg, 8, 6); break; }
+    case AI.clam: {
+      const open = F.t % 3.5 > 2.15; if (F.t > 8) { F.t = 0; } if (open !== ((e.flags & EF.puffed) !== 0)) { e.flags ^= EF.puffed; if (!open) w.fx(FX.clamp, e.x, e.y, e.z, 0); } F.mode = 1; w.face(e, want, 6); if (floor && F.cool < 0) { F.cool = open ? .7 : 1; const l = d || 1; w.vel(e, dx / l * (open ? 5 : 2.6), open ? 5.2 : 3, dz / l * (open ? 5 : 2.6), true); } if (touch && open) bite(s.dmg, 6, 4); break;
     }
-    case SP.puff: {
-      if (f.mode === 1) { f.power = Math.max(0, f.power - DT * .8); f.dir += DT * 9; b.setLinvel({ x: Math.cos(f.dir) * 8 * k, y: 2.5 + Math.sin(f.t * 14) * 3, z: Math.sin(f.dir) * 8 * k }, true); e.quiet = .1; if (f.power <= 0 || f.t > 1.4) { f.mode = 0; f.power = 0; f.t = 0; } }
-      else { f.power = Math.min(1, f.power + DT / 5.5 * k); if (f.hop <= 0 && f.power < .4 && w.grounded(e)) { roam(); hop(2.2, 3.4); f.hop = w.rng.range(.7, 1.2); } }
-      const p = f.power; b.setGravityScale(p > .45 ? (e.tie ? -.15 : -.1) : 1, true); if (p > .45) { const v = vel(e), up = e.tie ? 1.5 : 1.15; b.setLinvel({ x: v.x * .985 + Math.sin(f.t * .7 + f.dir) * .02, y: v.y + (up - v.y) * .03, z: v.z * .985 + Math.cos(f.t * .6) * .02 }, true); }
-      setRadius(e, s.r * (1 + .8 * p)); e.aux2 = p; break;
+    case AI.charge: case AI.shark: {
+      const shark = s.ai === AI.shark;
+      if (F.mode === 0 || F.mode === 1) { if (F.mode === 0) { F.mode = 1; F.cool = shark ? .4 : .75; } e.flags |= EF.angry; w.face(e, want, 8); if (shark && d < 3 && F.cool < 0) { F.cool = .9; F.n++; if (bite(s.dmg, 9, 5)) w.vel(e, dx / d * 3, 2, dz / d * 3); if (F.n >= 4) { F.mode = 3; F.cool = 2.8; F.n = 0; } } else if (shark && d < 9) run(w, e, want, s.speed * (F.n > 2 ? .7 : 1), floor); else if (F.cool < 0) { F.mode = 2; F.cool = shark ? 1.5 : 1.25; F.yaw = want; w.fx(FX.bossTell, e.x, e.y, e.z, -1); } }
+      else if (F.mode === 2) { e.flags |= EF.angry; const off = wrapAngle(want - F.yaw); F.yaw += clamp(off, -.9 * DT, .9 * DT); run(w, e, F.yaw, shark ? 13 : 12.5, floor, true); if (touch) { bite(s.dmg, 13, 6.5); F.mode = 1; F.cool = 1.2; if (shark) F.n++; } const f = lookDir(F.yaw, 0), sp = Math.hypot(e.vx, e.vz); if (F.cool < .95 && sp < 4 && blocked(w.level, e.x + f.x * (e.half + e.r + .45), e.y + .1, e.z + f.z * (e.half + e.r + .45), .1)) { F.mode = 3; F.cool = 2.3; w.fx(FX.slam, e.x, e.y, e.z, -1, .4); w.vel(e, -f.x * 4, 4, -f.z * 4, true); } else if (F.cool < 0) { F.mode = 1; F.cool = .8; } }
+      else { flop(w, e, F, floor, .4); if (F.cool < 0) { F.mode = 1; F.cool = .5; } } break;
     }
-    case SP.tunny: {
-      if (f.hop <= 0 && w.grounded(e)) { roam(); hop(2.1, 3.8, 2); f.hop = w.rng.range(1.3, 2); }
-      e.aux2 = .5 + .5 * Math.sin(f.t * 3);
-      for (const o of w.ents) if (o.kind === EK.prop && PROPS[o.sub] !== 'crate' && o.body && !o.carriers.length) { const d = Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z); if (d < 8 && d > .5) { const v = vel(o), g = 26 * DT * (1 - d / 9); o.body.setLinvel({ x: v.x + (e.x - o.x) / d * g, y: v.y + (e.y - o.y) / d * g + g * .5, z: v.z + (e.z - o.z) / d * g }, true); o.quiet = Math.max(o.quiet, .05); } }
-      for (const p of w.active) { const d = distXZ(p.mv, e); if (d < 5 && d > .9 && Math.abs(p.mv.y - e.y) < 3 && p.fallT <= 0) { const g = 13 * DT * (1 - d / 5.5); p.mv.vx += (e.x - p.mv.x) / d * g; p.mv.vz += (e.z - p.mv.z) / d * g; } } // the whole crew is made of metal
-      break;
-    }
-    case SP.jelly: {
-      if (w.grounded(e, .06)) { const v = vel(e); if (f.hop <= 0) { roam(); b.setLinvel({ x: Math.cos(f.dir) * 4.2 * k, y: clamp(Math.abs(v.y) + 5, 7, 11.5) * (k < 1 ? .5 : 1), z: Math.sin(f.dir) * 4.2 * k }, true); f.hop = .28; e.quiet = .08; w.fx(FX.jumpPad, e.x, e.y - e.r, e.z, 1); } } break;
-    }
-    case SP.wheel: {
-      f.dir += (.85 + Math.sin(f.t * .9) * .5) * DT; const v = vel(e); if (f.t > 1 && Math.hypot(v.x, v.z) < 2.2 && f.hop <= 0) { f.dir += 2 + w.rng.next(); f.hop = .5; } if (w.grounded(e, .3)) cruise(8.2, .07);
-      b.setRotation({ x: 0, y: Math.sin(-f.dir / 2), z: 0, w: Math.cos(-f.dir / 2) }, true); e.aux2 = clamp(Math.hypot(v.x, v.z) / 10, 0, 1);
-      for (const p of w.active) if (p.hurt <= 0 && Math.hypot(v.x, v.z) > 4 && distXZ(p.mv, e) < e.r + .5 && Math.abs(p.mv.y + .4 - e.y) < .9) w.knock(p, v.x * .8, 4, v.z * .8, .5); break;
-    }
-    case SP.prickle: {
-      if (f.mode === 1) { b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); if (f.hop <= 0) { f.mode = 0; b.setGravityScale(1, true); roam(); hop(5, 6.5); f.hop = .35; } }
-      else if (f.hop <= 0) { let stuck = false; w.phys.contactPairsWith(e.col!, c => { if (!c.parent() || c.parent()!.isKinematic()) stuck = true; }); if (stuck) { f.mode = 1; b.setGravityScale(0, true); f.hop = w.rng.range(1.8, 3.4) / k; w.fx(FX.plungerHit, e.x, e.y, e.z, 9); } }
-      e.aux2 = f.mode; for (const p of w.active) if (p.hurt <= 0 && Math.hypot(p.mv.x - e.x, p.mv.y + .7 - e.y, p.mv.z - e.z) < e.r + .72) { const d = Math.max(.2, distXZ(p.mv, e)); w.knock(p, (p.mv.x - e.x) / d * 6, 4, (p.mv.z - e.z) / d * 6, .35); } break;
-    }
-    case SP.anvil: {
-      if (f.mode === 0 && f.hop <= 0 && w.grounded(e)) { roam(); hop(1.7, 7.6, 0); f.mode = 1; f.t = 0; }
-      else if (f.mode === 1) { b.setAngvel({ x: 0, y: 0, z: 0 }, true); if (f.t > .25 && w.grounded(e, .2)) { f.mode = 0; f.hop = w.rng.range(2, 2.8) / k; w.fx(FX.stomp, e.x, e.y - e.r, e.z, 5); for (const p of w.active) { const d = distXZ(p.mv, e); if (p.mv.ground && d < 5 && Math.abs(p.mv.y - e.y) < 1.4) w.knock(p, (p.mv.x - e.x) / Math.max(d, .3) * 5, 6.5, (p.mv.z - e.z) / Math.max(d, .3) * 5, .45); } for (const o of w.ents) if (o !== e && o.body && !o.carriers.length && distXZ(o, e) < 5) w.kick(o, 0, 4.5, 0); } }
-      e.aux2 = f.mode === 0 ? clamp(1 - f.hop / 1.2, 0, 1) : 0; break;
-    }
-    case SP.fuse: {
-      if (f.hop <= 0 && w.grounded(e)) { roam(); hop(2.6, 3.4); f.hop = w.rng.range(.7, 1.2); }
-      const c = f.t % FUSE_CYCLE; e.aux2 = clamp((c - (FUSE_CYCLE - FUSE_WARN)) / FUSE_WARN, 0, 1); if (c >= FUSE_CYCLE - FUSE_WARN && c - DT < FUSE_CYCLE - FUSE_WARN) w.fx(FX.zapWarn, e.x, e.y, e.z, FUSE_R);
-      if (c < DT && f.t > 1) { w.fx(FX.zap, e.x, e.y, e.z, FUSE_R); for (const p of w.active) { const d = Math.hypot(p.mv.x - e.x, p.mv.y + .7 - e.y, p.mv.z - e.z); if (d < FUSE_R) w.knock(p, (p.mv.x - e.x) / Math.max(d, .3) * 5, 5, (p.mv.z - e.z) / Math.max(d, .3) * 5, .8); } for (const o of [...w.ents]) if (o !== e && o.fish && Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < FUSE_R) w.daze(o, 34, e.owner); } break;
-    }
-    case SP.moon: {
-      b.setGravityScale(.17, true); if (f.hop <= 0 && w.grounded(e, .1)) { roam(); hop(1.9, 3.9 * (k < 1 ? .5 : 1), 2); f.hop = .6; } break;
-    }
-    case SP.magpie: magpie(w, e, k, hop); break;
-    default: if (f.hop <= 0 && w.grounded(e)) { roam(); hop(mini ? 3 : 2.7, mini ? 3.6 : w.rng.range(3.2, 4.8)); f.hop = w.rng.range(.45, .9); }
+    case AI.thief:
+      if (!F.loot) { F.mode = 1; run(w, e, want + Math.sin(F.t * 7) * .35, s.speed, floor, false, 3.4); if (touch && F.cool < 0) { F.loot = w.onSteal(1); F.cool = 1; bite(s.dmg, 4, 3); F.t = 0; w.fx(FX.steal, e.x, e.y, e.z, F.loot); if (!F.loot) F.loot = 1; } } else { F.mode = 2; e.flags |= EF.angry; const flee = F.t < 5 ? want + Math.PI + Math.sin(F.t * 2) * .7 : yawTo(e.x, e.z); run(w, e, flee, s.speed * 1.05, floor, false, 3.4); } break;
+    case AI.shock:
+      F.mode = 1; if (F.n) { e.flags |= EF.shock; w.face(e, want, 6); if (F.cool < 0) { F.n = 0; F.cool = 2.6; w.fx(FX.shock, e.x, e.y, e.z, 1); for (const q of w.up) if (Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < 3.5 && Math.abs(q.mv.y - e.y) < 2.4 && w.hurt(q, s.dmg)) { q.shock = 1.1; w.drop(q); } } } else { run(w, e, want + Math.sin(F.t * 5) * .8, d > 2 ? s.speed : 1, floor); if (d < 4.5 && F.cool < 0) { F.n = 1; F.cool = .85; } } break;
+    case AI.tank:
+      F.mode = 1; if (F.n) { e.flags |= EF.angry; w.face(e, want, 4); if (F.cool < 0) { F.n = 0; F.cool = 1.7; w.fx(FX.slam, e.x, e.y - e.r, e.z, -1, .7); for (const q of w.up) { const a = q.mv.x - e.x, b = q.mv.z - e.z, l = Math.hypot(a, b); if (l < 3.6 && q.mv.y < e.y + .8) w.hurt(q, s.dmg, a / l * 11, 7, b / l * 11, .5); } } } else { const cur = heading(e); run(w, e, cur + clamp(wrapAngle(want - cur), -.5, .5), s.speed, floor); if (d < 2.9 && F.cool < 0) { F.n = 1; F.cool = .75; } } break;
+    case AI.fly:
+      if (F.mode === 3) { e.body?.setGravityScale(1, true); e.tail?.setGravityScale(1, true); flop(w, e, F, floor, .5); if (F.cool < 0) { F.mode = 1; F.cool = 3; } }
+      else { e.body?.setGravityScale(0, true); e.tail?.setGravityScale(.2, true); if (F.mode !== 2) { F.mode = 1; const a = F.t * .95 * F.side, tx = p.mv.x + Math.cos(a) * 7.5, tz = p.mv.z + Math.sin(a) * 7.5, ty = Math.max(groundAt(w.level, e.x, e.z), p.mv.y) + 5.4 + Math.sin(F.t * 2); steer(w, e, tx, ty, tz, s.speed, 2.6); if (F.cool < 0) { F.mode = 2; F.cool = 1.5; w.fx(FX.bossTell, e.x, e.y, e.z, -2); } } else { e.flags |= EF.angry; steer(w, e, p.mv.x, p.mv.y + .9, p.mv.z, 15, 3.4); if (Math.hypot(dx, dz) < .95 && Math.abs(p.mv.y + .9 - e.y) < 1.1) { bite(s.dmg, 8, 5); F.mode = 1; F.cool = 3.4; } else if (floor) { F.mode = 3; F.cool = 1.7; w.fx(FX.land, e.x, e.y, e.z, 1, 1); } else if (F.cool < 0) { F.mode = 1; F.cool = 2.6; } } } break;
+    case AI.spit:
+      F.mode = 1; if (d < 7) run(w, e, want + Math.PI + .5 * F.side, s.speed, floor, false, 2.6); else if (d > 13) run(w, e, want, s.speed, floor, false, 2.6); else w.face(e, want, 7); if (F.cool < .35 && d < 18) { e.flags |= EF.angry; w.face(e, want, 9, .3); } if (F.cool < 0 && d < 18) { F.n = (F.n + 1) % 3; F.cool = F.n ? .42 : 2.1; const T = clamp(d / 13, .3, 1.2), b = w.mk(EK.proj, PROJ.spit, e.x + dx / d * .7, e.y + .35, e.z + dz / d * .7, .16); b.vx = dx / T + p.mv.vx * .3; b.vz = dz / T + p.mv.vz * .3; b.vy = (p.mv.y + 1 - b.y) / T + 13 * T / 2; b.ttl = 4; b.data = s.dmg; w.fx(FX.spit, b.x, b.y, b.z, 0); } break;
+    case AI.slam:
+      if (F.mode < 2) { F.mode = 1; w.face(e, want, 6); if (F.cool < .55) e.flags |= EF.angry; if (d > 7 && F.cool > .5) run(w, e, want, s.speed, floor); else if (floor && F.cool < 0) { const T = 1.05; F.mode = 2; F.cool = .35; w.vel(e, dx / T * .85, 9.6, dz / T * .85, true); } } else { w.face(e, want, 5, e.vy < 0 ? -1 : .3); if (floor && F.cool < 0) { F.mode = 1; F.cool = 2.2; w.fx(FX.slam, e.x, e.y - e.r, e.z, -1, 1); for (const q of w.up) { const a = q.mv.x - e.x, b = q.mv.z - e.z, l = Math.hypot(a, b) || 1; if (l < 5.4 && (q.mv.ground || l < 1.6)) w.hurt(q, s.dmg * (l < 1.8 ? 1.3 : 1), a / l * 9, 8, b / l * 9, .4); } } } break;
+    case AI.fire:
+      F.mode = 1; e.flags |= EF.angry; run(w, e, want + Math.sin(F.t * 3.3) * 1.1, s.speed, floor, false, 2.8); if (floor && F.hop < 0) { F.hop = .45; if (w.ents.filter(o => o.kind === EK.proj && o.sub === PROJ.fire).length < 16 && groundAt(w.level, e.x, e.z) > .3) { const f = w.mk(EK.proj, PROJ.fire, e.x, floorAt(w.level, e.x, e.z, .1, e.y + .3), e.z, .5); f.ttl = 3.6; } } F.hop -= DT; if (touch && F.cool < 0) { F.cool = 1; if (bite(s.dmg, 6, 4)) p.burn = 2.5; } break;
+    case AI.bomb:
+      if (F.mode === 2) { e.flags |= EF.angry; if (floor) run(w, e, want, s.speed * .6, floor); if (F.cool < 0) { const { x, y, z } = e; w.remove(e); w.explode(x, y, z, 5.4, 60, e.hitBy[0] ?? p.id, true); return; } } else { F.mode = 1; run(w, e, want, s.speed, floor, false, 2.6); if (d < 2.8 || e.hp < e.max * .35) { F.mode = 2; F.cool = 1.35; w.fx(FX.fizz, e.x, e.y, e.z, -1); } } break;
+    case AI.duel:
+      if (F.mode === 0 || F.mode === 1) { F.mode = 1; const a = want + F.side * 1.35; if (d > 8) run(w, e, want, s.speed * .7, floor); else run(w, e, a, s.speed * .45, floor); w.face(e, want, 9); if (F.cool < 0 && d < 10) { F.mode = 2; F.cool = .5; F.yaw = want; w.fx(FX.bossTell, e.x, e.y, e.z, -1); } }
+      else if (F.mode === 2) { e.flags |= EF.angry; w.face(e, want, 12); F.yaw = want; if (F.cool < 0) { F.mode = 3; F.cool = .5; const f = lookDir(F.yaw, 0); w.vel(e, f.x * 18, 1.5, f.z * 18, true); } }
+      else if (F.mode === 3) { e.flags |= EF.angry; w.face(e, F.yaw, 12); if (touch) bite(s.dmg, 10, 5); if (F.cool < 0) { F.n++; if (F.n >= 3) { F.n = 0; F.mode = 4; F.cool = 2.4; w.vel(e, 0, 0, 0, true); w.fx(FX.clamp, e.x, e.y, e.z, 1); } else { F.mode = 2; F.cool = .4; } } }
+      else { w.face(e, F.yaw, 10, -1.1); if (F.cool < 0) { F.mode = 1; F.cool = 1; w.vel(e, 0, 5, 0); } } break;
   }
 }
-
-function magpie(w: World, e: Ent, k: number, hop: (h: number, up: number, spin?: number) => void) {
-  const f = e.fish!; e.aux2 = f.prey || f.loot ? 1 : 0;
-  const prey = f.prey ? w.ents.find(o => o.id === f.prey) : undefined;
-  if (prey?.body) { if (prey.carriers.length) f.prey = 0; else { prey.body.setLinvel({ x: (e.x - prey.x) * 14, y: (e.y + .55 - prey.y) * 14, z: (e.z - prey.z) * 14 }, true); prey.quiet = .1; } } else f.prey = 0;
-  if (f.hop > 0 || !w.grounded(e)) return;
-  if (f.prey || f.loot) { // run for the nearest edge and leap
-    let best = 1e9, dir = f.dir; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28; for (let r = 1; r < 14; r += 1) if (floorAt(w.level, e.x + Math.cos(a) * r, e.z + Math.sin(a) * r, .2, e.y + .6) === -Infinity) { if (r < best) { best = r; dir = a; } break; } }
-    f.dir = dir; hop(5.2, 3); f.hop = .42; return;
-  }
-  let tx = 0, tz = 0, bd = 13, who: Ent | null = null, purse = false;
-  for (const o of w.ents) if (o !== e && !o.carriers.length && w.winch?.ent !== o.id && ((o.kind === EK.prop && o.sub !== 2) || (o.fish && w.stunned(o) && !w.isBig(o)))) { const d = distXZ(o, e) + (o.fish ? 0 : 3); if (d < bd) { bd = d; who = o; tx = o.x; tz = o.z; } }
-  for (const p of w.active) { const d = distXZ(p.mv, e) + 4; if (d < bd && p.fallT <= 0) { bd = d; who = null; purse = true; tx = p.mv.x; tz = p.mv.z; } }
-  if (bd >= 13) { f.dir = w.rng.range(0, 6.28); hop(3, 3.6); f.hop = .7; return; }
-  const near = Math.hypot(tx - e.x, tz - e.z);
-  if (near < 1.2) { if (who) { f.prey = who.id; w.fx(FX.steal, e.x, e.y, e.z, 0); } else if (purse) { const n = w.onSteal(8); if (n > 0) { f.loot = n; w.fx(FX.steal, e.x, e.y, e.z, n); } else f.dir += 2; } f.hop = .3; }
-  f.dir = Math.atan2(tz - e.z, tx - e.x); hop(Math.min(4.6, near * 2.2 + 1), 3); f.hop = .45 / Math.max(.6, k);
+const heading = (e: Ent) => { const f = qrot(e.q, { x: 0, y: 0, z: 1 }); return yawTo(f.x, f.z); };
+/** Thrash: alternating kicks through nose and tail, which the joint turns into a real flop. */
+function flop(w: World, e: Ent, F: FishState, floor: boolean, k: number, p?: Player) {
+  F.hop -= DT; if (F.hop > 0) return; F.hop = w.rng.range(.16, .5) / k; if (!floor || !e.body) return; const c = 5 + 5 * k, s = F.side = -F.side; let vx = w.rng.range(-1.4, 1.4), vz = w.rng.range(-1.4, 1.4); if (p) { const dx = p.mv.x - e.x, dz = p.mv.z - e.z, l = Math.hypot(dx, dz) || 1; vx += dx / l * 1.8 * k; vz += dz / l * 1.8 * k; }
+  w.vel(e, vx, w.rng.range(1.8, 3.6) * Math.min(1.2, k + .3), vz); e.body.setAngvel({ x: w.rng.range(-c, c), y: s * c * 1.2, z: w.rng.range(-c, c) }, true); e.tail?.setAngvel({ x: w.rng.range(-c, c), y: -s * c * 2.2, z: w.rng.range(-c, c) }, true); if (w.rng.next() < .3) w.fx(FX.bounce, e.x, e.y, e.z, 2);
 }
+/** Scuttle along the ground, little hops and all. */
+function run(w: World, e: Ent, yaw: number, speed: number, floor: boolean, straight = false, hop = 0) {
+  if (!e.body) return; if (!straight) { const f = lookDir(yaw, 0), a = e.r + e.half + .7; if (blocked(w.level, e.x + f.x * a, e.y + .25, e.z + f.z * a, .15)) yaw += 1.1 * e.fish!.side; } w.face(e, yaw, 10, clamp(e.vy * .05, -.4, .4)); if (!floor) return; const f = lookDir(yaw, 0), k = .16, v = e.body.linvel(), ty = hop && w.rng.next() < .2 ? hop : v.y; for (const b of [e.body, e.tail]) if (b) { const u = b.linvel(); b.setLinvel({ x: u.x + (f.x * speed - u.x) * k, y: ty, z: u.z + (f.z * speed - u.z) * k }, true); }
+}
+function steer(w: World, e: Ent, x: number, y: number, z: number, speed: number, k: number) { const dx = x - e.x, dy = y - e.y, dz = z - e.z, l = Math.hypot(dx, dy, dz) || 1, a = Math.min(1, k * DT); w.vel(e, (dx / l * speed - e.vx) * a, (dy / l * speed - e.vy) * a, (dz / l * speed - e.vz) * a); w.face(e, yawTo(e.vx, e.vz), 7, clamp(e.vy * .08, -1, 1)); }
+function toSea(w: World, e: Ent, F: FishState, floor: boolean, speed: number) { flop(w, e, F, floor, .8); if (floor && e.body) { const l = Math.hypot(e.x, e.z) || 1; run(w, e, yawTo(e.x / l, e.z / l), Math.min(5, speed), floor, false, 3); } }
