@@ -154,6 +154,6 @@ class App implements Game {
   /** Watches the frame rate and steps quality down when Automatic is on. */
   private measure(ms: number) { if (ms > 400 || document.hidden) { this.ft = []; return; } this.stats.frames++; this.ft.push(ms); if (ms > 25) this.stats.slow++; if (ms > this.stats.worst) this.stats.worst = ms; if (this.ft.length < 90) return; const avg = this.ft.reduce((a, b) => a + b, 0) / this.ft.length, slow = tooSlow(this.ft); this.stats.fps = 1000 / avg; this.ft = []; if (this.s.quality >= 0 || !this.client) return; this.slowT = slow ? this.slowT + 1 : 0; if (this.slowT >= 2 && this.lod < 6) { this.lod++; this.slowT = 0; this.applyQuality(); } }
 }
-const app = new App(); window.addEventListener('beforeunload', () => { app.hostG?.d.flush(); void app.store(true); app.hostG?.close(); });
+const app = new App(); window.addEventListener('beforeunload', () => { app.hostG?.d.flush(); void app.store(true); if (app.setTimer) void bridge.writeSettings(JSON.stringify(app.s)).catch(() => {}); app.hostG?.close(); });
 if (bridge.test) Object.assign(window, { app, THREE, __lv: buildLevel, __ground: groundAt });
 app.boot().catch(e => { console.error(e); const b = document.getElementById('boot'); if (b) b.textContent = 'This computer could not start the 3D view. Updating the graphics driver usually fixes it.'; });

@@ -8,7 +8,7 @@ import { BA } from '../../sim/bosses.ts';
 import type { GameClient, View } from '../../net/client.ts';
 import type { BossSnap, ESnap, Look, PSnap } from '../../net/protocol.ts';
 import { bobber, projGeo } from './gear.ts';
-import { FishBody } from './fish.ts';
+import { fishShape, FishBody } from './fish.ts';
 import { Beams, Marks, Particles, Pops, PT, Shadows } from './fx.ts';
 import { Geo } from './geo.ts';
 import { makeGiant, type Giant } from './giants.ts';
@@ -31,7 +31,7 @@ export class WorldView {
   }
   // ---- changing places and people
   /** New island: new locals, nothing left over. */
-  level(L: Level) { if (this.lk === 'i' + L.isle) return; this.lk = 'i' + L.isle; for (const n of this.npcs) n.p.dispose(); this.npcs = L.npcs.map(n => { const p = new Person(npcWear(n.i)); Object.assign(p.st, { x: n.x, y: n.y, z: n.z, yaw: n.yaw, item: -1 }); this.root.add(p.root); return { p, i: n.i, yaw: n.yaw, talk: 0, y0: n.yaw }; }); this.P.level = L; this.reset(); const l = ([[1.25, 1.2, 1.15], [1.05, .88, .74], [.5, .42, .5]] as const)[L.isle]!; this.P.lit.value.setRGB(l[0], l[1], l[2]); }
+  level(L: Level) { if (this.lk === 'i' + L.isle) return; this.lk = 'i' + L.isle; for (const n of this.npcs) n.p.dispose(); this.npcs = L.npcs.map(n => { const p = new Person(npcWear(n.i)); Object.assign(p.st, { x: n.x, y: n.y, z: n.z, yaw: n.yaw, item: -1 }); this.root.add(p.root); return { p, i: n.i, yaw: n.yaw, talk: 0, y0: n.yaw }; }); this.P.level = L; this.reset(); SPECIES.forEach((o, i) => { if (o.isle === L.isle) fishShape(i, false); }); const l = ([[1.25, 1.2, 1.15], [1.05, .88, .74], [.5, .42, .5]] as const)[L.isle]!; this.P.lit.value.setRGB(l[0], l[1], l[2]); }
   reset() { for (const [i, f] of this.fish) this.putBack(i, f); for (const [i, o] of this.things) { o.o.removeFromParent(); this.things.delete(i); } for (const [i, b] of this.bobs) { b.o.removeFromParent(); this.bobs.delete(i); } this.giant?.dispose(); this.giant = null; this.giantK = -1; this.P.clear(); this.B.clear(); this.M.clear(); this.pops.clear(); this.reel = null; this.boatGo = 0; this.trauma = 0; }
   leave() { this.reset(); for (const [i, p] of this.people) this.drop(i, p); this.hands.root.visible = false; this.own.root.visible = false; }
   private drop(i: number, p: PV) { p.p.dispose(); p.tag.remove(); this.people.delete(i); }

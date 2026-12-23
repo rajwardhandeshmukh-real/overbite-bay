@@ -4,7 +4,7 @@ import { HATS, NPCS, PCOLORS, SHIRTS, SKINS, TIES } from '../../shared/content.t
 import { clamp, lerp, smooth } from '../../shared/math.ts';
 import type { Look } from '../../net/protocol.ts';
 import { gear } from './gear.ts';
-import { blend, Geo, mix, rgb, shade } from './geo.ts';
+import { blend, Geo, lighter, mix, rgb, shade } from './geo.ts';
 import { base, mesh, surf, type Mat } from './mat.ts';
 import { star } from './fish.ts';
 import { TX } from './textures.ts';
@@ -75,7 +75,8 @@ let bodyM: Mat | null = null; const personMat = () => bodyM ??= surf();
 export class Person {
   root = new THREE.Group(); mesh: THREE.SkinnedMesh; j: THREE.Bone[] = []; hold = new THREE.Group(); item = -2; rodI = -1; mv: THREE.Mesh | null = null; body: THREE.Mesh | null = null; st = calm(); ph = 0; act = 9; actK = 0; lean = 0; roll = 0; tie = { a: 0, v: 0, b: 0, w: 0 }; t = Math.random() * 9; air = 0; blinkY = 0; jaw = 0; squash = 0; sv = 0; wasG = true; lx = 0; lz = 0; downK = 0; swimK = 0; rodM: Mat | null = null; tip = new THREE.Vector3(); headY = 0; headP = 0; mat: Mat; own: boolean;
   constructor(w: Wear, own = false) {
-    const geo = personGeo(w).build(); this.own = own; this.mat = own ? surf() : personMat(); if (own) { this.mat.colorWrite = false; this.mat.depthWrite = false; } this.mesh = new THREE.SkinnedMesh(geo, this.mat); for (let i = 0; i < REST.length; i++) { const b = new THREE.Bone(); b.position.set(...REST[i]!); this.j.push(b); this.mesh.add(b); } this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.j)); this.mesh.castShadow = true; this.mesh.receiveShadow = !own; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.mesh.add(this.hold);
+    const lo = lighter(() => personGeo(w).build()), geo = own ? lo : personGeo(w).build(); for (const g of [geo, lo]) g.computeBoundingSphere(); this.own = own; // your own body only throws a shadow
+    this.mat = own ? surf() : personMat(); if (own) { this.mat.colorWrite = false; this.mat.depthWrite = false; } this.mesh = new THREE.SkinnedMesh(geo, this.mat); this.mesh.userData = { hi: geo, lo }; for (let i = 0; i < REST.length; i++) { const b = new THREE.Bone(); b.position.set(...REST[i]!); this.j.push(b); this.mesh.add(b); } this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.j)); this.mesh.castShadow = true; this.mesh.receiveShadow = !own; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.mesh.add(this.hold);
   }
   /** 0 shot, 1 swing, 2 home run, 3 throw or cast, 4 hurt. */
   do(k: number) { this.act = 0; this.actK = k; }
@@ -100,7 +101,7 @@ export class Person {
   }
   tipWorld(o: THREE.Vector3) { return o.copy(this.tip).applyMatrix4(this.mesh.matrixWorld); }
   handWorld(o: THREE.Vector3) { return o.copy(this.hold.position).applyMatrix4(this.mesh.matrixWorld); }
-  dispose() { this.mesh.geometry.dispose(); this.mesh.skeleton.dispose(); this.rodM?.dispose(); if (this.own) this.mat.dispose(); this.root.removeFromParent(); }
+  dispose() { for (const g of [this.mesh.userData.hi, this.mesh.userData.lo] as THREE.BufferGeometry[]) g.dispose(); this.mesh.skeleton.dispose(); this.rodM?.dispose(); if (this.own) this.mat.dispose(); this.root.removeFromParent(); }
 }
 /** Where the end of a bent rod is, matching the shader. */
 export function bendTip(L: number, ax: number, ay: number, o: THREE.Vector3) { const z0 = -L * .06, d = L + z0; return o.set(-d * Math.sin(ay * .6), -d * Math.sin(ax * .6), z0 - d * Math.cos(ay * .6) * Math.cos(ax * .6)); }
