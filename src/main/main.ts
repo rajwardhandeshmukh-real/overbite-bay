@@ -167,6 +167,8 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus(); } });
   app.on('window-all-closed', () => app.quit());
   app.on('activate', () => { if (!win && app.isReady()) createWindow(); });
+  // Lets the page clear its own leftovers right after loading an island, which keeps memory well down on small computers.
+  app.commandLine.appendSwitch('js-flags', '--expose-gc');
   void app.whenReady().then(() => {
     const allowed = new Set(['pointerLock', 'fullscreen']);
     session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed.has(perm)));

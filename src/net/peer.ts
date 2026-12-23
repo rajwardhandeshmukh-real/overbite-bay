@@ -43,16 +43,20 @@ export class PeerHost implements HostTransport {
   close() { this.closed = true; const p = this.peer; this.peer = null; if (p) setTimeout(() => p.destroy(), 500); }
 }
 
-/** Joins a room. Rejects with a NetProblem the menus can explain. */
-export function joinRoom(code: string, turn: TurnInfo | null, onStep: (s: 'server' | 'room' | 'direct') => void, cancelled: () => boolean): Promise<Link & { start(): void }> {
+type Joined = Link & { start(): void }; type Step = (s: 'server' | 'room' | 'direct') => void;
+/** Joins a room. Rejects with a NetProblem the menus can explain. Now and then the introduction service loses the address messages and neither side ever starts dialling, so the first two tries give up on that quickly and start over. */
+export async function joinRoom(code: string, turn: TurnInfo | null, onStep: Step, cancelled: () => boolean): Promise<Joined> {
+  for (const patience of [5000, 7000]) try { return await tryJoin(code, turn, onStep, cancelled, patience); } catch (why) { if (why !== 'again') throw why; } return tryJoin(code, turn, onStep, cancelled, 0);
+}
+function tryJoin(code: string, turn: TurnInfo | null, onStep: Step, cancelled: () => boolean, patience: number): Promise<Joined> {
   return new Promise((ok, bad) => {
-    const p = new Peer(options(turn)); let done = false, met = false; onStep('server'); const stop = tooLong(12000, () => fail('offline')); let stop2 = () => {}; const poll = setInterval(() => { if (cancelled()) fail('lost'); }, 200);
-    const fail = (why: NetProblem) => { if (done) return; done = true; stop(); stop2(); clearInterval(poll); p.destroy(); bad(why); };
+    const p = new Peer(options(turn)); let done = false, met = false; onStep('server'); const stop = tooLong(12000, () => fail('offline')); let stop2 = () => {}, stop3 = () => {}; const poll = setInterval(() => { if (cancelled()) fail('lost'); }, 200);
+    const fail = (why: NetProblem | 'again') => { if (done) return; done = true; stop(); stop2(); stop3(); clearInterval(poll); p.destroy(); bad(why); };
     p.on('error', e => { if (e.type === 'peer-unavailable') fail('noroom'); else if (e.type === 'webrtc') fail(turn ? 'turn' : 'blocked'); else if (!done) fail('offline'); });
     p.on('open', () => {
-      if (done) return; stop(); onStep('room'); const c = p.connect(PREFIX + code, { reliable: true, serialization: 'raw', label: 'game' }), fast = side(c), l = new PeerLink(c, fast); stop2 = tooLong(22000, () => fail(met ? (turn ? 'turn' : 'blocked') : 'noroom'));
+      if (done) return; stop(); onStep('room'); const c = p.connect(PREFIX + code, { reliable: true, serialization: 'raw', label: 'game' }), fast = side(c), l = new PeerLink(c, fast); stop2 = tooLong(22000, () => fail(met ? (turn ? 'turn' : 'blocked') : 'noroom')); if (patience) stop3 = tooLong(patience, () => { if (c.peerConnection.iceConnectionState === 'new') fail('again'); });
       c.peerConnection.addEventListener('signalingstatechange', () => { if (c.peerConnection.remoteDescription) { met = true; if (!done) onStep('direct'); } }); c.on('iceStateChanged', s => { if (s === 'checking') { met = true; onStep('direct'); } if (s === 'failed') fail(turn ? 'turn' : 'blocked'); }); c.on('error', () => fail(met ? (turn ? 'turn' : 'blocked') : 'noroom')); c.on('close', () => { if (!done) fail(met ? 'blocked' : 'noroom'); });
-      c.on('open', () => { if (done) { l.close(); return; } done = true; stop2(); clearInterval(poll); const close = l.close.bind(l); l.close = () => { close(); setTimeout(() => p.destroy(), 300); }; p.disconnect(); ok(l); });
+      c.on('open', () => { if (done) { l.close(); return; } done = true; stop2(); stop3(); clearInterval(poll); const close = l.close.bind(l); l.close = () => { close(); setTimeout(() => p.destroy(), 300); }; p.disconnect(); ok(l); });
     });
   });
 }

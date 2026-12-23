@@ -32,6 +32,8 @@ const token = () => crypto.randomUUID().toLowerCase(), pick = (n: number) => Mat
 const firstSave = () => { const s = newSave(token()); s.look.skin = pick(5); s.look.shirt = pick(6); s.look.tie = pick(6); s.look.hat = pick(2); return s; };
 const TUNES: Tune[] = ['key', 'cove', 'rock'], BOSSES: Tune[] = ['boss1', 'boss2', 'boss3'], ACT = BT.grab | BT.use | BT.aim;
 
+/** Building an island leaves a lot of scraps behind. Sweep them up while the loading card still covers the screen. */
+const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
@@ -39,7 +41,7 @@ class App implements Game {
 
   async boot() {
     $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
-    this.stage = new Stage($('c') as HTMLCanvasElement); this.thumbs = new Thumbs(this.stage); this.wv = new WorldView(this.stage, $('pops'), $('tags')); this.wv.wants = c => { const M = c.meta!, q = QUESTS[M.quest]; return !!q && q.isle === M.isle && M.step !== 1; }; this.ctl = new Controls($('c') as HTMLCanvasElement, this.s); this.hud = new Hud($('hud'), this); this.menus = new Menus(this, $('ui')); await initPhysics();
+    this.stage = new Stage($('c') as HTMLCanvasElement); this.thumbs = new Thumbs(this.stage); tidy(); this.wv = new WorldView(this.stage, $('pops'), $('tags')); this.wv.wants = c => { const M = c.meta!, q = QUESTS[M.quest]; return !!q && q.isle === M.isle && M.step !== 1; }; this.ctl = new Controls($('c') as HTMLCanvasElement, this.s); this.hud = new Hud($('hud'), this); this.menus = new Menus(this, $('ui')); await initPhysics(); tidy();
     const c = this.ctl; c.onFirst = () => this.snd.start(); c.onPause = () => this.pause(); c.onNav = d => { if (this.menus.open) this.menus.nav(d); }; c.onSlot = () => this.snd.ui('swap'); addEventListener('resize', () => this.resize()); addEventListener('keydown', e => { if (e.code === 'Escape' && this.menus.open && !c.capture && !e.repeat) { e.preventDefault(); this.menus.goBack(); } });
     this.settingsChanged(false); this.castTitle(); this.toTitle(); $('boot').remove(); if (sv.status === 'recovered') this.menus.message('Your save was repaired', 'The save file was damaged, so the game opened the spare copy it keeps. At most, the last minute or two is missing.'); else if (sv.status === 'damaged') this.menus.message('Your save could not be read', 'Both copies of the save file were damaged, so this is a fresh start.');
     this.last = this.lastRaf = performance.now(); const raf = (t: number) => { requestAnimationFrame(raf); this.frame(t); }; requestAnimationFrame(raf); setInterval(() => { if (performance.now() - this.lastRaf > 60) this.simulate(performance.now()); }, 15); // keeps hosting when the window is hidden
@@ -60,7 +62,7 @@ class App implements Game {
     [4, 1, 9, 6].forEach((sp, i) => this.leapers.push({ b: new FishBody(sp, i === 2), t: i * 2.1, x: [6, 10, 8, 7][i]!, z: [51.5, 53, 47.5, 56][i]!, d: i % 2 ? 1 : -1 }));
   }
   toTitle() {
-    this.phase = 'title'; this.isle = -1; this.wv.leave(); this.wv.lk = ''; const L = buildLevel(0); this.stage.setLevel(L); this.wv.level(L); for (const c of this.cast) this.stage.scene.add(c.p.root); for (const l of this.leapers) this.stage.scene.add(l.b.o); $('hud').classList.add('hide'); this.ctl.setPlaying(false); this.snd.quiet(); this.snd.heat = this.snd.danger = 0; this.snd.under = false; this.snd.play('menu'); this.menus.show('title'); void bridge.keepAwake(false).catch(() => {});
+    this.phase = 'title'; this.isle = -1; this.wv.leave(); this.wv.lk = ''; const L = buildLevel(0); this.stage.setLevel(L); tidy(); this.wv.level(L); tidy(); for (const c of this.cast) this.stage.scene.add(c.p.root); for (const l of this.leapers) this.stage.scene.add(l.b.o); $('hud').classList.add('hide'); this.ctl.setPlaying(false); this.snd.quiet(); this.snd.heat = this.snd.danger = 0; this.snd.under = false; this.snd.play('menu'); this.menus.show('title'); void bridge.keepAwake(false).catch(() => {});
   }
   titleView(dt: number) {
     const st = this.stage, t = this.time, cam = st.cam, wv = this.wv, plop = (x: number, z: number) => juice([FX.splash, x, 0, z, 1], -1, wv, this.hud, () => ''); cam.position.set(8.4 + Math.sin(t * .1) * .5, 2.7 + Math.sin(t * .17) * .16, 66.5 + Math.cos(t * .1) * .5); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } cam.lookAt(-3.6, 2.9, 44); if (this.shot) this.shot(cam); cam.updateMatrixWorld(); wv.eye.copy(cam.position); st.begin(dt, t * 60); wv.t += dt; wv.B.begin(wv.eye); wv.M.begin(); wv.S.begin();
@@ -112,7 +114,7 @@ class App implements Game {
   private meta(m: Meta, first: boolean) {
     const c = this.client!, me = m.players.find(p => p.id === c.id); if (me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons];
     if (m.isle !== this.isle) {
-      this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); this.wv.level(L); this.wv.reset(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
+      this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
       if (first && this.fresh) setTimeout(() => { if (this.client === c) this.hud.toast(`Walk with ${(['fwd', 'left', 'back', 'right'] as const).map(a => this.hud.k(a)).join(' ')}, look with the mouse`, 'tip', 6500); }, 4300); this.last = performance.now();
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
