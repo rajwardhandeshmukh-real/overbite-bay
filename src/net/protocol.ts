@@ -1,6 +1,6 @@
 // Wire format. Snapshots and inputs are compact binary; everything else is small JSON.
 // Nothing received from the network is used before it has passed through this file.
-import { HATS, ISLES, LURES, MAX_PLAYERS, NPCS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, WEAPONS } from '../shared/content.ts';
+import { FX, HATS, ISLES, LURES, MAX_PLAYERS, NPCS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, WEAPONS } from '../shared/content.ts';
 import { clamp, type Q4 } from '../shared/math.ts';
 import type { Input, MoveState } from '../shared/move.ts';
 
@@ -172,6 +172,9 @@ export type HostMsg =
   | { t: 'welcome'; id: number; proto: number; ver: string } | { t: 'reject'; reason: RejectReason; ver: string } | Meta
   | { t: 'fx'; l: number[][] } | { t: 'bye'; reason: 'closed' | 'kicked' } | { t: 'pong'; n: number } | { t: 'catch'; sp: number; g: boolean; by: number; size: number } | { t: 'say'; npc: number; lines: string[]; kind: number } | { t: 'win' } | { t: 'trick'; by: number; n: number };
 const big = 1e9;
+/** How strong an effect may be. A host sends these numbers, and some of them decide how many sparks fly, so they are never trusted. null = nonsense, skip it. */
+const STRONG: Record<number, number> = { [FX.land]: 4, [FX.splash]: 3, [FX.slam]: 4, [FX.shock]: 60, [FX.hurt]: 200, [FX.bossHit]: 1000, [FX.boom]: 4, [FX.fire]: 10, [FX.denture]: 8 };
+export function tame(f: number[]): number[] | null { const m = STRONG[f[0]!]; if ((f[0] === FX.kill || f[0] === FX.launch) && !SPECIES[f[4]!]) return null; return m === undefined ? f : f.map((v, i) => i === 4 || i === 5 ? clamp(v, -m, m) : v); }
 const HOST: Record<string, Check> = {
   welcome: obj({ t: one('welcome'), id: int(0, MAX_PLAYERS - 1), proto: int(0, 1e6), ver: str(20) }),
   fx: obj({ t: one('fx'), l: arr(arr(num(-1e6, 1e9), 9, 4), 80) }), bye: obj({ t: one('bye'), reason: one('closed', 'kicked') }), pong: obj({ t: one('pong'), n: int(0, 2 ** 31) }),
@@ -184,6 +187,6 @@ const HOST: Record<string, Check> = {
 export function decodeHostMsg(b: Uint8Array): HostMsg | null {
   const v = parse(b); if (!v) return null;
   if (v.t === 'reject') return one('version', 'full', 'locked', 'kicked', 'bad')(v.reason) && str(20)(v.ver) ? { t: 'reject', reason: v.reason as RejectReason, ver: v.ver as string } : null;
-  const c = Object.hasOwn(HOST, v.t as string) ? HOST[v.t as string] : undefined; return c && c(v) ? v as unknown as HostMsg : null;
+  const c = Object.hasOwn(HOST, v.t as string) ? HOST[v.t as string] : undefined; if (!c || !c(v)) return null; const m = v as unknown as HostMsg; if (m.t === 'say' && !m.lines.length && m.kind < 3) return null; if (m.t === 'fx') m.l = m.l.map(tame).filter(f => f !== null); return m;
 }
 export const encodeMsg = (m: ClientMsg | HostMsg): Uint8Array => new TextEncoder().encode(JSON.stringify(m));

@@ -27,6 +27,8 @@ import { Thumbs } from './thumbs.ts';
 interface Bridge { test: boolean; info(): Promise<{ version: string; platform: string; fullscreen: boolean }>; loadSave(): Promise<{ data: unknown; status: string }>; writeSave(j: string): Promise<boolean>; loadSettings(): Promise<unknown>; writeSettings(j: string): Promise<boolean>; quit(): Promise<void>; setFullscreen(on: boolean): Promise<boolean>; keepAwake(on: boolean): Promise<void>; onFullscreen(cb: (on: boolean) => void): void }
 const bridge = (window as unknown as { overbite: Bridge }).overbite;
 const $ = (id: string) => document.getElementById(id)!;
+/** What a host gets to know you by: different in every room, so nobody can use it to pose as you elsewhere. */
+const roomToken = async (t: string, code: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${t}:${code}`)))].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
 const token = () => crypto.randomUUID().toLowerCase(), pick = (n: number) => Math.floor(Math.random() * n);
 /** A new player gets a random outfit, so two new friends rarely turn up as twins. */
 const firstSave = () => { const s = newSave(token()); s.look.skin = pick(5); s.look.shirt = pick(6); s.look.tie = pick(6); s.look.hat = pick(2); return s; };
@@ -92,7 +94,7 @@ class App implements Game {
   }
   join(code: string) {
     const mine = ++this.joinTry, gone = () => mine !== this.joinTry, step = (s: string) => { this.menus.joinStep = s; if (this.menus.screen === 'joining') this.menus.refresh(); }; this.teardown(); this.isHost = false; this.menus.lastCode = code; this.menus.joinStep = 'Finding the meeting point'; this.menus.show('joining');
-    joinRoom(code, this.turn(), s => { if (!gone()) step(s === 'server' ? 'Finding the meeting point' : s === 'room' ? 'Knocking on the door' : 'Connecting the two computers'); }, gone).then(l => { if (gone()) { l.close(); return; } this.sessionTok = this.save.token; this.begin(l, false); l.start(); },
+    joinRoom(code, this.turn(), s => { if (!gone()) step(s === 'server' ? 'Finding the meeting point' : s === 'room' ? 'Knocking on the door' : 'Connecting the two computers'); }, gone).then(async l => [l, await roomToken(this.save.token, code)] as const).then(([l, tok]) => { if (gone()) { l.close(); return; } this.sessionTok = tok; this.begin(l, false); l.start(); },
       (why: NetProblem) => { if (gone()) return; if (this.retries > 0 && (why === 'noroom' || why === 'offline')) { this.retries--; setTimeout(() => { if (!gone()) this.join(code); }, 2500); return; } this.retries = 0; if (this.phase !== 'title') this.toTitle(); this.menus.message(...PROBLEMS[why], code); });
   }
   cancelJoin() { this.joinTry++; this.retries = 0; this.teardown(); if (this.phase !== 'title') this.toTitle(); }
@@ -112,7 +114,7 @@ class App implements Game {
 
   // ---- things the host tells us
   private meta(m: Meta, first: boolean) {
-    const c = this.client!, me = m.players.find(p => p.id === c.id); if (me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons];
+    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons];
     if (m.isle !== this.isle) {
       this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
       if (first && this.fresh) setTimeout(() => { if (this.client === c) this.hud.toast(`Walk with ${(['fwd', 'left', 'back', 'right'] as const).map(a => this.hud.k(a)).join(' ')}, look with the mouse`, 'tip', 6500); }, 4300); this.last = performance.now();
@@ -150,6 +152,6 @@ class App implements Game {
   /** Watches the frame rate and steps quality down when Automatic is on. */
   private measure(ms: number) { if (ms > 400 || document.hidden) { this.ft = []; return; } this.stats.frames++; this.ft.push(ms); if (ms > 25) this.stats.slow++; if (ms > this.stats.worst) this.stats.worst = ms; if (this.ft.length < 90) return; const avg = this.ft.reduce((a, b) => a + b, 0) / this.ft.length; this.stats.fps = 1000 / avg; this.ft = []; if (this.s.quality >= 0 || !this.client) return; this.slowT = avg > 19.5 ? this.slowT + 1 : 0; if (this.slowT >= 2 && this.lod < 6) { this.lod++; this.slowT = 0; this.applyQuality(); } }
 }
-const app = new App(); window.addEventListener('beforeunload', () => { app.hostG?.close(); });
+const app = new App(); window.addEventListener('beforeunload', () => { app.hostG?.d.flush(); void app.store(true); app.hostG?.close(); });
 if (bridge.test) Object.assign(window, { app, THREE, __lv: buildLevel, __ground: groundAt });
 app.boot().catch(e => { console.error(e); const b = document.getElementById('boot'); if (b) b.textContent = 'This computer could not start the 3D view. Updating the graphics driver usually fixes it.'; });

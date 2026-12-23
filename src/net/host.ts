@@ -37,13 +37,13 @@ export class GameHost {
   private drop(c: Conn) { c.link.close(); this.gone(c); }
 
   /** Two people with the same name get told apart: the later one becomes "Name 2". */
-  private named(l: Look, id: number): Look { const taken = (n: string) => this.w.players.some(q => q.id !== id && q.online && q.look.name === n); if (!taken(l.name)) return l; for (let n = 2; n < 6; n++) { const t = `${[...l.name].slice(0, 12).join('')} ${n}`; if (!taken(t)) return { ...l, name: t }; } return l; }
+  private named(l: Look, id: number): Look { const taken = (n: string) => this.w.players.some(q => q.id !== id && q.online && q.look.name === n); if (!taken(l.name)) return l; let s = [...l.name].slice(0, 12); while (s.join('').length > 14) s = s.slice(0, -1); for (let n = 2; n < 6; n++) { const t = `${s.join('')} ${n}`; if (!taken(t)) return { ...l, name: t }; } return l; }
   private hello(c: Conn, m: Extract<ClientMsg, { t: 'hello' }>) {
     if (m.proto !== (this.opts.proto ?? PROTOCOL) || m.ver !== (this.opts.version ?? GAME_VERSION)) return this.reject(c, 'version');
     if (this.banned.has(m.token)) return this.reject(c, 'kicked');
     const known = this.tokens.get(m.token), old = this.w.players.find(p => p.id === known);
     if (!old && this.locked && !c.local) return this.reject(c, 'locked');
-    let p = old; if (p) { const prev = this.conns.find(o => o !== c && o.player === p); if (prev) { prev.player = null; this.conns = this.conns.filter(o => o !== prev); prev.link.close(); } p.look = this.named(m.look, p.id); p.lastSeq = 0; p.queue = []; this.w.setOnline(p, true); }
+    let p = old; if (p) { const prev = this.conns.find(o => o !== c && o.player === p); if (prev?.local) return this.reject(c, 'bad'); if (prev) { prev.player = null; this.conns = this.conns.filter(o => o !== prev); prev.link.close(); } p.look = this.named(m.look, p.id); p.lastSeq = 0; p.queue = []; this.w.setOnline(p, true); }
     else {
       let id = [0, 1, 2, 3].find(i => !this.w.players.some(q => q.id === i));
       if (id === undefined) { const away = this.w.players.find(q => !q.online); if (away) { id = away.id; for (const [t, i] of this.tokens) if (i === id) this.tokens.delete(t); this.w.removePlayer(id); } } // a seat held for someone who left goes to whoever turns up
@@ -60,7 +60,7 @@ export class GameHost {
   private gone(c: Conn) { if (!this.conns.includes(c)) return; this.conns = this.conns.filter(o => o !== c); if (c.player) { this.w.setOnline(c.player, false); c.player = null; this.d.dirty = true; this.onRoster(); } }
 
   // ---- host controls
-  kick(id: number) { const c = this.conns.find(o => o.player?.id === id && !o.local); if (c) { this.banned.add(c.token); this.tokens.delete(c.token); this.send(c, { t: 'bye', reason: 'kicked' }); const l = c.link; this.conns = this.conns.filter(o => o !== c); c.player = null; setTimeout(() => l.close(), 400); } this.w.removePlayer(id); this.d.dirty = true; this.onRoster(); }
+  kick(id: number) { for (const [t, i] of [...this.tokens]) if (i === id && !this.conns.some(o => o.local && o.token === t)) { this.tokens.delete(t); this.banned.add(t); } const c = this.conns.find(o => o.player?.id === id && !o.local); if (c) { this.banned.add(c.token); this.tokens.delete(c.token); this.send(c, { t: 'bye', reason: 'kicked' }); const l = c.link; this.conns = this.conns.filter(o => o !== c); c.player = null; setTimeout(() => l.close(), 400); } this.w.removePlayer(id); this.d.dirty = true; this.onRoster(); }
   setLocked(on: boolean) { this.locked = this.d.locked = on; this.d.dirty = true; }
   close() { if (this.closed) return; this.closed = true; for (const c of this.conns) { if (c.player && !c.local) this.send(c, { t: 'bye', reason: 'closed' }); const l = c.link; setTimeout(() => l.close(), c.local ? 0 : 300); } this.conns = []; this.w.dispose(); }
 

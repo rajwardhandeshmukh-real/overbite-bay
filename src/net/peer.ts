@@ -1,7 +1,7 @@
 // Online play: WebRTC through PeerJS. Room codes become peer ids on the free public PeerJS
 // server, which only introduces the two computers. The game itself travels directly.
 import { Peer, type DataConnection } from 'peerjs';
-import type { HostTransport, Link } from './transport.ts';
+import { Backoff, type HostTransport, type Link } from './transport.ts';
 
 const PREFIX = 'overbite-bay-2-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 export const CODE_LEN = 5;
@@ -30,17 +30,17 @@ const tooLong = (ms: number, fn: () => void) => { const t = setTimeout(fn, ms); 
 
 /** Opens a room. Keeps trying to stay listed so friends can still join after a network blip. */
 export class PeerHost implements HostTransport {
-  onLink: (l: Link) => void = () => {}; onState: (s: 'open' | 'lost') => void = () => {}; code = ''; private peer: Peer | null = null; private closed = false; private retry = 0; private turn: TurnInfo | null;
+  onLink: (l: Link) => void = () => {}; onState: (s: 'open' | 'lost') => void = () => {}; code = ''; private peer: Peer | null = null; private closed = false; private wait = new Backoff(); private turn: TurnInfo | null;
   constructor(turn: TurnInfo | null) { this.turn = turn; }
   open(): Promise<string> {
     return new Promise((ok, bad) => { let tries = 0; const attempt = () => { const code = makeCode(), p = new Peer(PREFIX + code, options(this.turn)); let settled = false; const cancel = tooLong(15000, () => fail()); const fail = () => { if (settled) return; settled = true; cancel(); p.destroy(); bad('offline' satisfies NetProblem); };
-      p.on('open', () => { if (this.closed) { p.destroy(); return; } this.retry = 0; if (!settled) { settled = true; cancel(); this.peer = p; this.code = code; ok(code); } this.onState('open'); });
+      p.on('open', () => { if (this.closed) { p.destroy(); return; } this.wait.reset(); if (!settled) { settled = true; cancel(); this.peer = p; this.code = code; ok(code); } this.onState('open'); });
       p.on('error', e => { if (!settled && e.type === 'unavailable-id' && tries++ < 5) { settled = true; cancel(); p.destroy(); attempt(); } else if (!settled) fail(); });
       p.on('disconnected', () => { if (!settled || this.closed || p.destroyed) return; this.onState('lost'); this.again(p); }); p.on('connection', c => this.incoming(c)); }; attempt(); });
   }
-  private again(p: Peer) { const ms = Math.min(20000, 1500 * 2 ** this.retry++); setTimeout(() => { if (this.closed || p.destroyed || !p.disconnected) return; try { p.reconnect(); } catch { /* tries again on the next disconnect */ } setTimeout(() => { if (!this.closed && !p.destroyed && p.disconnected) this.again(p); }, 4000); }, ms); }
+  private again(p: Peer) { this.wait.next(() => { if (this.closed || p.destroyed || !p.disconnected) return; try { p.reconnect(); } catch { /* the next round tries again */ } this.again(p); }); }
   private incoming(c: DataConnection) { if (this.closed) { c.close(); return; } const fast = side(c), l = new PeerLink(c, fast); const cancel = tooLong(30000, () => l.close()); c.on('open', () => { cancel(); if (this.closed) { l.close(); return; } this.onLink(l); l.start(); }); }
-  close() { this.closed = true; const p = this.peer; this.peer = null; if (p) setTimeout(() => p.destroy(), 500); }
+  close() { this.closed = true; this.wait.reset(); const p = this.peer; this.peer = null; if (p) setTimeout(() => p.destroy(), 500); }
 }
 
 type Joined = Link & { start(): void }; type Step = (s: 'server' | 'room' | 'direct') => void;

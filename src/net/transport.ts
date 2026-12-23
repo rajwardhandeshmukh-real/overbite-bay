@@ -34,3 +34,5 @@ export function directPair(): [Link, Link] {
   let open = true; const mk = (i: number): Link => ({ id: 'dir' + i, onData: () => {}, onClose: () => {}, ready: () => true, send(d) { if (open) ends[1 - i]!.onData(d); }, close() { if (!open) return; open = false; ends[0]!.onClose(); ends[1]!.onClose(); } });
   const ends: Link[] = [mk(0), mk(1)]; return [ends[0]!, ends[1]!];
 }
+/** One timer that waits longer after every try, and is never running twice. */
+export class Backoff { private id: ReturnType<typeof setTimeout> | undefined; private n = 0; next(fn: () => void) { clearTimeout(this.id); this.id = setTimeout(fn, Math.min(20000, 1500 * 2 ** this.n++)); } reset() { clearTimeout(this.id); this.n = 0; } }

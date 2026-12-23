@@ -25,7 +25,7 @@ export class Director {
 
   // ------------------------------------------------------------ quests
   get quest() { return QUESTS[this.run.quest] ?? null; }
-  private goal(g: Goal, n: number, sp?: number) { const q = this.quest; if (!q || this.run.step !== 1 || q.goal !== g || (q.sp !== undefined && q.sp !== sp) || q.isle !== this.run.isle) return; this.run.count = Math.min(q.n, this.run.count + n); this.dirty = true; if (this.run.count >= q.n) { this.run.step = 2; const s = this.storyNpc(); this.w.fx(FX.questNew, s.x, s.y + 2, s.z, 1); this.saveT = 1; } }
+  private goal(g: Goal, n: number, sp?: number) { const q = this.quest; if (!q || this.run.step !== 1 || q.goal !== g || (q.sp !== undefined && q.sp !== sp) || q.isle !== this.run.isle) return; this.run.count = Math.min(q.n, this.run.count + n); this.dirty = true; this.saveT ||= 2; if (this.run.count >= q.n) { this.run.step = 2; const s = this.storyNpc(); this.w.fx(FX.questNew, s.x, s.y + 2, s.z, 1); this.saveT = 1; } }
   private storyNpc() { return this.w.level.npcs.find(n => NPCS[n.i]!.role === 'story')!; }
   private talk(i: number, p: Player) {
     const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + 1.6, at.z, i, p.id);
