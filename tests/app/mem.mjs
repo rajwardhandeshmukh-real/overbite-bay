@@ -1,0 +1,6 @@
+// Where does the memory go? Compares summed resident size with the footprint Activity Monitor shows.
+import { execFileSync } from 'node:child_process'; import { start, sleep } from './drive.mjs';
+const q = process.argv[2]; const g = await start('mem', { size: [1280, 800], settings: q ? { quality: +q } : undefined });
+const foot = async () => { const p = await g.app.evaluate(({ app }) => app.getAppMetrics().map(p => [p.type, p.pid])); return p.map(([t, pid]) => { const o = execFileSync('/usr/bin/footprint', ['-p', String(pid)], { encoding: 'utf8' }); const m = /Footprint:\s*([\d.]+)\s*(KB|MB|GB)/.exec(o); return [t, m ? Math.round(+m[1] * (m[2] === 'GB' ? 1024 : m[2] === 'KB' ? 1 / 1024 : 1)) : -1]; }); };
+const say = async n => { const f = await foot(), m = await g.mem(); console.log(n, 'footprint', f.reduce((a, x) => a + x[1], 0), JSON.stringify(f), 'summed resident', m.mb, JSON.stringify(await g.page.evaluate(() => ({ heap: Math.round(performance.memory.usedJSHeapSize / 1e6), pr: app.stage.renderer.getPixelRatio(), geo: app.stage.renderer.info.memory })))); };
+await say('title'); await g.click('Play solo'); await sleep(300); await g.click('Skip it'); await sleep(500); await g.click('Open the diner'); await sleep(500); await g.page.evaluate(() => { app.botOn = true; }); await sleep(15000); await say('shift'); await g.stop();

@@ -4,7 +4,7 @@ import { GAME_VERSION, PROTOCOL, TICK } from '../shared/content.ts';
 import { World, type Player } from '../sim/world.ts';
 import { Director } from '../sim/director.ts';
 import type { RunSave } from '../shared/save.ts';
-import { decodeClientMsg, decodeInputs, encodeMsg, encodeSnapshot, MSG, type ClientMsg, type HostMsg, type RejectReason, type Snapshot } from './protocol.ts';
+import { decodeClientMsg, decodeInputs, encodeMsg, encodeSnapshot, MSG, type ClientMsg, type HostMsg, type Look, type RejectReason, type Snapshot } from './protocol.ts';
 import type { Link } from './transport.ts';
 
 interface Conn { link: Link; player: Player | null; token: string; local: boolean; bad: number; msgs: number; bytes: number; since: number; heard: number }
@@ -36,22 +36,24 @@ export class GameHost {
   private strike(c: Conn) { if (++c.bad >= 20) this.drop(c); }
   private drop(c: Conn) { c.link.close(); this.gone(c); }
 
+  /** Two people with the same name get told apart: the later one becomes "Name 2". */
+  private named(l: Look, id: number): Look { const taken = (n: string) => this.w.players.some(q => q.id !== id && q.online && q.look.name === n); if (!taken(l.name)) return l; for (let n = 2; n < 6; n++) { const t = `${[...l.name].slice(0, 12).join('')} ${n}`; if (!taken(t)) return { ...l, name: t }; } return l; }
   private hello(c: Conn, m: Extract<ClientMsg, { t: 'hello' }>) {
     if (m.proto !== (this.opts.proto ?? PROTOCOL) || m.ver !== (this.opts.version ?? GAME_VERSION)) return this.reject(c, 'version');
     if (this.banned.has(m.token)) return this.reject(c, 'kicked');
     const known = this.tokens.get(m.token), old = this.w.players.find(p => p.id === known);
     if (!old && this.locked && !c.local) return this.reject(c, 'locked');
-    let p = old; if (p) { const prev = this.conns.find(o => o !== c && o.player === p); if (prev) { prev.player = null; this.conns = this.conns.filter(o => o !== prev); prev.link.close(); } p.look = m.look; p.lastSeq = 0; p.queue = []; this.w.setOnline(p, true); }
+    let p = old; if (p) { const prev = this.conns.find(o => o !== c && o.player === p); if (prev) { prev.player = null; this.conns = this.conns.filter(o => o !== prev); prev.link.close(); } p.look = this.named(m.look, p.id); p.lastSeq = 0; p.queue = []; this.w.setOnline(p, true); }
     else {
       let id = [0, 1, 2, 3].find(i => !this.w.players.some(q => q.id === i));
       if (id === undefined) { const away = this.w.players.find(q => !q.online); if (away) { id = away.id; for (const [t, i] of this.tokens) if (i === id) this.tokens.delete(t); this.w.removePlayer(id); } } // a seat held for someone who left goes to whoever turns up
-      if (id === undefined) return this.reject(c, 'full'); p = this.w.addPlayer(id, m.look); this.tokens.set(m.token, id);
+      if (id === undefined) return this.reject(c, 'full'); p = this.w.addPlayer(id, this.named(m.look, id)); this.tokens.set(m.token, id);
     }
     c.player = p; c.token = m.token; this.send(c, { t: 'welcome', id: p.id, proto: PROTOCOL, ver: GAME_VERSION }); this.send(c, this.d.meta()); this.d.dirty = true; this.onRoster();
   }
   private message(c: Conn, p: Player, m: ClientMsg) {
     switch (m.t) {
-      case 'look': p.look = m.look; this.d.dirty = true; break; case 'buy': this.d.buy(m.kind, m.id); break; case 'equip': this.d.equip(p, m.rod, m.tools); break;
+      case 'look': p.look = this.named(m.look, p.id); this.d.dirty = true; break; case 'buy': this.d.buy(m.kind, m.id); break; case 'equip': this.d.equip(p, m.rod, m.tools); break;
       case 'vote': this.d.vote(p.id, m.region); break; case 'ready': this.d.ready(p.id, m.on); break; case 'ping': this.send(c, { t: 'pong', n: m.n }); break; default: break;
     }
   }

@@ -1,1 +1,68 @@
-placeholder
+SKYHOOK DINER
+A co-op cooking and cloud-fishing disaster for 1 to 4 players.
+
+OPENING IT THE FIRST TIME
+This game is not registered with Microsoft, so Windows will warn you once.
+
+  1. IMPORTANT: right-click the zip file and choose "Extract All". The game
+     does not work from inside the zip.
+  2. Open the new folder and double-click "SkyhookDiner.exe". Keep it together
+     with the other files in the folder.
+  3. If a blue box says "Windows protected your PC", click "More info", then
+     "Run anyway".
+  4. If Windows Firewall asks, allow the game on private networks. Hosting and
+     joining need it.
+
+  The game needs 64-bit Windows 10 or 11.
+
+
+PLAYING TOGETHER
+Mac and Windows players can play together. Everyone needs the same version
+of the game and an internet connection. Playing solo needs no internet.
+
+  To host:  choose "Host for friends". A five-letter room code appears at the
+            top of the screen. Send it to your friends.
+  To join:  choose "Join a friend", type the code and press Join. You can join
+            in the middle of a shift, and come back if you get cut off.
+
+  The host's computer runs the game and keeps the save. When the host quits,
+  the room closes. Hosts can lock the room or remove someone from the pause
+  menu, under "Invite friends".
+
+  If it says a network is blocking the connection: some office, school and
+  phone networks do not allow direct connections. Try home Wi-Fi. If you have
+  a TURN relay server, both of you can add it in Settings, under Online.
+
+CONTROLS (all of these can be changed in Settings, under Keys)
+  W A S D        Walk
+  Mouse          Look around
+  Space          Jump
+  Shift          Hurry
+  E              Grab, put down, use the winch and tool rack
+  Left click     Cast, reel, swing, shoot, throw (hold for more power)
+  Right click    Aim
+  1              Fishing rod
+  2, 3, 4        Kitchen tools
+  Q              Wave
+  Escape         Pause menu
+
+  Controller: left stick walk, right stick look, A jump, X grab, right trigger
+  use, left trigger aim, bumpers change tool, B hurry, Y wave, Start pause.
+  (Those are Xbox button names.)
+
+THE JOB
+  1. Read the order tickets in the top right corner.
+  2. Hold left click to wind up a cast, and let go to throw the hook at a fin.
+  3. When it tugs, click. Hold to reel, let go when the needle nears the red.
+  4. The fish lands on the deck and causes trouble. Bonk it.
+  5. Carry it, or throw it, into the Big Pot. Big fish need two of you, or
+     the winch.
+  6. Pay the rent every third shift. Survive nine shifts.
+
+IF IT RUNS SLOWLY
+  Settings, Picture, Quality: Low. By default the game also lowers the quality
+  by itself when it needs to.
+
+YOUR SAVE
+  It is kept in %APPDATA%\Skyhook Diner. Deleting the game folder does not
+  delete it.
