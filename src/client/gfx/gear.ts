@@ -1,4 +1,5 @@
 // Rods, lures and the six weapons. Every item points along -z with the right-hand grip at the origin.
+import type * as THREE from 'three';
 import { LURES, PROJ, RODS } from '../../shared/content.ts';
 import { Geo, mix, rgb, shade, type RGB } from './geo.ts';
 import { TX } from './textures.ts';
@@ -27,7 +28,9 @@ const MAKE: (() => Gear)[] = [
   () => { const g = new Geo(.03); bottle(g, 0); return { g, mv: null, at: [0, 0, 0], muzzle: [0, .1, 0], left: null, len: .2 }; },
 ];
 function bottle(g: Geo, y: number) { g.tex(TX.snowless).lathe([[0, -.16], [.05, -.16], [.056, -.14], [.05, -.06], [.058, .0], [.056, .05], [.024, .11], [.021, .14], [0, .14]], 12, (_x, yy) => yy > .06 ? rgb('#d9efe6') : rgb('#5a2a1c') as RGB, { y }).cyl(.059, .055, .06, 12, '#ffd84d', { y: y - .01 }, 0).cyl(.06, .06, .012, 12, '#17245a', { y: y - .008 }, 0).cyl(.027, .027, .03, 10, '#ff7f96', { y: y + .155 }); g.cyl(.03, .03, .018, 12, '#a5f0d8', { y: y + .185 }); }
-const cg = new Map<number, Gear>();
+const cg = new Map<number, Gear>(), built = new Map<Geo, THREE.BufferGeometry>();
+/** The finished model of a held item. Everyone shares one, so swapping items builds nothing and leaves nothing behind. Never dispose it. */
+export const gearModel = (g: Geo): THREE.BufferGeometry => { let r = built.get(g); if (!r) { r = g.build(); built.set(g, r); } return r; };
 export const gear = (item: number, rodI = 0): Gear => { const k = item ? item + 10 : rodI; let r = cg.get(k); if (!r) { r = item ? MAKE[item]!() : rod(rodI); cg.set(k, r); } return r; };
 /** Float and lure at the end of the line. */
 export function bobber(lure: number): Geo { const g = new Geo(.02).tex(TX.snowless), c = LURES[lure]!.c; g.ball(.075, 1, (_x, y) => y > 0 ? rgb('#d8452f') : rgb('#fff8ee')).cyl(.01, .014, .1, 6, K, { y: .1 }).ball(.018, 0, '#ffce4a', { y: .155 }); if (lure === 0) g.tex(TX.skin, .2).tube([[0, -.08, 0, .012], [.03, -.13, .01, .014], [-.01, -.17, 0, .014], [.02, -.21, -.01, .008]], 6, c); else if (lure === 1) g.tex(TX.metal, .2).fin([[0, .05], [.035, 0], [0, -.06], [-.035, 0]], .01, c, { y: -.15 }).fin([[0, .03], [.02, 0], [0, -.03], [-.02, 0]], .02, '#ff6f91', { y: -.15 }); else g.tooth(.022, .06, { y: -.2 }, c).torus(.022, .005, c, { y: -.12 }, undefined, 10); g.tex(TX.metal, .2).torus(.02, .005, M, { y: -.24 }, Math.PI * 1.3, 10); return g; }
