@@ -6,7 +6,7 @@ import { blend, Geo, mix, paint, reseed, rgb, rnd, shade, type RGB } from './geo
 import { base, goldMat, mesh, surf } from './mat.ts';
 import { TX } from './textures.ts';
 
-export const hdr = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true });
+export const hdr = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }); hdr.userData.shared = true;
 /** Colours brighter than white, for things that shine. */
 const hot = (c: string, k: number) => { const r = rgb(c); return (): RGB => [r[0] * k, r[1] * k, r[2] * k]; };
 export interface Live { needle: THREE.Object3D; plate: THREE.Object3D; bell: THREE.Object3D | null; reels: THREE.Mesh[]; lever: THREE.Object3D | null; boat: THREE.Object3D | null; boatY: number; lights: { x: number; y: number; z: number; r: number; c: [number, number, number]; f: number }[]; grill: { x: number; y: number; z: number } | null; slots: Struct | null; scale: Struct | null; dentures: THREE.Object3D[] }
