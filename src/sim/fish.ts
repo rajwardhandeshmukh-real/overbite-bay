@@ -15,7 +15,7 @@ export function fishThink(w: World, e: Ent): void {
   if (e.wet > (w.boss ? 3 : 1.6) && !held) { w.fx(FX.splash, e.x, 0, e.z, 1); if (F.loot) F.loot = 0; w.remove(e); return; } // back in the sea, gone
   if (held) { F.hop -= DT; if (F.hop <= 0) { F.hop = .18; const k = 6; e.tail?.setAngvel({ x: w.rng.range(-k, k), y: w.rng.range(-k * 2, k * 2), z: 0 }, true); } return; }
   if (F.dazed > 0) { F.dazed -= DT; F.mode = 0; flop(w, e, F, floor, .55); return; }
-  const p = w.nearest(e.x, e.z, e.age > LIFE ? 0 : 34); if (!p) { F.mode = 0; toSea(w, e, F, floor, s.speed); return; }
+  const p = w.nearest(e.x, e.z, e.age > LIFE ? 0 : 34); if (!p) { F.mode = 0; w.heavy(e); toSea(w, e, F, floor, s.speed); return; }
   const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), ax = qrot(e.q, { x: 0, y: 0, z: 1 }), near = clamp(dx * ax.x + dz * ax.z, -e.half, e.half), touch = Math.hypot(dx - ax.x * near, dz - ax.z * near) < e.r + .62 && p.mv.y < e.y + e.r + .3 && p.mv.y + 1.7 > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
   e.flags &= ~(EF.angry | EF.shock);
   switch (s.ai) {

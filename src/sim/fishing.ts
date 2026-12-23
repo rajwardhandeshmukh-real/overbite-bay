@@ -5,8 +5,8 @@ import { blocked } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
 import { launchTo, type Player, type Shoal, type World } from './world.ts';
 
-export interface Fishing { st: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; tension: number; dist: number; dist0: number; sp: number; size: number; gilded: boolean; shoal: Shoal | null; slack: number; over: number; surge: number; surgeT: number; wait: number; side: number; leap: number }
-export function resetFishing(p: Player) { if (p.fishing?.shoal) p.fishing.shoal.claimed = -1; p.fishing = { st: FS.none, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, tension: 0, dist: 1, dist0: 1, sp: 0, size: 1, gilded: false, shoal: null, slack: 0, over: 0, surge: 0, surgeT: 0, wait: 0, side: 1, leap: 0 }; p.charge = 0; }
+export interface Fishing { st: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; tension: number; dist: number; dist0: number; sp: number; size: number; gilded: boolean; shoal: Shoal | null; slack: number; over: number; surge: number; surgeT: number; wait: number; side: number; leap: number; px: number; pz: number }
+export function resetFishing(p: Player) { if (p.fishing?.shoal) p.fishing.shoal.claimed = -1; p.fishing = { st: FS.none, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, tension: 0, dist: 1, dist0: 1, sp: 0, size: 1, gilded: false, shoal: null, slack: 0, over: 0, surge: 0, surgeT: 0, wait: 0, side: 1, leap: 0, px: 0, pz: 0 }; p.charge = 0; }
 
 export function fishingTick(w: World, p: Player, use: boolean, down: boolean, up: boolean): void {
   const f = p.fishing, rod = RODS[p.rod]!, lure = LURES[p.lure]!; f.t += DT; const eye = w.eye(p); if (p.mv.swim) { if (f.st) resetFishing(p); return; }
@@ -19,19 +19,19 @@ export function fishingTick(w: World, p: Player, use: boolean, down: boolean, up
       f.vy -= 15 * DT; f.x += f.vx * DT; f.y += f.vy * DT; f.z += f.vz * DT; p.using = true; const g = groundAt(w.level, f.x, f.z), sea = w.sea(f.x, f.z);
       const snag = w.ents.find(e => e.kind !== EK.proj && !(e.flags & EF.held) && Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z) < e.r + e.half * .7 + .35); // hook something loose and yank it over
       if (snag) { const dx = p.mv.x - snag.x, dz = p.mv.z - snag.z, d = Math.hypot(dx, dz) || 1, T = clamp(d / 13, .45, 1.5), k = clamp(1.2 - snag.mass / 120, .35, 1); w.vel(snag, dx / T * k * .9, 9 * T * k + 1, dz / T * k * .9, true); w.spinUp(snag, 5); w.fx(FX.hooked, snag.x, snag.y, snag.z, p.id, -1); resetFishing(p); break; }
-      if (f.y <= sea && g < -.75) { f.y = sea; f.st = FS.wait; f.t = 0; f.wait = w.rng.range(3.2, 6.5) * lure.wait; w.fx(FX.hookIn, f.x, f.y, f.z, p.id); } else if (f.t > .06 && blocked(w.level, f.x, f.y, f.z, .05) || f.t > 6) { w.fx(FX.impact, f.x, f.y, f.z, -1, 0); resetFishing(p); } break;
+      if (f.y <= sea && g < -.75) { f.y = sea; f.st = FS.wait; f.t = 0; f.dist0 = distXZ(p.mv, f); f.wait = w.rng.range(3.2, 6.5) * lure.wait; w.fx(FX.hookIn, f.x, f.y, f.z, p.id); } else if (f.t > .06 && blocked(w.level, f.x, f.y, f.z, .05) || f.t > 6) { w.fx(FX.impact, f.x, f.y, f.z, -1, 0); resetFishing(p); } break;
     }
     case FS.wait: {
       f.y = w.sea(f.x, f.z); if (down) { w.fx(FX.slack, f.x, f.y, f.z, p.id, 1); resetFishing(p); break; }
       if (!f.shoal) { let bd = 7; for (const h of w.shoals) if (h.claimed < 0) { const d = Math.hypot(h.x - f.x, h.z - f.z); if (d < bd) { bd = d; f.shoal = h; } } if (f.shoal) f.shoal.claimed = p.id; }
-      if (f.shoal) { const h = f.shoal, dx = f.x - h.x, dz = f.z - h.z, d = Math.hypot(dx, dz); h.dir = Math.atan2(dz, dx); const s = Math.min(d, (2.2 + d * .45) * DT); if (d > .01) { h.x += dx / d * s; h.z += dz / d * s; } if (d < .5 && f.t > 1) bite(w, p, h.sp); } else if (f.t > f.wait) bite(w, p, w.pickSpecies(lure.rare)); if (distXZ(p.mv, f) > 55) { w.fx(FX.snap, eye.x, eye.y, eye.z, p.id); resetFishing(p); } break;
+      if (f.shoal) { const h = f.shoal, dx = f.x - h.x, dz = f.z - h.z, d = Math.hypot(dx, dz); h.dir = Math.atan2(dz, dx); const s = Math.min(d, (2.2 + d * .45) * DT); if (d > .01) { h.x += dx / d * s; h.z += dz / d * s; } if (d < .5 && f.t > 1) bite(w, p, h.sp); } else if (f.t > f.wait) bite(w, p, w.pickSpecies(lure.rare)); if (distXZ(p.mv, f) > Math.max(55, f.dist0 + 12)) { w.fx(FX.snap, eye.x, eye.y, eye.z, p.id); resetFishing(p); } break;
     }
     case FS.bite: f.y = w.sea(f.x, f.z) - .3 - Math.abs(Math.sin(f.t * 13)) * .25; if (down) start(w, p); else if (f.t > 1.5) { w.fx(FX.slack, f.x, f.y, f.z, p.id, 2); if (f.shoal) w.takeShoal(f.shoal); f.shoal = null; f.st = FS.wait; f.t = 0; f.wait = w.rng.range(3, 6) * lure.wait; } break;
     case FS.fight: fight(w, p, use); break;
   }
 }
 function bite(w: World, p: Player, sp: number) { const f = p.fishing; f.sp = sp; f.size = .78 + Math.pow(w.rng.next(), 2.4) * 1.1; f.gilded = w.rng.next() < GILD_CHANCE * RODS[p.rod]!.luck * LURES[p.lure]!.gild; f.st = FS.bite; f.t = 0; w.fx(FX.bite, f.x, f.y, f.z, p.id, sp); }
-function start(w: World, p: Player) { const f = p.fishing; f.st = FS.fight; f.t = 0; f.tension = .4; f.slack = f.over = 0; f.dist = f.dist0 = Math.max(4, distXZ(p.mv, f)); f.surge = 0; f.surgeT = .7; f.side = w.rng.next() < .5 ? -1 : 1; f.leap = 0; w.fx(FX.hooked, f.x, f.y, f.z, p.id, f.sp); }
+function start(w: World, p: Player) { const f = p.fishing; f.st = FS.fight; f.t = 0; f.tension = .4; f.slack = f.over = 0; f.dist = f.dist0 = Math.max(4, distXZ(p.mv, f)); f.px = p.mv.x; f.pz = p.mv.z; f.surge = 0; f.surgeT = .7; f.side = w.rng.next() < .5 ? -1 : 1; f.leap = 0; w.fx(FX.hooked, f.x, f.y, f.z, p.id, f.sp); }
 
 /** One tick of the tug of war. Split out so tests can play it. */
 export function tensionStep(f: Fishing, use: boolean, pull: number, rod: { line: number; reel: number }, rnd: () => number): 'fight' | 'snap' | 'slack' | 'land' {
@@ -41,7 +41,7 @@ export function tensionStep(f: Fishing, use: boolean, pull: number, rod: { line:
 }
 function fight(w: World, p: Player, use: boolean) {
   const f = p.fishing, s = SPECIES[f.sp]!; p.using = use; let r = tensionStep(f, use, clamp(s.pull * (.75 + f.size * .25), 0, 1.15), RODS[p.rod]!, () => w.rng.next()); const eye = w.eye(p), dx = f.x - p.mv.x, dz = f.z - p.mv.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dz, dx) + f.side * f.surge * (2.6 / Math.max(6, d)) * 1.6 * DT, nd = d + clamp(f.dist - d, -14 * DT, 8 * DT), nx = p.mv.x + Math.cos(a) * nd, nz = p.mv.z + Math.sin(a) * nd;
-  if (groundAt(w.level, nx, nz) < -.7) { f.x = nx; f.z = nz; } else if (nd < d && r === 'fight') r = 'land'; else f.side = -f.side; // dragged up against the beach
+  if (groundAt(w.level, nx, nz) < -.7) { f.x = nx; f.z = nz; } else if (nd < d) { if (r === 'fight' && f.dist <= Math.hypot(f.x - f.px, f.z - f.pz) + 1) r = 'land'; } else f.side = -f.side; // up against the beach: it comes out once enough line is in, however far you ran
   if (f.leap > 0) f.leap -= DT; else if (f.surge > .75 && w.rng.next() < .01) { f.leap = .8; w.fx(FX.splash, f.x, 0, f.z, 1); } f.y = w.sea(f.x, f.z) - .35 + (f.leap > 0 ? Math.sin((.8 - f.leap) / .8 * Math.PI) * 1.9 : 0); if (p.mv.ground && f.surge > .4 && use) { p.mv.vx += dx / d * s.pull * f.size * 7 * DT; p.mv.vz += dz / d * s.pull * f.size * 7 * DT; }
   if (r === 'fight') return; if (r !== 'land') { w.fx(r === 'snap' ? FX.snap : FX.slack, eye.x, eye.y, eye.z, p.id); if (f.shoal && r === 'snap') { w.takeShoal(f.shoal); f.shoal = null; } resetFishing(p); if (r === 'snap') w.knock(p, Math.sin(p.yaw) * 4, 0, Math.cos(p.yaw) * 4); return; }
   const e = w.spawnFish(f.sp, f.x, w.sea(f.x, f.z) + .5, f.z, f.size, f.gilded); launchTo(w, e, p, clamp((f.tension - .3) / .6, 0, 1)); w.fx(FX.launch, f.x, 0, f.z, f.sp, s.big ? 1 : 0, f.gilded ? 1 : 0); if (f.shoal) w.takeShoal(f.shoal); f.shoal = null; w.onCatch(f.sp, f.gilded, p.id, f.size); p.stats.caught++; resetFishing(p);

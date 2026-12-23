@@ -34,7 +34,7 @@ export function stepMove(m: MoveState, inp: Input, L: Level): void {
   const dt = DT, stun = m.stumble > 0; m.t += dt; if (stun) m.stumble = Math.max(0, m.stumble - dt);
   const jumpDown = (inp.buttons & BT.jump) !== 0; m.jumpBuf = jumpDown && !m.held ? .13 : Math.max(0, m.jumpBuf - dt); m.held = jumpDown ? 1 : 0; m.coyote = m.ground ? .1 : Math.max(0, m.coyote - dt);
   let ix = clamp(inp.mx, -1, 1), iz = clamp(inp.mz, -1, 1); const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
-  const gy = groundAt(L, m.x, m.z), sea = waveAt(L.isle, m.x, m.z, m.t, gy); m.swim = sea - gy > 1.15 && m.y < sea - 1.0 && !m.ground;
+  const gy = groundAt(L, m.x, m.z), sea = waveAt(L.isle, m.x, m.z, m.t, gy); m.swim = sea - gy > 1.15 && m.y < sea - 1.0;
   const wade = m.ground ? clamp((sea - m.y) / 1.2, 0, 1) : 0, sprint = (inp.buttons & BT.sprint) !== 0 && iz < -.1;
   const sp = (m.swim ? sprint ? 4.8 : 3.4 : (sprint ? RUN : WALK) * (1 - wade * .45)) * clamp(m.mul, 0, 1.6) * (stun ? .12 : 1), s = Math.sin(inp.yaw), c = Math.cos(inp.yaw);
   let tx = (ix * c + iz * s) * sp, tz = (-ix * s + iz * c) * sp;

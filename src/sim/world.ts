@@ -57,7 +57,9 @@ export class World {
     resetFishing(p); this.players.push(p); this.players.sort((a, b) => a.id - b.id); this.place(p); return p;
   }
   removePlayer(id: number) { const p = this.players.find(q => q.id === id); if (!p) return; this.drop(p); this.phys.removeRigidBody(p.body); this.players = this.players.filter(q => q !== p); }
-  setOnline(p: Player, on: boolean) { p.online = on; p.queue = []; if (!on) { this.drop(p); resetFishing(p); } p.body.setEnabled(on); if (on) this.place(p); }
+  /** Normal weight again, for something that was flying. */
+  heavy(e: Ent) { e.body?.setGravityScale(1, true); e.tail?.setGravityScale(1, true); }
+  setOnline(p: Player, on: boolean) { p.online = on; p.queue = []; if (!on) { this.drop(p); resetFishing(p); p.downT = p.reviveT = 0; } p.body.setEnabled(on); if (on) this.place(p); }
   place(p: Player) { this.drop(p); resetFishing(p); const s = this.level.spawns[p.id % 4]!; Object.assign(p.mv, newMove(s.x, s.y + .05, s.z), { held: p.mv.held, t: this.time }); p.hp = 100; p.downT = 0; p.burn = p.shock = 0; p.body.setTranslation({ x: s.x, y: s.y + P_HEIGHT / 2, z: s.z }, true); }
   get active() { return this.players.filter(p => p.online); } get up() { return this.players.filter(p => p.online && p.downT <= 0); }
   eye(p: Player): V3 { return { x: p.mv.x, y: p.mv.y + EYE, z: p.mv.z }; }
@@ -124,7 +126,7 @@ export class World {
     if (s.ai === AI.bounce) e.flags |= EF.puffed; if (e.hp > 0) return false; this.kill(e, by, o.styles ?? []); return true;
   }
   kill(e: Ent, by: number, extra: number[]) {
-    e.hp = 0; e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, st = [...extra], h = e.y - floorAt(this.level, e.x, e.z, .1, e.y); if (e.air > .22 && h > .7) st.push(STYLE.air);
+    e.hp = 0; this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, st = [...extra], h = e.y - floorAt(this.level, e.x, e.z, .1, e.y); if (e.air > .22 && h > .7) st.push(STYLE.air);
     if (p) { if (p.mv.air > .28 && !st.includes(STYLE.bank)) st.push(STYLE.jump); if (Math.abs(p.spin) > 5.6) { st.push(STYLE.spin); p.spin = 0; } p.stats.kills++; } if (e.hitBy.length > 1) st.push(STYLE.team);
     e.styles = [...new Set(st)]; for (const c of e.styles) { e.mult += STYLES[c]!.mul; this.fx(FX.style, e.x, e.y + .4, e.z, c, by); } const F = e.fish!; if (F.loot) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 1, by); F.loot = 0; }
     this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, p, e.styles);
@@ -186,9 +188,9 @@ export class World {
     stepMove(M, i, L); if (this.boss) bossSolid(this.boss, M); if (M.swim && !wasSwim && wasAir && vy < -3) this.fx(FX.splash, M.x, 0, M.z, vy < -9 ? 2 : 1); if (M.ground && wasAir && vy < -19) this.hurt(p, (-vy - 18) * 3.2);
     for (const l of L.lava) if (Math.hypot(M.x - l.x, M.z - l.z) < l.r && M.y < l.y + .45) { if (this.hurt(p, 16, 0, 10, 0)) p.burn = 2; }
   }
-  private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
+  private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
   interact(p: Player) {
-    if (this.players.some(q => q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const e = this.grabTarget(p), t = lookSpot(this.level, p.mv, p.yaw, p.pitch); if (e && !spotWins(t, this.gaze(p, e))) { this.grab(p, e); if (p.fishing.st) resetFishing(p); return; }
+    if (this.players.some(q => q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const e = this.grabTarget(p), t = lookSpot(this.level, p.mv, p.yaw, p.pitch); if (e && !spotWins(t, this.gaze(p, e))) { this.grab(p, e); if (p.fishing.st) resetFishing(p); return; }
     if (t) this.onUse(t.id, p);
   }
   private playersTick() {
@@ -213,7 +215,7 @@ export class World {
       if (!Number.isFinite(e.x + e.y + e.z)) { this.remove(e); continue; } if (e.y < -14 || Math.hypot(e.x, e.z) > 110) { if (e.home) this.sendHome(e); this.remove(e); continue; }
       const i = this.tick % HIST; e.hist[i * 3] = e.x; e.hist[i * 3 + 1] = e.y; e.hist[i * 3 + 2] = e.z; e.quiet = Math.max(0, e.quiet - DT);
       if (e.kind === EK.proj) { this.projTick(e); continue; } const floor = this.onFloor(e, .12); if (floor && e.air > .35 && e.quiet <= 0) this.fx(FX.land, e.x, e.y - e.r, e.z, e.mass > 40 ? 3 : e.mass > 12 ? 2 : 1, e.kind === EK.fish ? 1 : 0); e.air = floor || e.wet > 0 || e.flags & EF.held ? 0 : e.air + DT; this.float(e);
-      if ((e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }
+      if (!(e.flags & EF.held && e.kind === EK.prop && e.sub === PROP.steak) && (e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }
       if (e.burn > 0) { e.burn -= DT; e.flags |= EF.burning; e.cook += e.kind === EK.fish && this.dead(e) ? 0 : 0; if (this.tick % 15 === 0) this.damage(e, 5.5, e.burnBy, { x: 0, y: 0, z: 0 }, 0, { quiet: this.tick % 30 !== 0, pierce: true }); } else e.flags &= ~EF.burning;
       if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); } }
       else if (e.home && e.sub !== PROP.barrel && !e.carriers.length && e.wet > 25) { this.sendHome(e); this.remove(e); }
@@ -245,7 +247,7 @@ export class World {
   }
   private grillTick() {
     const g = this.level.structs.find(o => o.t === 'grill'); if (!g) return;
-    for (const e of [...this.ents]) { if (e.flags & EF.held || e.mass > 26 || Math.hypot(e.x - g.x, e.z - g.z) > 1.05 || e.y < g.y + .9 || e.y > g.y + 1.7) continue; const fish = e.kind === EK.fish && this.dead(e), st = e.kind === EK.prop && e.sub === PROP.steak; if (!fish && !st) continue; e.cook += DT; if (this.tick % 50 === 0) this.fx(FX.sizzle, e.x, e.y, e.z); if (fish && e.cook > 4.5) { const n = this.spawnProp(PROP.steak, e.x, e.y + .15, e.z); n.owner = e.owner; this.fx(FX.cooked, e.x, e.y, e.z); this.remove(e); } else if (st && e.cook > 14) { this.spawnProp(PROP.burnt, e.x, e.y + .1, e.z).ttl = 40; this.fx(FX.burnt, e.x, e.y, e.z); this.remove(e); } }
+    for (const e of [...this.ents]) { if (e.flags & EF.held || e.mass > 26 || Math.hypot(e.x - g.x, e.z - g.z) > 1.05 || e.y < g.y + .9 || e.y > g.y + 1.7) continue; const fish = e.kind === EK.fish && this.dead(e), st = e.kind === EK.prop && e.sub === PROP.steak; if (!fish && !st) continue; e.cook += DT; if (this.tick % 50 === 0) this.fx(FX.sizzle, e.x, e.y, e.z); if (fish && e.cook > 4.5) { const n = this.spawnProp(PROP.steak, e.x, e.y + .15, e.z); n.owner = e.owner; n.ttl = 240; this.fx(FX.cooked, e.x, e.y, e.z); this.remove(e); } else if (st && e.cook > 14) { this.spawnProp(PROP.burnt, e.x, e.y + .1, e.z).ttl = 40; this.fx(FX.burnt, e.x, e.y, e.z); this.remove(e); } }
   }
   step() {
     this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); if (this.boss) { this.boss.tick(); if (this.boss) for (const p of this.players) bossSolid(this.boss, p.mv); }
