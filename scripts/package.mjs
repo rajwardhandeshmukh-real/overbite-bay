@@ -3,9 +3,9 @@ import { packager } from '@electron/packager';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs'; import path from 'node:path';
 const T = {
-  'mac-arm64': { platform: 'darwin', arch: 'arm64', zip: 'SkyhookDiner-Mac-AppleSilicon' },
-  'mac-x64': { platform: 'darwin', arch: 'x64', zip: 'SkyhookDiner-Mac-Intel' },
-  windows: { platform: 'win32', arch: 'x64', zip: 'SkyhookDiner-Windows' },
+  'mac-arm64': { platform: 'darwin', arch: 'arm64', zip: 'OverbiteBay-Mac-AppleSilicon' },
+  'mac-x64': { platform: 'darwin', arch: 'x64', zip: 'OverbiteBay-Mac-Intel' },
+  windows: { platform: 'win32', arch: 'x64', zip: 'OverbiteBay-Windows' },
 }[process.argv[2]];
 if (!T) { console.error('pick mac-arm64, mac-x64 or windows'); process.exit(2); }
 const noZip = process.argv.includes('--no-zip');
@@ -18,12 +18,12 @@ fs.cpSync('dist', path.join(stage, 'dist'), { recursive: true });
 fs.writeFileSync(path.join(stage, 'package.json'), JSON.stringify({ name: pkg.name, productName: pkg.productName, version: pkg.version, description: pkg.description, author: pkg.author, main: pkg.main }));
 const mac = T.platform === 'darwin';
 const [dir] = await packager({
-  dir: stage, out, name: 'Skyhook Diner', platform: T.platform, arch: T.arch, electronVersion: pkg.devDependencies.electron,
-  executableName: mac ? undefined : 'SkyhookDiner', asar: true, prune: false, overwrite: true, quiet: true,
+  dir: stage, out, name: 'Overbite Bay', platform: T.platform, arch: T.arch, electronVersion: pkg.devDependencies.electron,
+  executableName: mac ? undefined : 'OverbiteBay', asar: true, prune: false, overwrite: true, quiet: true,
   icon: path.join(root, 'build', mac ? 'icon.icns' : 'icon.ico'), tmpdir: path.join(root, '.cache/tmp'), download: { cacheRoot: path.join(root, '.cache/electron') },
-  appBundleId: 'game.skyhookdiner.app', appCategoryType: 'public.app-category.games', appCopyright: 'Skyhook Diner', darwinDarkModeSupport: true,
+  appBundleId: 'game.overbitebay.app', appCategoryType: 'public.app-category.games', appCopyright: 'Overbite Bay', darwinDarkModeSupport: true,
   extendInfo: { NSLocalNetworkUsageDescription: 'Lets you play with friends on the same network.', LSMinimumSystemVersion: '13.0' },
-  win32metadata: { CompanyName: 'Skyhook Diner', FileDescription: 'Skyhook Diner', ProductName: 'Skyhook Diner', InternalName: 'SkyhookDiner', OriginalFilename: 'SkyhookDiner.exe' },
+  win32metadata: { CompanyName: 'Overbite Bay', FileDescription: 'Overbite Bay', ProductName: 'Overbite Bay', InternalName: 'OverbiteBay', OriginalFilename: 'OverbiteBay.exe' },
 });
 fs.rmSync(stage, { recursive: true, force: true });
 const folder = path.join(out, T.zip); fs.renameSync(dir, folder);
@@ -33,7 +33,7 @@ fs.mkdirSync(path.join(folder, 'licences')); for (const f of ['LICENSE', 'LICENS
 for (const m of ['three', '@dimforge/rapier3d-compat', 'peerjs', 'peerjs-js-binarypack', 'eventemitter3', 'webrtc-adapter', 'sdp']) { const d = path.join('node_modules', m), f = fs.existsSync(d) && fs.readdirSync(d).find(f => /^licen[sc]e/i.test(f)); if (f) fs.copyFileSync(path.join(d, f), path.join(folder, 'licences', m.replace(/[@/]+/g, '-').replace(/^-/, '') + '.txt')); else console.log('no licence file for', m); }
 let trimmed = 0;
 if (mac) {
-  const app = path.join(folder, 'Skyhook Diner.app'), C = path.join(app, 'Contents');
+  const app = path.join(folder, 'Overbite Bay.app'), C = path.join(app, 'Contents');
   for (const d of [path.join(C, 'Resources'), path.join(C, 'Frameworks/Electron Framework.framework/Versions/A/Resources')])
     for (const f of fs.readdirSync(d)) if (f.endsWith('.lproj') && f !== 'en.lproj') { fs.rmSync(path.join(d, f), { recursive: true }); trimmed++; }
   run('xattr', ['-cr', app]);
@@ -58,5 +58,5 @@ if (!noZip) {
   else execFileSync('zip', ['-qr9', zip, T.zip], { cwd: out });
   console.log(path.basename(zip), (fs.statSync(zip).size / 1048576).toFixed(1) + ' MB');
 }
-if (T.arch === process.arch && mac) { const keep = path.join(rel, 'Skyhook Diner.app'); fs.rmSync(keep, { recursive: true, force: true }); fs.renameSync(path.join(folder, 'Skyhook Diner.app'), keep); }
+if (T.arch === process.arch && mac) { const keep = path.join(rel, 'Overbite Bay.app'); fs.rmSync(keep, { recursive: true, force: true }); fs.renameSync(path.join(folder, 'Overbite Bay.app'), keep); }
 fs.rmSync(out, { recursive: true, force: true }); fs.rmSync(path.join(root, '.cache/tmp'), { recursive: true, force: true });

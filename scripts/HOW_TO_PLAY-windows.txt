@@ -1,12 +1,12 @@
-SKYHOOK DINER
-A co-op cooking and cloud-fishing disaster for 1 to 4 players.
+OVERBITE BAY
+A co-op fishing game for 1 to 4 insurance adjusters.
 
 OPENING IT THE FIRST TIME
 This game is not registered with Microsoft, so Windows will warn you once.
 
   1. IMPORTANT: right-click the zip file and choose "Extract All". The game
      does not work from inside the zip.
-  2. Open the new folder and double-click "SkyhookDiner.exe". Keep it together
+  2. Open the new folder and double-click "OverbiteBay.exe". Keep it together
      with the other files in the folder.
   3. If a blue box says "Windows protected your PC", click "More info", then
      "Run anyway".
@@ -20,10 +20,11 @@ PLAYING TOGETHER
 Mac and Windows players can play together. Everyone needs the same version
 of the game and an internet connection. Playing solo needs no internet.
 
-  To host:  choose "Host for friends". A five-letter room code appears at the
-            top of the screen. Send it to your friends.
-  To join:  choose "Join a friend", type the code and press Join. You can join
-            in the middle of a shift, and come back if you get cut off.
+  To host:  choose "Host a game". A five-letter room code appears. Send it to
+            your friends. If you are already playing, press Escape and choose
+            "Invite friends".
+  To join:  choose "Join a friend", type the code and press Enter. You can
+            join at any time, and come back if you get cut off.
 
   The host's computer runs the game and keeps the save. When the host quits,
   the room closes. Hosts can lock the room or remove someone from the pause
@@ -37,32 +38,39 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   W A S D        Walk
   Mouse          Look around
   Space          Jump
-  Shift          Hurry
-  E              Grab, put down, use the winch and tool rack
-  Left click     Cast, reel, swing, shoot, throw (hold for more power)
+  Shift          Run
+  E              Talk, pick up, put down, ring the bell (hold: help a friend up)
+  Left click     Cast, reel in, swing, shoot, throw (hold for more power)
   Right click    Aim
+  R              Reload
   1              Fishing rod
-  2, 3, 4        Kitchen tools
-  Q              Wave
+  2 to 7         Weapons
+  G              Wave
   Escape         Pause menu
+  F11            Full screen
 
-  Controller: left stick walk, right stick look, A jump, X grab, right trigger
-  use, left trigger aim, bumpers change tool, B hurry, Y wave, Start pause.
-  (Those are Xbox button names.)
+  Controller: left stick walk, right stick look, A jump, X pick up or talk,
+  right trigger use, left trigger aim, bumpers change weapon, B reload, Y wave,
+  click the left stick to run, Start pause. (Those are Xbox button names.)
 
 THE JOB
-  1. Read the order tickets in the top right corner.
-  2. Hold left click to wind up a cast, and let go to throw the hook at a fin.
-  3. When it tugs, click. Hold to reel, let go when the needle nears the red.
-  4. The fish lands on the deck and causes trouble. Bonk it.
-  5. Carry it, or throw it, into the Big Pot. Big fish need two of you, or
-     the winch.
-  6. Pay the rent every third shift. Survive nine shifts.
+  A ship carrying 40,000 dentures sank in the bay. The fish found them. You
+  are the insurance company.
+
+  1. Talk to Uncle Gums, the one with the big golden "!". Jobs come from
+     people like that on every island.
+  2. Hold left click to wind up, let go to cast into the sea. When it tugs,
+     click. Hold to reel, and let go when the gauge nears the red.
+  3. The fish flies out and it bites. Hit it. Hitting it while it is still in
+     the air pays extra, and so do long throws and other tricks.
+  4. Carry or throw it onto the big scale by the shop to get paid.
+  5. Spend it on rods, bait and weapons. The whole crew shares.
+  6. When you are told to, ring the bell. Bring friends. Or a harpoon.
 
 IF IT RUNS SLOWLY
   Settings, Picture, Quality: Low. By default the game also lowers the quality
   by itself when it needs to.
 
 YOUR SAVE
-  It is kept in %APPDATA%\Skyhook Diner. Deleting the game folder does not
+  It is kept in %APPDATA%\Overbite Bay. Deleting the game folder does not
   delete it.

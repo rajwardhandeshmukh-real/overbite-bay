@@ -2,29 +2,22 @@
 import fs from 'node:fs'; import zlib from 'node:zlib'; import { execFileSync } from 'node:child_process';
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-const C = Object.fromEntries(Object.entries({ top: '#6d5aa8', mid: '#e79a86', low: '#ffd3a1', cloud: '#fff1de', cloud2: '#f4c3b8', rock: '#2f8f8c', rock2: '#1f6b70', cream: '#fff3d9', red: '#e2412f', red2: '#b52c22', lamp: '#ffc94d', dark: '#33254f', steel: '#dfe6ee' }).map(([k, v]) => [k, hex(v)]));
+const C = Object.fromEntries(Object.entries({ sky: '#5cc7ea', sky2: '#b9ecf4', sea: '#14b8b0', sea2: '#0d8f95', foam: '#f4fdff', ink: '#17245a', throat: '#2a1440', tongue: '#e0496b', gum: '#ff7f96', gum2: '#e85f7c', tooth: '#ffffff', tooth2: '#d5e4f4', gold: '#ffd84d', gold2: '#e2a820', steel: '#dfe8f2', steel2: '#8fa3bf' }).map(([k, v]) => [k, hex(v)]));
 const rrect = (x, y, cx, cy, w, h, r) => { const dx = Math.abs(x - cx) - w + r, dy = Math.abs(y - cy) - h + r; return Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) + Math.min(Math.max(dx, dy), 0) - r; };
-const poly = pts => (x, y) => { let d = Infinity, s = 1; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, ay] = pts[i], [bx, by] = pts[j]; const ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay; const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)); d = Math.min(d, Math.hypot(wx - ex * t, wy - ey * t)); const c1 = y >= ay, c2 = y < by, c3 = ex * wy > ey * wx; if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s; } return s * d; };
-const rock = poly([[.16, .66], [.84, .66], [.74, .8], [.62, .86], [.5, .95], [.38, .86], [.24, .8]]), rockShade = poly([[.5, .66], [.84, .66], [.74, .8], [.62, .86], [.5, .95]]);
-const roof = poly([[.2, .47], [.28, .35], [.72, .35], [.8, .47]]);
+const poly = pts => (x, y) => { let d = Infinity, s = 1; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [ax, ay] = pts[i], [bx, by] = pts[j]; const ex = bx - ax, ey = by - ay, wx = x - ax, wy = y - ay; const t = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)); d = Math.min(d, (wx - ex * t) ** 2 + (wy - ey * t) ** 2); const c1 = y >= ay, c2 = y < by, c3 = ex * wy > ey * wx; if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s; } return s * Math.sqrt(d); };
+const barb = poly([[.282, .6], [.362, .628], [.3, .505]]);
 function shade(x, y, px) { // 0..1 canvas; returns [r,g,b,a]
-  let c = y < .55 ? mix(C.top, C.mid, y / .55) : mix(C.mid, C.low, (y - .55) / .45);
-  const put = (d, col) => { c = mix(c, col, clamp(.5 - d / px)); };
-  for (const [cx, cy, r] of [[.1, .82, .13], [.28, .9, .12], [.92, .8, .14], [.72, .92, .12]]) put(Math.hypot(x - cx, y - cy) - r, C.cloud2);
-  put(rock(x, y), C.rock); put(rockShade(x, y), C.rock2);
-  put(rrect(x, y, .5, .565, .26, .105, .02), C.cream);
-  for (const wx of [.33, .5]) put(rrect(x, y, wx, .555, .062, .045, .014), C.lamp);
-  put(rrect(x, y, .665, .59, .05, .08, .014), C.red2);
-  put(rrect(x, y, .5, .655, .27, .02, .01), C.red);
-  put(roof(x, y), C.red); for (const sx of [.36, .5, .64]) put(Math.max(roof(x, y), Math.abs(x - sx) - .035), C.cream);
-  // the skyhook: a fat steel fishing hook holding the diner up
-  put(rrect(x, y, .5, .09, .02, .09, .005), C.dark);
-  const hk = Math.hypot(x - .5, y - .235); const ring = Math.abs(hk - .075) - .026; const gap = x < .5 && y < .235 ? 1 : 0;
-  put(gap ? 1 : ring, C.dark); put(gap ? 1 : ring + .009, C.steel); put(rrect(x, y, .5, .15, .034, .024, .01), C.steel);
-  put(poly([[.395, .245], [.455, .245], [.425, .175]])(x, y), C.steel);
-  for (const [cx, cy, r] of [[.0, .98, .16], [.2, 1.02, .12], [.42, 1.05, .12], [.62, 1.04, .12], [.82, 1.02, .13], [1, .98, .14]]) put(Math.hypot(x - cx, y - cy) - r, C.cloud);
-  const a = clamp(.5 - rrect(x, y, .5, .5, .5, .5, .225) / px);
-  return [...c, a * 255];
+  let c = mix(C.sky, C.sky2, clamp(y / .7)); const put = (d, col) => { c = mix(c, col, clamp(.5 - d / px)); };
+  const wave = .77 + Math.sin(x * 12.6) * .022; put(wave - .02 - y, C.foam); put(wave - y, C.sea); put(wave + .1 + Math.sin(x * 12.6 + 2) * .015 - y, C.sea2);
+  // the grin
+  const lip = rrect(x, y, .5, .535, .43, .365, .27); put(lip, C.ink); put(lip + .026, C.gum); put(Math.max(lip + .026, .72 - y + Math.abs(x - .5) * .1), C.gum2);
+  const mouth = rrect(x, y, .5, .545, .345, .265, .19); put(mouth - .012, C.ink); put(mouth + .008, C.throat); put(Math.max(mouth + .014, Math.hypot((x - .5) * .8, y - .8) - .15), C.tongue);
+  const tooth = (tx, ty, w, h, up, gold) => { const d = rrect(x, y, tx, ty, w, h, w * .62); put(Math.max(d - .014, lip + .03), C.ink); put(Math.max(d, lip + .03), gold ? C.gold : C.tooth); put(Math.max(d, lip + .03, (up ? ty + h * .45 - y : y - ty + h * .3)), gold ? C.gold2 : C.tooth2); };
+  for (const [k, tx] of [.232, .366, .5, .634, .768].entries()) tooth(tx, .345 - Math.abs(k - 2) ** 2 * -.012, .06, .1, true, k === 3); for (const [k, tx] of [.232, .366, .5, .634, .768].entries()) tooth(tx, .765 - Math.abs(k - 2) ** 2 * .014, .06, .075, false, false);
+  // the hook it has bitten
+  const hx = .405, r = Math.hypot(x - hx, y - .56), ring = Math.max(Math.abs(r - .083) - .026, .56 - y), shank = rrect(x, y, hx + .083, .42, .026, .145, .02), tip = rrect(x, y, hx - .083, .55, .026, .03, .01), eye = Math.abs(Math.hypot(x - hx - .083, y - .245) - .036) - .017, line = Math.max(Math.abs(x - hx - .083 - (.24 - y) * .12) - .008, y - .225), hook = Math.min(ring, shank, tip, barb(x, y), eye);
+  put(line - .008, C.ink); put(line, C.foam); put(hook - .016, C.ink); put(hook, C.steel); put(Math.max(hook, r < .12 && y > .56 ? .083 - r : hx + .09 - x), C.steel2);
+  const a = clamp(.5 - rrect(x, y, .5, .5, .5, .5, .225) / px); return [...c, a * 255];
 }
 function render(size, inset) {
   const buf = Buffer.alloc(size * size * 4), S = size >= 512 ? 2 : 3;

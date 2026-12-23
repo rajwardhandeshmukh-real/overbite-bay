@@ -3,7 +3,7 @@
 import { Peer, type DataConnection } from 'peerjs';
 import type { HostTransport, Link } from './transport.ts';
 
-const PREFIX = 'skyhook-diner-1-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
+const PREFIX = 'overbite-bay-2-', ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 export const CODE_LEN = 5;
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);
 export const makeCode = () => { const r = new Uint32Array(CODE_LEN); crypto.getRandomValues(r); return [...r].map(v => ALPHABET[v % ALPHABET.length]).join(''); };

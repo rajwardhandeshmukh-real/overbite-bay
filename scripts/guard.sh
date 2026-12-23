@@ -1,5 +1,5 @@
 #!/bin/bash
-# Memory / disk guard for the Skyhook Diner build.
+# Memory / disk guard for the Overbite Bay build.
 #   guard.sh status            print the numbers
 #   guard.sh check             print, and stop OUR processes if a limit is passed (exit 1)
 #   guard.sh watch [seconds]   keep checking until stopped
