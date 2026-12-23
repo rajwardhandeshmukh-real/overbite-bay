@@ -69,7 +69,7 @@ export class Bot {
     i.yaw = this.lastAim; i.pitch = 0; this.hold++; if (this.hold > 2 && this.hold <= this.want + 2) i.buttons |= BT.use; if (this.hold > this.want + 20) this.hold = 0; return i;
   }
   lastAim = Math.PI; reelOn = true;
-  private reel(i: Omit<Input, 'seq'>, look: (x: number, y: number, z: number) => void, fs: number, tension: number, hx: number, hy: number, hz: number) { this.note = 'reel ' + fs; this.hold = 0; look(hx, hy, hz); i.pitch = Math.max(-.6, i.pitch); if (fs === FS.bite) { if (this.t % 16 < 8) i.buttons |= BT.use; } else if (fs === FS.fight) { if (tension > .72) this.reelOn = false; if (tension < .42) this.reelOn = true; if (this.reelOn) i.buttons |= BT.use; } return i; }
+  private reel(i: Omit<Input, 'seq'>, look: (x: number, y: number, z: number) => void, fs: number, tension: number, hx: number, hy: number, hz: number) { this.note = 'reel ' + fs; this.hold = 0; i.slot = 0; look(hx, hy, hz); i.pitch = Math.max(-.6, i.pitch); if (fs === FS.bite) { if (this.t % 16 < 8) i.buttons |= BT.use; } else if (fs === FS.fight) { if (tension > .72) this.reelOn = false; if (tension < .42) this.reelOn = true; if (this.reelOn) i.buttons |= BT.use; } return i; }
   private shop() {
     const M = this.c.meta!; if (this.shopped === M.shift || this.c.id !== 0) return; this.shopped = M.shift; const due = M.rentIn, spare = M.coins - (due === 1 ? M.rent * .8 : due === 2 ? M.rent * .45 : 0); let left = spare;
     for (const u of [UP.stools, UP.burner, UP.winch, UP.bumpers, UP.neon]) { const price = [180, 140, 160, 200, 260, 150][u]!; if (!M.ups[u] && left > price + 60) { this.c.say({ t: 'buy', kind: 'up', id: u }); left -= price; } } this.c.say({ t: 'vote', region: M.shift % 3 });
