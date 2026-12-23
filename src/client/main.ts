@@ -1,5 +1,5 @@
 // Ties everything together: the game loop, hosting and joining, saving, and the title screen.
-import { Pace } from './pace.ts';
+import { Pace, tooSlow } from './pace.ts';
 import * as THREE from 'three';
 import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, STYLES } from '../shared/content.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
@@ -38,12 +38,12 @@ const TUNES: Tune[] = ['key', 'cove', 'rock'], BOSSES: Tune[] = ['boss1', 'boss2
 /** Building an island leaves a lot of scraps behind. Sweep them up while the loading card still covers the screen. */
 const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
-  s: Settings = defaults(); save: SaveData = firstSave(); thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
+  s: Settings = defaults(); save: SaveData = firstSave(); private loaded = false; thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
   last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; private fresh = false; private v1 = new THREE.Vector3();
 
   async boot() {
-    $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
+    $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.loaded = true; this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
     this.stage = new Stage($('c') as HTMLCanvasElement); this.thumbs = new Thumbs(this.stage); tidy(); this.wv = new WorldView(this.stage, $('pops'), $('tags')); this.wv.wants = c => { const M = c.meta!, q = QUESTS[M.quest]; return !!q && q.isle === M.isle && M.step !== 1; }; this.ctl = new Controls($('c') as HTMLCanvasElement, this.s); this.hud = new Hud($('hud'), this); this.menus = new Menus(this, $('ui')); await initPhysics(); tidy();
     const c = this.ctl; c.onFirst = () => this.snd.start(); c.onPause = () => this.pause(); c.onNav = d => { if (this.menus.open) this.menus.nav(d); }; c.onSlot = () => this.snd.ui('swap'); addEventListener('resize', () => this.resize()); addEventListener('keydown', e => { if (e.code === 'Escape' && this.menus.open && !c.capture && !e.repeat && performance.now() - this.pausedAt > 200) { e.preventDefault(); this.menus.goBack(); } });
     this.settingsChanged(false); this.castTitle(); this.toTitle(); $('boot').remove(); if (sv.status === 'recovered') this.menus.message('Your save was repaired', 'The save file was damaged, so the game opened the spare copy it keeps. At most, the last minute or two is missing.'); else if (sv.status === 'damaged') this.menus.message('Your save could not be read', 'Both copies of the save file were damaged, so this is a fresh start.');
@@ -54,7 +54,8 @@ class App implements Game {
   applyQuality() { const auto = this.s.quality < 0, q = (auto ? this.lod < 2 ? 2 : this.lod < 4 ? 1 : 0 : this.s.quality) as 0 | 1 | 2, sc = auto ? [1, .85, .9, .8, .9, .75, .6][this.lod]! : 1; this.stage.setQuality(q, sc); this.wv.P.density = [.5, .8, 1][q]!; }
   resize() { this.stage.resize(); }
   setFullscreen(on: boolean) { this.fullscreen = on; void bridge.setFullscreen(on).catch(() => {}); }
-  store(now = false): Promise<unknown> { clearTimeout(this.saveTimer); const go = () => bridge.writeSave(JSON.stringify(this.save)).catch(() => { this.hud.toast('Could not write the save file. Is the disk full?', 'bad', 5000); }); if (now) return go(); this.saveTimer = window.setTimeout(() => void go(), 300); return Promise.resolve(); }
+  /** Writes the save. Does nothing until the real one has been read, or closing during start-up would replace it with a blank one. */
+  store(now = false): Promise<unknown> { if (!this.loaded) return Promise.resolve(); clearTimeout(this.saveTimer); const go = () => bridge.writeSave(JSON.stringify(this.save)).catch(() => { this.hud.toast('Could not write the save file. Is the disk full?', 'bad', 5000); }); if (now) return go(); this.saveTimer = window.setTimeout(() => void go(), 300); return Promise.resolve(); }
   myLook(): Look { const l = this.save.look; return { ...l, name: l.name || DEFAULT_NAMES[(l.shirt + l.tie) % 4]! }; }
   setLook(l: Look) { this.save.look = l; void this.store(); this.client?.say({ t: 'look', look: this.myLook() }); }
 
@@ -151,7 +152,7 @@ class App implements Game {
     if (!me || menu) return; const g = c.me.ground, sp = Math.hypot(c.me.vx, c.me.vz), m = matAt(L, c.me.x, c.me.z, c.me.y), surf = m === 5 ? 3 : m; this.stepD += sp * dt; if (c.me.swim) { if (this.stepD > 2.4) { this.stepD = 0; s.swim(); } } else if (g && this.stepD > (sp > 6.4 ? 2.5 : 1.9)) { this.stepD = 0; s.foot(surf, sp > 6.4); } if (g && !this.ground) s.foot(surf, true); this.ground = g;
   }
   /** Watches the frame rate and steps quality down when Automatic is on. */
-  private measure(ms: number) { if (ms > 400 || document.hidden) { this.ft = []; return; } this.stats.frames++; this.ft.push(ms); if (ms > 25) this.stats.slow++; if (ms > this.stats.worst) this.stats.worst = ms; if (this.ft.length < 90) return; const avg = this.ft.reduce((a, b) => a + b, 0) / this.ft.length; this.stats.fps = 1000 / avg; this.ft = []; if (this.s.quality >= 0 || !this.client) return; this.slowT = avg > 19.5 ? this.slowT + 1 : 0; if (this.slowT >= 2 && this.lod < 6) { this.lod++; this.slowT = 0; this.applyQuality(); } }
+  private measure(ms: number) { if (ms > 400 || document.hidden) { this.ft = []; return; } this.stats.frames++; this.ft.push(ms); if (ms > 25) this.stats.slow++; if (ms > this.stats.worst) this.stats.worst = ms; if (this.ft.length < 90) return; const avg = this.ft.reduce((a, b) => a + b, 0) / this.ft.length, slow = tooSlow(this.ft); this.stats.fps = 1000 / avg; this.ft = []; if (this.s.quality >= 0 || !this.client) return; this.slowT = slow ? this.slowT + 1 : 0; if (this.slowT >= 2 && this.lod < 6) { this.lod++; this.slowT = 0; this.applyQuality(); } }
 }
 const app = new App(); window.addEventListener('beforeunload', () => { app.hostG?.d.flush(); void app.store(true); app.hostG?.close(); });
 if (bridge.test) Object.assign(window, { app, THREE, __lv: buildLevel, __ground: groundAt });
