@@ -4,8 +4,8 @@ A co-op cooking and cloud-fishing disaster for 1 to 4 players.
 OPENING IT THE FIRST TIME
 This game is not registered with Apple, so your Mac will warn you once.
 
-  1. Double-click the zip file, then drag "Skyhook Diner" into your
-     Applications folder.
+  1. Double-click the zip file. Open the new folder and drag "Skyhook Diner"
+     into your Applications folder.
   2. Double-click "Skyhook Diner". Your Mac says it cannot check the app.
      Press "Done" (or "Cancel"). Do not press "Move to Bin".
   3. Open System Settings, choose "Privacy & Security" and scroll down.

@@ -27,7 +27,10 @@ const [dir] = await packager({
 });
 fs.rmSync(stage, { recursive: true, force: true });
 const folder = path.join(out, T.zip); fs.renameSync(dir, folder);
-for (const f of ['version', 'LICENSE']) fs.rmSync(path.join(folder, f), { force: true });
+fs.rmSync(path.join(folder, 'version'), { force: true });
+// Licences travel with the app: Electron's own, and those of the libraries bundled into the game.
+fs.mkdirSync(path.join(folder, 'licences')); for (const f of ['LICENSE', 'LICENSES.chromium.html']) if (fs.existsSync(path.join(folder, f))) fs.renameSync(path.join(folder, f), path.join(folder, 'licences', f === 'LICENSE' ? 'Electron.txt' : f));
+for (const m of ['three', '@dimforge/rapier3d-compat', 'peerjs', 'peerjs-js-binarypack', 'eventemitter3', 'webrtc-adapter', 'sdp']) { const d = path.join('node_modules', m), f = fs.existsSync(d) && fs.readdirSync(d).find(f => /^licen[sc]e/i.test(f)); if (f) fs.copyFileSync(path.join(d, f), path.join(folder, 'licences', m.replace(/[@/]+/g, '-').replace(/^-/, '') + '.txt')); else console.log('no licence file for', m); }
 let trimmed = 0;
 if (mac) {
   const app = path.join(folder, 'Skyhook Diner.app'), C = path.join(app, 'Contents');
