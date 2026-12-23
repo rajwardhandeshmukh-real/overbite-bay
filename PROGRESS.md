@@ -1,13 +1,10 @@
 # Progress
-Resume from the first unticked item. Run every heavy step through `scripts/guard.sh run -- <cmd>`.
+Everything on the build list is done. See MORNING_REPORT.md for results and what is untested.
 
-- [x] 1. Guard, Electron shell, icon, packaging proven
-- [x] Simulation, host/client netcode, bots, unit tests (`npm test`)
-- [x] Drawing, sound, input, menus (`src/client`)
-- [x] PeerJS transport and room codes (`src/net/peer.ts`)
-- [x] App tests (`tests/app/*.mjs`; set `PACKED=1` to test the packaged app)
-- [ ] 10-minute soak on the packaged app (`tests/app/soak.mjs`, log in `.test/soak.log`)
-- [ ] Final packaging of all three zips, Mac signatures checked after unzipping
-- [ ] MORNING_REPORT.md, then `scripts/guard.sh stop-all`
+To carry on:
+- `npm test` runs the unit tests. `node tests/play.mjs <players> <shifts> <seed>` and `node tests/giants.mjs 1 4` run the bots without graphics.
+- `PACKED=1 scripts/guard.sh run -- node tests/app/two.mjs` (also `controls`, `finale`, `full`, `soak`) tests `release/Skyhook Diner.app`.
+- To test an unpackaged build with `scripts/dev.sh tests/app/look.mjs`, first unzip the cached `electron-v45.8.2-darwin-arm64.zip` from `.cache/electron` into `.tools/dev` with `ditto -xk`. It was removed to save space.
+- `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`.
 
-Handy: `scripts/dev.sh tests/app/look.mjs` builds and takes screenshots into `.test/shots`; `node tests/play.mjs <players> <shifts> <seed>`; `node tests/giants.mjs 1 4`
+Next: play it with people on two networks, run it on a Windows PC, then tune rent.

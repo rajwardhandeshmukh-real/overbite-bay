@@ -1,0 +1,4 @@
+// Fullscreen on and off through the game's own setting.
+import { start, sleep } from './drive.mjs'; const g = await start('full', { packed: true }), is = () => g.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
+const until = async v => { for (let i = 0; i < 40; i++) { if (await is() === v) return true; await sleep(150); } return false; };
+await g.page.evaluate(() => app.setFullscreen(true)); const a = await until(true); await sleep(900); const s = await g.page.evaluate(() => [innerWidth, innerHeight, app.stats.fps.toFixed(0), app.stage.renderer.getPixelRatio()]); await g.shot('full'); await g.page.evaluate(() => app.setFullscreen(false)); const b = await until(false); console.log(a && b ? 'PASS' : 'FAIL', 'fullscreen on and off', s.join(' '), g.errors); await sleep(700); await g.stop();
