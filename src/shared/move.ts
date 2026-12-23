@@ -1,7 +1,7 @@
 // Player movement. A pure function of state, input and island, run identically by the
 // host and by the predicting client.
 import { BT, DT, GRAV } from './content.ts';
-import { clamp } from './math.ts';
+import { clamp, lookDir, type V3 } from './math.ts';
 import { EDGE, groundAt, near, slopeAt, waveAt, type Level, type Prim } from './terrain.ts';
 
 /** mz is -1 for forward, +1 for back. `vt` is the moment (host tick, low 16 bits) the player was looking at. */
@@ -58,3 +58,11 @@ export function stepMove(m: MoveState, inp: Input, L: Level): void {
   else { const f = floorAt(L, m.x, m.z, P_RADIUS * .7, oldY + (m.ground || m.swim ? STEP : .14)); if (m.y <= f || (m.ground && m.y - f < .42 && m.vy > -4)) { m.y = f; m.vy = 0; m.ground = true; } else m.ground = false; }
   m.air = m.ground || m.swim ? 0 : m.air + dt;
 }
+/** The person or place in front of you that E would act on, and how squarely you are looking at it (1 = dead on). */
+export function lookSpot(L: Level, m: V3, yaw: number, pitch: number): { npc: number; id: string; dot: number } | null {
+  const f = lookDir(yaw, 0), d = lookDir(yaw, pitch), aim = (x: number, y: number, z: number) => { let b = -1; for (const h of [.6, 1.2, 1.7]) { const dx = x - m.x, dy = y + h - m.y - EYE, dz = z - m.z; b = Math.max(b, (dx * d.x + dy * d.y + dz * d.z) / Math.max(.2, Math.hypot(dx, dy, dz))); } return b; };
+  const facing = (x: number, z: number, r: number) => { const dx = x - m.x, dz = z - m.z, l = Math.hypot(dx, dz); return l < r && (l < 1 || (dx * f.x + dz * f.z) / l > .3); };
+  for (const n of L.npcs) if (facing(n.x, n.z, 3.2)) return { npc: n.i, id: 'npc' + n.i, dot: aim(n.x, n.y, n.z) }; for (const s of L.spots) if (facing(s.x, s.z, s.r + 1)) return { npc: -1, id: s.id, dot: aim(s.x, s.y, s.z) }; return null;
+}
+/** Looking at a person or a machine beats something lying about near it; the scale and grill never do, you pick fish off those. */
+export const spotWins = (s: { id: string; dot: number } | null, item: number) => !!s && s.id !== 'scale' && s.id !== 'grill' && s.dot > item + .02;

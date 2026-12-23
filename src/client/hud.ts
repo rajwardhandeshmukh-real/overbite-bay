@@ -1,8 +1,8 @@
 // Everything drawn over the game while you play.
 import * as THREE from 'three';
-import { DENTURES, EF, EK, FS, GILD_PAY, ISLES, NPCS, PCOLORS, PF, PROP, QUESTS, SPECIES, WEAPONS, type Quest } from '../shared/content.ts';
+import { DENTURES, EF, EK, FS, ISLES, NPCS, PCOLORS, PF, PROP, QUESTS, SPECIES, WEAPONS, type Quest } from '../shared/content.ts';
 import { clamp, dist, lookDir, type V3 } from '../shared/math.ts';
-import { EYE } from '../shared/move.ts';
+import { EYE, lookSpot, spotWins } from '../shared/move.ts';
 import { fishPrice } from '../sim/director.ts';
 import { REACH } from '../sim/world.ts';
 import type { GameClient, View } from '../net/client.ts';
@@ -88,12 +88,13 @@ export class Hud implements Voice {
   private wet(c: GameClient) { const s = c.snaps[c.snaps.length - 1]; if (!s) return false; return s.shoals.some(o => Math.hypot(o.x - c.me.x, o.z - c.me.z) < 26); }
   /** The same choice the host makes when you press grab, so the label never lies. */
   private look(c: GameClient, V: View, me: PSnap): Aim | null {
-    const L = c.level!, G = () => key(this.k('grab')), U = () => key(this.k('use')), o = { x: me.x, y: me.y + EYE, z: me.z }, yaw = me.yaw, d = lookDir(yaw, me.pitch), f = lookDir(yaw, 0); for (const p of V.players) if (p.id !== me.id && p.flags & PF.fallen && !(p.flags & PF.away) && dist(p, me) < 2.6) return { text: ['Hold ', G(), ` to pull ${c.meta!.players.find(q => q.id === p.id)?.name ?? 'them'} up`] };
+    const L = c.level!, G = () => key(this.k('grab')), U = () => key(this.k('use')), o = { x: me.x, y: me.y + EYE, z: me.z }, yaw = me.yaw, d = lookDir(yaw, me.pitch); for (const p of V.players) if (p.id !== me.id && p.flags & PF.fallen && !(p.flags & PF.away) && dist(p, me) < 2.6) return { text: ['Hold ', G(), ` to pull ${c.meta!.players.find(q => q.id === p.id)?.name ?? 'them'} up`] };
     if (me.held) { const e = V.ents.find(q => q.id === me.held); if (!e) return null; const steak = e.kind === EK.prop && e.sub === PROP.steak, fish = e.kind === EK.fish, gr = L.spots.find(s => s.id === 'grill'), sc = L.spots.find(s => s.id === 'scale'); if (steak) return { text: [U(), ' eat it'] }; if (fish && e.flags & EF.dead && gr && Math.hypot(gr.x - me.x, gr.z - me.z) < gr.r + 1 && SPECIES[e.sub]!.mass <= 26) return { text: [G(), ' put it on the grill'] }; if (sc && Math.hypot(sc.x - me.x, sc.z - me.z) < 5 && fish) return { text: [G(), ' drop it on the scale  ', U(), ' throw it'] }; return { text: ['Hold ', U(), ' and let go to throw  ', G(), ' put down'] }; }
     let b: ESnap | null = null, bs = -1; for (const e of V.ents) { if (e.kind === EK.proj || e.flags & EF.held && SPECIES[e.sub] && (e.kind !== EK.fish || SPECIES[e.sub]!.mass < 26)) continue; const S = e.kind === EK.fish ? SPECIES[e.sub]! : null; if (S && !(e.flags & EF.dead)) continue; const r = S ? S.r * e.size : .4, half = S ? Math.max(0, S.len * e.size / 2 - r) : 0, x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, l = Math.hypot(x, y, z); if (l > REACH + r + half * .6) continue; const dot = (x * d.x + y * d.y + z * d.z) / Math.max(.2, l), s = dot - l * .09 + (S ? .06 : 0); if ((dot > .72 || l < 1.5 && dot > .3) && s > bs) { bs = s; b = e; } }
-    if (b) { if (b.kind === EK.prop) return { ent: b, text: [G(), ` pick up the ${PROPS[b.sub] ?? 'thing'}`] }; const S = SPECIES[b.sub]!, g = (b.flags & EF.gilded) !== 0; return { ent: b, text: [G(), ` ${g ? 'gold-toothed ' : ''}${S.name} `, h('em', '', null, money(fishPrice(b.sub, b.size, g, 1)))] }; void GILD_PAY; }
-    const facing = (x: number, z: number, r: number) => { const dx = x - me.x, dz = z - me.z, l = Math.hypot(dx, dz); return l < r && (l < 1 || (dx * f.x + dz * f.z) / l > .3); }; for (const n of L.npcs) if (facing(n.x, n.z, 3.2)) return { text: [G(), ` talk to ${NPCS[n.i]!.name}`] };
-    for (const s of L.spots) if (facing(s.x, s.z, s.r + 1)) { if (s.id === 'scale') return null; const t = s.id === 'shop' ? ' open the shop' : s.id === 'grill' ? ' grill: bring a fish here' : s.id === 'slots' ? ` pull the lever, ${money([20, 100, 400][c.meta!.isle]!)}` : s.id === 'bell' ? ' ring the bell' : ' take the boat'; return { text: [G(), t] }; } return null;
+    const T = lookSpot(L, me, yaw, me.pitch); if (b) { const x = b.x - o.x, y = b.y - o.y, z = b.z - o.z; if (spotWins(T, (x * d.x + y * d.y + z * d.z) / Math.max(.2, Math.hypot(x, y, z)))) b = null; }
+    if (b) { if (b.kind === EK.prop) return { ent: b, text: [G(), ` pick up the ${PROPS[b.sub] ?? 'thing'}`] }; const S = SPECIES[b.sub]!, g = (b.flags & EF.gilded) !== 0; return { ent: b, text: [G(), ` ${g ? 'gold-toothed ' : ''}${S.name} `, h('em', '', null, money(fishPrice(b.sub, b.size, g, 1)))] }; }
+    if (!T || T.id === 'scale') return null; if (T.npc >= 0) return { text: [G(), ` talk to ${NPCS[T.npc]!.name}`] };
+    return { text: [G(), T.id === 'shop' ? ' open the shop' : T.id === 'grill' ? ' grill: bring a fish here' : T.id === 'slots' ? ` pull the lever, ${money([20, 100, 400][c.meta!.isle]!)}` : T.id === 'bell' ? ' ring the bell' : ' take the boat'] };
   }
   /** Where the current job is, as a floating marker that sticks to the edge of the screen. */
   target(c: GameClient, V: View, me: PSnap): (V3 & { t: string; near?: number }) | null {

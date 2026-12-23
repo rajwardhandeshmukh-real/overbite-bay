@@ -3,7 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, W, WEAPONS } from '../shared/content.ts';
 import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
-import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
+import { EYE, floorAt, lookSpot, newMove, P_HEIGHT, P_RADIUS, spotWins, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
 import { fishThink, newFish, type FishState } from './fish.ts';
 import { weaponTick } from './weapons.ts';
@@ -139,6 +139,8 @@ export class World {
 
   // ------------------------------------------------------------ carrying
   canGrab(e: Ent) { return (e.kind === EK.prop || (e.kind === EK.fish && (this.dead(e) || (e.mass < 12.5 && e.fish!.mode === 0)))) && !(e.flags & EF.held && e.mass < 26); }
+  /** How squarely a player looks at a thing: 1 is dead on. */
+  private gaze(p: Player, e: V3) { const o = this.eye(p), d = lookDir(p.yaw, p.pitch), x = e.x - o.x, y = e.y - o.y, z = e.z - o.z; return (x * d.x + y * d.y + z * d.z) / Math.max(.2, Math.hypot(x, y, z)); }
   grabTarget(p: Player): Ent | null { const o = this.eye(p), d = lookDir(p.yaw, p.pitch); let b: Ent | null = null, bs = -1; for (const e of this.ents) { if (!this.canGrab(e)) continue; const dx = e.x - o.x, dy = e.y - o.y, dz = e.z - o.z, l = Math.hypot(dx, dy, dz); if (l > REACH + e.r + e.half * .6) continue; const dot = (dx * d.x + dy * d.y + dz * d.z) / Math.max(.2, l), s = dot - l * .09 + (e.kind === EK.fish ? .06 : 0); if ((dot > .72 || l < 1.5 && dot > .3) && s > bs) { bs = s; b = e; } } return b; }
   grab(p: Player, e: Ent) { if (p.carry || !e.body) return; if (e.thrown && e.thrown.by !== p.id && e.air > .2 && !e.styles.includes(STYLE.team)) { e.styles.push(STYLE.team); e.mult += STYLES[STYLE.team]!.mul; this.fx(FX.style, e.x, e.y + .5, e.z, STYLE.team, p.id); } e.carriers.push(p.id); e.flags |= EF.held; e.thrown = null; e.cook = 0; p.carry = e.id; p.charge = 0; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_HELD); this.fx(FX.grab, e.x, e.y, e.z, p.id, e.mass); }
   drop(p: Player) { const e = this.find(p.carry); p.carry = 0; p.charge = 0; if (!e) return; e.carriers = e.carriers.filter(i => i !== p.id); if (!e.carriers.length) { e.flags &= ~EF.held; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_DYN); } }
@@ -186,9 +188,8 @@ export class World {
   }
   private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
   interact(p: Player) {
-    const L = this.level, d = lookDir(p.yaw, 0); if (this.players.some(q => q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const e = this.grabTarget(p); if (e) { this.grab(p, e); if (p.fishing.st) resetFishing(p); return; }
-    const facing = (x: number, z: number, r: number) => { const dx = x - p.mv.x, dz = z - p.mv.z, l = Math.hypot(dx, dz); return l < r && (l < 1 || (dx * d.x + dz * d.z) / l > .3); };
-    for (const n of L.npcs) if (facing(n.x, n.z, 3.2)) { this.onUse('npc' + n.i, p); return; } for (const s of L.spots) if (facing(s.x, s.z, s.r + 1)) { this.onUse(s.id, p); return; }
+    if (this.players.some(q => q !== p && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const e = this.grabTarget(p), t = lookSpot(this.level, p.mv, p.yaw, p.pitch); if (e && !spotWins(t, this.gaze(p, e))) { this.grab(p, e); if (p.fishing.st) resetFishing(p); return; }
+    if (t) this.onUse(t.id, p);
   }
   private playersTick() {
     for (const p of this.players) {
