@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, protocol, screen, session } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { loadSafe, saveSafe, MAX_BYTES } from './store';
+import { loadSafe, saveSafe, MAX_BYTES } from './store.ts';
 
 const SCHEME = 'skyhook';
 const ORIGIN = `${SCHEME}://app`;
