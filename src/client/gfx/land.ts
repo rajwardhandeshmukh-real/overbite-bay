@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { CELL, grassy, groundAt, HALF, N, pathDist, slopeAt, type Level } from '../../shared/terrain.ts';
 import { clamp, fbm, lerp, smoothstep } from '../../shared/math.ts';
 import { blend, Geo, mix, reseed, rgb, rnd, type RGB, shade } from './geo.ts';
+import { bladesWithin, type Turf } from './budget.ts';
 import { depthFor, GLSL_BUMP, GLSL_CAUS, GLSL_GLOW, surf, U } from './mat.ts';
 import { GLSL_H, seaU } from './sea.ts';
 import { TX } from './textures.ts';
@@ -50,10 +51,10 @@ float wetK=smoothstep(.5+uAmp*.5,.02,vWP.y+(mk.a-.5)*.3); cG*=(1.-wetK*.42)*mix(
 function tuft(blades: number, seg: number, w: number, spread: number): THREE.BufferGeometry { const p: number[] = [], b: number[] = [], ix: number[] = []; for (let i = 0; i < blades; i++) { const a = i / blades * 6.283 + i * 1.3, r = spread * Math.sqrt((i + .5) / blades), x = Math.cos(a * 1.7) * r, z = Math.sin(a * 1.7) * r, h = .65 + ((i * 7) % 5) * .1, s = p.length / 3; for (let k = 0; k <= seg; k++) { const t = k / seg, ww = w * (1 - t * t * .9); if (k === seg) { p.push(x, h, z); b.push(0, t, a); } else { p.push(x, t * h, z, x, t * h, z); b.push(-ww, t, a, ww, t, a); } } for (let k = 0; k < seg; k++) { const q = s + k * 2; if (k === seg - 1) ix.push(q, q + 1, q + 2); else ix.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aB', new THREE.Float32BufferAttribute(b, 3)); g.setIndex(ix); return g; }
 /** A square patch of grass that travels with the player, mostly in front of them. `inner` is the radius already covered by the finer patch. */
 export function makeGrass(isle: number, near: boolean, count: number, inner = 0): THREE.Mesh {
-  const src = near ? tuft(5, 2, .034, .26) : tuft(4, 1, .055, .42), S = near ? .4 : .7, g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'aB']) g.setAttribute(k, src.getAttribute(k)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(src.getAttribute('position').count * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const c = new Float32Array(count * count * 2); for (let i = 0; i < count * count; i++) { c[i * 2] = i % count - count / 2; c[i * 2 + 1] = Math.floor(i / count) - count / 2; } g.setAttribute('aC', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = count * count;
-  const G = GRASS[isle]!, R = count * S / 2, m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'grass' + (near ? 1 : 0);
+  const src = near ? tuft(5, 2, .034, .26) : tuft(4, 1, .055, .42), S = near ? .4 : .7, g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'aB']) g.setAttribute(k, src.getAttribute(k)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(src.getAttribute('position').count * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const at: [number, number, number][] = []; for (let i = 0; i < count * count; i++) { const x = i % count - count / 2, z = Math.floor(i / count) - count / 2; at.push([x, z, Math.hypot(x + .5, z + .5)]); } at.sort((a, b) => a[2] - b[2]); g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(at.flatMap(a => [a[0], a[1]])), 2)); // from the middle outwards, so the patch can shrink
+  const G = GRASS[isle]!, R = count * S / 2, P = new THREE.Vector4(S, R, G.h, inner), m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'grass' + (near ? 1 : 0);
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, { gLo: { value: new THREE.Color(G.lo) }, gHi: { value: new THREE.Color(G.hi) }, gDry: { value: new THREE.Color(G.dry) }, gP: { value: new THREE.Vector4(S, R, G.h, inner) } });
+    Object.assign(s.uniforms, U, { gLo: { value: new THREE.Color(G.lo) }, gHi: { value: new THREE.Color(G.hi) }, gDry: { value: new THREE.Color(G.dry) }, gP: { value: P } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 aB; attribute vec2 aC; uniform vec4 gP; uniform vec3 uEye,uWind,gLo,gHi,gDry; uniform vec2 uAhead; uniform float uTime; uniform vec4 uPush[6]; uniform sampler2D uMask,uH,uWater; varying vec3 vC; varying float vT2; varying vec3 vWP; ${GLSL_H} ${GLSL_GLOW}
 vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }`)
@@ -62,7 +63,7 @@ float tall=gP.z*(.6+rn2.y*.75)*(.55+dens*.55)*(.7+mk.a*.6); vec3 p=position; flo
 for(int i=0;i<6;i++){ vec2 d=q.xz-uPush[i].xz; float l=length(d), r=uPush[i].w; if(r>0.&&l<r&&abs(gy-uPush[i].y)<1.6){ float k=1.-l/r; q.xz+=d/max(l,.05)*k*.5*t; hy*=1.-k*.75; } }
 q.y=gy+hy*show-.03; if(show<.01) q=vec3(0.,-50.,0.); vec3 transformed=q; float dr=smoothstep(.5,.9,mk.a+rn2.y*.18); vec3 hi=mix(gHi,gDry,dr*.65); vC=mix(gLo*.62,hi,t*(.75+.4*rn.y))*mix(.5,1.,mk.g); vT2=t; vWP=q; vC+=glowAt(q,vec3(0.,1.,0.))*hi*.8*t;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying float vT2; varying vec3 vWP; uniform vec3 uSun,uSunC;').replace('#include <color_fragment>', 'diffuseColor.rgb=vC;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;').replace('#include <emissivemap_fragment>', 'vec3 vd=normalize(vWP-cameraPosition); totalEmissiveRadiance+=vC*uSunC*pow(max(dot(vd,uSun),0.),4.)*vT2*.22;');
-  }; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 1; return o;
+  }; const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; o.renderOrder = 1; o.userData = { P, R, inner, cell: S, out: new Float32Array(at.map(a => a[2])) } satisfies Turf; g.instanceCount = bladesWithin(o, 1); return o;
 }
 
 // ------------------------------------------------------------------ trees and rocks

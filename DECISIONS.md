@@ -35,6 +35,14 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - The page asks the browser engine to tidy up after each island is loaded. That lowered memory in play from about 164 MB of script data to 94 MB.
 - If the graphics driver resets, the game repaints its textures and carries on.
 - My own programs stayed capped at 1.5 GB. Two full copies of this bigger game do not fit under that, so online play was tested with one full copy and one no-graphics robot player, over the real internet connection.
+- The 60 fps cap counts from when a frame was due, so 75, 90, 100 and 144 Hz screens also get 60. Before that fix they dropped to 37-50. A 50 Hz screen no longer counts as a slow computer.
+- The project folder reached 3,116 MB, over its 3 GB (3,072 MB) limit, when the new zips were first made next to the old ones. The guard only checked the folder when asked. Leftover test profiles and sound files I had made were deleted, and the size is now checked after each package. It may have been a little higher for a few seconds while a build was being zipped.
+
+## Saving
+- The game saves when it is closed, and refuses to write anything until the old save has been read. Without the second rule, closing it in the first moments replaced the save with a blank one. A test closes the real app at that moment.
+
+## Review
+- Three reviewers read the code one after another and a fourth tried to disprove what they found. 26 of 27 findings were real (some twice). All are fixed. The other one, uneaten steaks staying on the ground, was harmless and was changed anyway.
 
 # Skyhook Diner (version 1)
 ## Machine safety

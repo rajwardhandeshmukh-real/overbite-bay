@@ -1,0 +1,13 @@
+// Does memory come back after new islands, giants and music? Sails round all three islands and wakes every giant, lap after lap, and compares the laps. laps.mjs [laps]
+import { start, sleep } from './drive.mjs'; import { newRun, newSave } from '../../src/shared/save.ts';
+const laps = +(process.argv[2] ?? 4), s = newSave('test-token-0000-abcdefabcdef'); s.run = { ...newRun(), isle: 0, open: 3, quest: 2, step: 1, beaten: [1, 1, 1], coins: 500 };
+const g = await start('laps', { keep: true, size: [1280, 800], save: s, settings: { quality: 2 } }), ev = (f, a) => g.page.evaluate(f, a); await g.click('Continue'); await sleep(3000); await ev(() => { app.botOn = true; });
+const at = [[], [], []]; for (let lap = 0; lap < laps; lap++) for (const isle of [0, 1, 2]) {
+  await ev(i => { if (app.menus.open) { app.menus.back = []; app.resume(); } const d = app.hostG.d; d.endBoss(); d.travelT = 0; if (d.run.isle !== i) d.travel(i); }, isle); await sleep(6500);
+  await ev(() => { const d = app.hostG.d; d.phase = 'play'; d.run.beaten = [1, 1, 1]; d.ring(app.hostG.w.players[0]); }); await sleep(8000); const boss = await ev(() => !!app.wv.giant); await ev(() => { app.hostG.d.endBoss(); }); await sleep(2500);
+  const m = await g.mem(), e = await ev(() => ({ isle: app.client.meta.isle, heap: Math.round(performance.memory.usedJSHeapSize / 1e6), geo: app.stage.r.info.memory.geometries, tex: app.stage.r.info.memory.textures, prog: app.stage.r.info.programs.length, tunes: [...app.snd.tunes.keys()].join('+'), music: Math.round(app.snd.size() / 1e6) })); at[isle].push({ mb: m.real, geo: e.geo, tex: e.tex }); console.log(`lap ${lap + 1} island ${isle + 1}`, m.real, 'MB', JSON.stringify(m.each), boss ? '' : 'NO GIANT', JSON.stringify(e));
+}
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n} ${x}`); };
+at.forEach((l, i) => { const a = l[1], b = l.at(-1); ok(`island ${i + 1}: no more models or pictures than on lap 2`, b.geo <= a.geo + 4 && b.tex <= a.tex + 1, `${a.geo} then ${b.geo} models, ${a.tex} then ${b.tex} pictures`); });
+const mean = k => at.reduce((p, l) => p + l[k].mb, 0) / 3, first = mean(1), last = mean(laps - 1); ok('memory is level from lap 2 on', last < first + 25, `${first.toFixed(0)} then ${last.toFixed(0)} MB on average`); ok('never above 1.2 GB', Math.max(...at.flat().map(o => o.mb)) < 1200, `most ${Math.max(...at.flat().map(o => o.mb))} MB`);
+if (g.errors.length) ok('no console errors', false, [...new Set(g.errors)].slice(0, 3).join(' | ').slice(0, 300)); await g.stop(); console.log(bad ? `${bad} FAILED` : 'ALL PASSED');
