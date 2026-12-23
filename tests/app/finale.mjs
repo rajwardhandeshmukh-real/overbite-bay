@@ -1,0 +1,12 @@
+// The last job on screen: a robot takes it, rings the bell, beats the last giant, reports back and sees the ending. Then the save must remember it. finale.mjs [minutes]
+import * as fs from 'node:fs'; import * as path from 'node:path'; import { ROOT, start, sleep } from './drive.mjs'; import { newRun, newSave } from '../../src/shared/save.ts'; import { QUESTS } from '../../src/shared/content.ts';
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n} ${x}`); }, mins = +(process.argv[2] ?? 6), last = QUESTS.length - 1;
+const s = newSave('test-token-0000-abcdefabcdef'); s.look.name = 'Rae'; s.run = { ...newRun(), isle: 2, open: 3, quest: last, step: 0, beaten: [1, 1, 0], coins: 2500, weapons: [true, true, true, true, true, true], rods: [true, true, true, true] };
+const g = await start('finale', { size: [1280, 800], save: s }), ev = (f, a) => g.page.evaluate(f, a); await g.click('Continue'); await sleep(2500); await ev(() => { app.botOn = true; });
+const t0 = Date.now(), phases = new Set(); let shot = 0, won = false; while (Date.now() - t0 < mins * 60000) {
+  const o = await ev(() => ({ screen: app.menus.screen, boss: app.hostG?.w.boss ? app.hostG.w.boss.phase : -1, quest: app.hostG?.d.run.quest, fps: Math.round(app.stats.fps) })); if (o.boss >= 0) phases.add(o.boss); if (o.boss > shot - 1 && shot < 3) { await sleep(1500); await g.shot('finale-' + shot); shot = o.boss + 1; }
+  if (o.screen === 'victory') { won = true; break; } if (o.screen === 'shop' || o.screen === 'boat') await ev(() => { app.menus.back = []; app.resume(); }); await sleep(500);
+}
+ok('the last giant was fought in all three phases', phases.size === 3, [...phases].join(',')); ok('the ending is shown', won, `after ${Math.round((Date.now() - t0) / 1000)} s`); await sleep(800); await g.shot('finale-end'); const text = await ev(() => document.getElementById('ui').innerText.slice(0, 160).replace(/\n/g, ' / ')); console.log('     ', text);
+const f = await ev(() => ({ slow: app.stats.slow, frames: app.stats.frames, worst: Math.round(app.stats.worst) })); console.log('      slow frames', JSON.stringify(f)); console.log('console', [...new Set(g.errors)].slice(0, 5)); ok('no console errors', !g.errors.length); await g.stop(); await sleep(300);
+const d = JSON.parse(fs.readFileSync(path.join(ROOT, '.test/finale/save.json'), 'utf8')); ok('the win is on disk', d.wins === 1, `${d.wins}`); console.log(bad ? `${bad} FAILED` : 'ALL PASSED');
