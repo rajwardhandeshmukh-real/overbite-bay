@@ -1,0 +1,26 @@
+// The sea. Same three waves as the physics, plus ripples, depth colour, shoreline foam and sun glitter.
+import * as THREE from 'three';
+import { N } from '../../shared/terrain.ts';
+import { GLSL_GLOW, U } from './mat.ts';
+import { SKY_GLSL, skyU } from './sky.ts';
+export const seaU = { cShal: { value: new THREE.Color() }, cDeep: { value: new THREE.Color() }, fogC: { value: new THREE.Color() }, fogN: { value: 40 }, fogF: { value: 300 }, uC: { value: new THREE.Vector2() }, uRip: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
+export const GLSL_H = `float groundH(vec2 p){ vec2 u=(p+80.)/160.*${(N / (N + 1)).toFixed(6)}+${(.5 / (N + 1)).toFixed(6)}; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) return -9.; return texture2D(uH,u).r; }`;
+export function makeSea(seg: number): THREE.Mesh {
+  const g = new THREE.BufferGeometry(), n = seg, p: number[] = [], ix: number[] = [], f = (s: number) => Math.sign(s) * (Math.abs(s) * 58 + Math.pow(Math.abs(s), 6) * 1100); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) p.push(f(i / n * 2 - 1), 0, f(j / n * 2 - 1)); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
+  const m = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: true, uniforms: { ...seaU, ...skyU, uTime: U.uTime, uTick: U.uTick, uAmp: U.uAmp, uWater: U.uWater, uH: U.uH, uSunC: U.uSunC, uGlow: U.uGlow, uGlowC: U.uGlowC, uDetail: U.uDetail },
+    vertexShader: `uniform vec2 uC; uniform float uTick,uAmp; uniform sampler2D uH; varying vec3 vP; varying vec3 vN; varying float vA; ${GLSL_H}
+void main(){ vec3 p=position; p.xz+=uC; float gr=groundH(p.xz); float a=uAmp*clamp(-gr/3.2,.12,1.); float x=p.x,z=p.z,t=uTick; float A=.11*x+.07*z+t*.9,B=-.16*x+.19*z+t*1.25,C=.31*x+.27*z+t*1.9; p.y=a*(.5*sin(A)+.3*sin(B)+.2*sin(C)); float dx=a*(.055*cos(A)-.048*cos(B)+.062*cos(C)), dz=a*(.035*cos(A)+.057*cos(B)+.054*cos(C)); vN=normalize(vec3(-dx,1.,-dz)); vA=a>0.?p.y/a:0.; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying float vA; uniform sampler2D uWater,uH; uniform float uTime,uTick,uAmp,fogN,fogF,uDetail; uniform vec3 cShal,cDeep,fogC,uSunC; uniform vec4 uRip[10]; ${SKY_GLSL} ${GLSL_GLOW} ${GLSL_H}
+void main(){ vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; float t=uTime;
+vec2 q=vP.xz; vec3 a=texture2D(uWater,q*.11+vec2(t*.021,t*.013)).rgb,b=texture2D(uWater,q*.071-vec2(t*.016,-t*.019)+.37).rgb,c=texture2D(uWater,q*.31+vec2(-t*.05,t*.034)).rgb; float far=1./(1.+dist*.014); vec2 r=((a.xy+b.xy-1.)*1.25+(c.xy*2.-1.)*.5*uDetail)*(.16+.34*uAmp)*mix(.3,1.,far);
+for(int i=0;i<10;i++){ float age=t-uRip[i].z; if(age<2.4){ vec2 d=q-uRip[i].xy; float l=length(d), w=l-age*2.6; r+=d/max(l,.05)*sin(w*9.)*exp(-w*w*6.)*(1.-age/2.4)*uRip[i].w; } }
+vec3 N=normalize(vN+vec3(r.x,0.,r.y)*.62); if(!gl_FrontFacing) N=-N;
+float gr=groundH(q), dep=max(vP.y-gr,0.), nv=clamp(dot(N,V),0.,1.), th=dep/max(V.y,.22);
+float al=1.-exp(-th*.62); vec3 body=mix(cShal,cDeep,1.-exp(-dep*.2)); body*=.55+.45*max(sSun.y,.25)*length(uSunC)*.2; float crest=smoothstep(-.2,1.,vA); body+=cShal*crest*.14*(1.-sNight*.6);
+float F=.03+.97*pow(1.-nv,5.); vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normalize(R); vec3 sk=skyBase(R); vec4 k=clouds(R,t); sk=mix(sk,k.rgb,k.a*.75); vec3 col=mix(body,sk,F*.88);
+float s=max(dot(R,sSun),0.); float sp=pow(s,520.)*9.+pow(s,60.)*.32; float gl=pow(c.x*c.y*2.2,3.)*pow(s,18.)*4.5; col+=uSunC*(sp+gl)*.55; col+=glowAt(vP,N)*(.12+F*1.6);
+float fo=a.b*.6+c.b*.7, n=texture2D(uWater,q*.05).a; float sh=smoothstep(.62,.02,dep+(n-.5)*.5); float band=sin(dep*5.2-t*1.35+n*9.)*.5+.5; float lace=smoothstep(1.7,.25,dep)*smoothstep(.72,.98,band)*.8; float cap=smoothstep(.62,1.,vA+n*.35-.2)*smoothstep(.3,.5,uAmp)*smoothstep(2.5,5.,dep)*.75; float foam=clamp(sh*(.35+fo*1.3)+lace*(.25+fo)+cap*fo*1.5,0.,1.); foam*=smoothstep(140.,40.,dist)*.92;
+vec3 fc=(vec3(.93,.98,1.)*(uSunC*.24+skyBase(vec3(0.,1.,0.))*.35+.05)); col=mix(col,fc,foam); al=max(al,foam); al=max(al,F); al=mix(al,1.,smoothstep(30.,80.,dist)); al*=smoothstep(0.,.05,dep);
+float fg=smoothstep(fogN,fogF,dist); vec3 hz=skyBase(normalize(vec3(-V.x,.02,-V.z))); col=mix(col,mix(fogC,hz,smoothstep(.4,1.,fg)),fg); if(!gl_FrontFacing){ col=mix(cShal,sHor,.4)*.7; al=.8; } gl_FragColor=vec4(col,al); }` });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
+}

@@ -1,0 +1,75 @@
+// The one surface material everything is made of, with textures, bumps, wind, warm light spots, bending and hit flashes.
+import * as THREE from 'three';
+import { LAYERS, paintTiles, paintWater } from './textures.ts';
+export const GLOWS = 12;
+/** Shared by every shader in the game. */
+export const U = {
+  uTime: { value: 0 }, uWind: { value: new THREE.Vector3(1, .3, .5) }, uCol: { value: null as THREE.Texture | null }, uNrm: { value: null as THREE.Texture | null }, uWater: { value: null as THREE.Texture | null }, uH: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
+  uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uAmp: { value: .4 }, uTick: { value: 0 }, uSun: { value: new THREE.Vector3(.4, .8, .3) }, uSunC: { value: new THREE.Color('#fff') }, uCaus: { value: 1 }, uEye: { value: new THREE.Vector3() }, uDetail: { value: 1 },
+};
+export function loadTiles(S: number) {
+  const { col, nrm } = paintTiles(S), mk = (d: Uint8Array) => { const t = new THREE.DataArrayTexture(d as Uint8Array<ArrayBuffer>, S, S, LAYERS); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; t.onUpdate = () => { (t.image as { data: unknown }).data = null; }; return t; };
+  U.uCol.value = mk(col); U.uNrm.value = mk(nrm); const w = new THREE.DataTexture(paintWater(256) as Uint8Array<ArrayBuffer>, 256, 256, THREE.RGBAFormat); w.wrapS = w.wrapT = THREE.RepeatWrapping; w.minFilter = THREE.LinearMipmapLinearFilter; w.magFilter = THREE.LinearFilter; w.generateMipmaps = true; w.anisotropy = 6; w.needsUpdate = true; U.uWater.value = w;
+}
+export const GLSL_GLOW = `uniform vec4 uGlow[${GLOWS}]; uniform vec3 uGlowC[${GLOWS}];
+vec3 glowAt(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${GLOWS};i++){ vec3 d=uGlow[i].xyz-p; float r=uGlow[i].w, l=length(d); if(l<r){ float k=1.-l/r; s+=uGlowC[i]*k*k*(.45+.55*max(0.,dot(n,d/max(l,.001)))); } } return s; }`;
+export const GLSL_BUMP = `vec3 bumpN(vec3 N, vec3 P, vec2 uv, vec2 b){ vec3 q0=dFdx(P), q1=dFdy(P); vec2 s0=dFdx(uv), s1=dFdy(uv); vec3 a=cross(q1,N), c=cross(N,q0); vec3 T=a*s0.x+c*s1.x, B=a*s0.y+c*s1.y; float d=max(dot(T,T),dot(B,B)); float k=d<=0.?0.:inversesqrt(d); return normalize(T*k*b.x+B*k*b.y+N); }`;
+export const GLSL_CAUS = `float caustic(vec3 p){ vec2 q=p.xz*.17; float t=uTime*.045; float a=texture2D(uWater,q+vec2(t,t*.6)).b, b=texture2D(uWater,q*1.13-vec2(t*.7,-t*.9)+.4).b; return pow(min(a,b)*2.2+a*b*2.,1.5); }`;
+export const GLSL_BEND = `uniform vec4 uBend,uJaw,uLimb;
+vec2 rt(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(v.x*c-v.y*s,v.x*s+v.y*c); }
+vec3 bendP(vec3 p){ float part=floor(aSway+.5), L=uBend.z; if(part==1.){ p.zy=rt(p.zy-uJaw.xy,-uJaw.z)+uJaw.xy; } else if(part==2.||part==3.){ float sd=part==2.?0.:3.1416; float h=max(0.,uLimb.z-p.y); p.z+=sin(uLimb.x+sd)*uLimb.y*h; p.y+=max(0.,cos(uLimb.x+sd))*uLimb.y*h*.35; } else if(part==4.||part==5.){ float sd=part==4.?1.:-1.; p.xy=rt(p.xy-vec2(sd*uJaw.w,0.),sd*uLimb.w)+vec2(sd*uJaw.w,0.); } else if(part==6.){ p.zy=rt(p.zy-uJaw.xy,uJaw.z)+uJaw.xy; }
+ float z0=-L*.06, d=z0-p.z; vec3 q=p; float wv=sin(uBend.w+p.z*5.5/L)*.05*clamp(.35-p.z/L,0.,1.)*L; if(d>0.){ float k=clamp(d/(L*.3),0.,1.); float ay=uBend.y*k, ax=uBend.x*k; q.z=z0-d*cos(ay*.6)*cos(ax*.6); q.x=p.x*cos(ay)-d*sin(ay*.6); q.y=p.y*cos(ax)-d*sin(ax*.6); } q.x+=wv; return q; }`;
+export interface MatOpt { bend?: boolean; own?: boolean; rough?: number; metal?: number; bump?: number; sway?: boolean; color?: string; side?: THREE.Side; fp?: boolean; emissive?: string; wet?: boolean }
+export type Mat = THREE.MeshStandardMaterial & { u: { uBend: { value: THREE.Vector4 }; uFlash: { value: THREE.Vector4 }; uFade: { value: number }; uJaw: { value: THREE.Vector4 }; uLimb: { value: THREE.Vector4 } } };
+export function surf(o: MatOpt = {}): Mat {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 1, metalness: o.metal ?? 0, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, emissive: o.emissive ?? '#000000' }) as Mat; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uFade: { value: 0 }, uJaw: { value: new THREE.Vector4() }, uLimb: { value: new THREE.Vector4() } };
+  const key = `surf${o.bend ? 'b' : ''}${o.sway ? 's' : ''}${o.fp ? 'f' : ''}${o.wet === false ? 'd' : ''}`, bump = { value: o.bump ?? 1 }; m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, U, m.u, { uBump: bump });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute vec3 aT; attribute float aSway; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; uniform float uTime; uniform vec3 uWind; ${GLSL_GLOW}
+${o.bend ? GLSL_BEND : ''}`)
+      .replace('#include <begin_vertex>', `vec3 transformed=${o.bend ? 'bendP(position)' : 'position'}; vT=aT;
+${o.sway ? `{ vec3 ip=vec3(0.);
+#ifdef USE_INSTANCING
+ ip=vec3(instanceMatrix[3]);
+#endif
+ float ph=uTime*1.5+ip.x*.21+ip.z*.17; float g=.55+.45*sin(uTime*.37+ip.x*.05+ip.z*.03); vec3 sw=vec3(uWind.x,0.,uWind.y)*(sin(ph)*.35+.55+sin(ph*2.7+position.x*2.)*.12)*g*uWind.z; float a=aSway; transformed+=sw*a*a*.16; transformed.y+=sin(ph*3.1+position.x*3.+position.z*2.)*.035*a*uWind.z; }` : ''}`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`).replace('#include <fog_vertex>', `#include <fog_vertex>
+{ vec4 wp=vec4(transformed,1.);
+#ifdef USE_SKINNING
+ wp=vec4(transformed,1.);
+#endif
+#ifdef USE_INSTANCING
+ wp=instanceMatrix*wp;
+#endif
+ wp=modelMatrix*wp; vWP=wp.xyz; vec3 wn=normalize(mat3(modelMatrix)*objectNormal);
+#ifdef USE_INSTANCING
+ wn=normalize(mat3(modelMatrix)*(mat3(instanceMatrix)*objectNormal));
+#endif
+ vGl=glowAt(vWP,wn); }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus; uniform vec4 uFlash; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.);`)
+      .replace('#include <normal_fragment_maps>', `normal=bumpN(normal,-vViewPosition,vT.xy,(tN.xy*2.-1.)*uBump);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance+=vGl*diffuseColor.rgb; ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`);
+  }; return m;
+}
+/** Shadow versions of swaying or bending things must move the same way. */
+export function depthFor(m: Mat, bend: boolean): THREE.MeshDepthMaterial {
+  const d = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); d.customProgramCacheKey = () => 'depth' + (bend ? 'b' : 's'); d.onBeforeCompile = s => { Object.assign(s.uniforms, U, m.u); s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+attribute float aSway; uniform float uTime; uniform vec3 uWind; ${bend ? GLSL_BEND : ''}`).replace('#include <begin_vertex>', bend ? 'vec3 transformed=bendP(position);' : `vec3 transformed=position; { vec3 ip=vec3(0.);
+#ifdef USE_INSTANCING
+ ip=vec3(instanceMatrix[3]);
+#endif
+ float ph=uTime*1.5+ip.x*.21+ip.z*.17; float g=.55+.45*sin(uTime*.37+ip.x*.05+ip.z*.03); transformed+=vec3(uWind.x,0.,uWind.y)*(sin(ph)*.35+.55+sin(ph*2.7+position.x*2.)*.12)*g*uWind.z*aSway*aSway*.16; }`); }; return d;
+}
+let basic: Mat | null = null, goldM: Mat | null = null;
+export const base = () => basic ??= surf();
+export const goldMat = () => goldM ??= surf({ color: '#ffffff', metal: .9, rough: .42, emissive: '#3a2000' });
+export const mesh = (g: Geo2, m: THREE.Material = base()) => { const o = new THREE.Mesh('build' in g ? g.build() : g, m); o.castShadow = true; o.receiveShadow = true; return o; };
+type Geo2 = THREE.BufferGeometry | { build(): THREE.BufferGeometry };
