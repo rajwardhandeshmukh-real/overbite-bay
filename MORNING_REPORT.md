@@ -32,9 +32,10 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 67 automated tests | All pass |
+| 68 automated tests | All pass |
 | 11 whole games by robot players without graphics, 1 to 4 players | All reached the ending |
-| The last job on screen, in the finished app | Giant beaten in all three phases, ending shown, win saved |
+| Opens through macOS's normal launcher, as a double-click does | Works |
+| The last job on screen, in the finished app | Giant beaten in all three phases, ending shown, job handed in and saved |
 | Keys, controller (simulated), menus, saving, damaged save, window size, Quit | All pass in the finished app |
 | Closing or quitting at a bad moment | Progress and settings are kept |
 | Online, over the real internet: host, join by code, carry together, drop out and return, lock, remove, version message, host leaving | All pass, with one finished app and one robot player |
@@ -45,16 +46,17 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## Measurements
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10-minute soak on High | under 1.2 GB | 918 MB at the start, 828 MB at the end, 918 MB at most |
+| Memory, 10-minute soak on High | under 1.2 GB | 928 MB at the start, 994 MB at the end, which was also the most. The last reading came just after a new island loaded; before that it was 821 to 929 MB |
 | Memory aim | under 800 MB | **Missed on High.** About 715 MB on Low and 780 MB on Medium |
-| Growth over time | none | Level over four laps of every island and giant; 974 MB at most |
-| Frame rate in the soak | 60 | 59.9 average, lowest reading 47 |
-| Triangles | 250,000 | 243,997 at most, over 9,840 views with a full crew, 12 fish and a giant |
+| Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5 |
+| Growth over time, with three friends | none | Level: 768, 748 and 758 MB after three rounds of friends swapping items, leaving and coming back |
+| Frame rate in the soak | 60 | 60 average, lowest reading 48; 10 slow frames out of 36,137 |
+| Triangles | 250,000 | 243,997 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 197 at most, in the same views |
 | Physics bodies | 60 | 31 at most, with four players |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,768 MB, once. The guard stopped that run |
 | Peak memory of the whole Mac | 7 GB | 6,792 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over once, at 3,116 MB.** I cleared my own leftovers. It is 2.8 GB now |
+| Project folder | 3 GB (3,072 MB) | **Went over once, at 3,116 MB**, and an earlier Windows package may have touched the limit for a few seconds. I cleared my own leftovers. The final packaging peaked at 2,906 MB and it is about 2,600 MB now |
 
 ## Not tested
 - **Windows.** I checked what is inside the zip. The game has never been run on Windows.
@@ -64,6 +66,9 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 - **Real mouse capture in the finished app.** The screen was locked, so that part used a stand-in.
 - **The first-launch warnings.** The steps in `HOW_TO_PLAY.txt` are from knowledge, not from going through them.
 - **People.** Every player was a robot. Nobody has judged if it is fun, if the prices are right, or how the music sounds.
+
+## Found late, and fixed
+Two reviews near the end found problems my own tests had missed. Memory climbed whenever friends swapped weapons, and a pile of fish in a giant fight broke the triangle limit. Both are fixed and now have their own tests. More may turn up once people play it together.
 
 ## Worth knowing
 - If a friend's computer struggles, Settings has Low and Medium. Automatic steps down by itself.
