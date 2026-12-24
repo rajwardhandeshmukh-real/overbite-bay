@@ -28,8 +28,10 @@ interface Held { src: AudioBufferSourceNode; gain: GainNode; vol: number; rate: 
 /** One layer of an effect. g: loudness, r: speed, far: how far it carries, all: never quieter than this, t: delay, duck: how far the music steps back, hold: for how long. */
 interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
 
+/** The highest pitch that gets through: everything on land, half of it with your ears in the waves, hardly any under water. Danger dulls the world too. */
+export const cutoff = (under: boolean, swim: number, danger: number) => under ? 620 : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
 export class Sound {
-  muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private duck!: GainNode; private tone!: BiquadFilterNode; private dry!: GainNode; private sends: GainNode[] = []; private room: ConvolverNode | null = null; private space: AudioBuffer | null = null;
   private bank = new Map<string, AudioBuffer[]>(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
   private tunes = new Map<Tune, Loaded>(); private want: Tune | null = null; private deck: Deck | null = null; private leaving: Deck[] = [];
@@ -83,7 +85,7 @@ export class Sound {
   // ------------------------------------------------------------------ twenty times a second
   private tick() {
     const c = this.ctx; if (!c) return; const t = c.currentTime, s = this.set; this.levels();
-    const d = clamp(this.danger, 0, 1), f = this.under ? 620 : 20000 * .17 ** d; if (Math.abs(f - s.f) > f * .01) { s.f = f; this.tone.frequency.cancelScheduledValues(t); this.tone.frequency.setTargetAtTime(f, t, this.under ? .06 : .18); }
+    const d = clamp(this.danger, 0, 1), f = cutoff(this.under, this.swim, d); if (Math.abs(f - s.f) > f * .01) { s.f = f; this.tone.frequency.cancelScheduledValues(t); this.tone.frequency.setTargetAtTime(f, t, this.under ? .06 : .18); }
     const h = clamp(this.heat, 0, 1); if (Math.abs(h - s.h) > .01 || (h === 0 && s.h !== 0)) { s.h = h; const g = this.deck?.hot.gain; if (g) { g.cancelScheduledValues(t); g.setTargetAtTime(h, t, h > g.value ? .35 : 1.1); } }
     if (d > .03) { if (this.beatAt < t) this.beatAt = t + .02; if (this.beatAt < t + .12) { this.beat(this.beatAt, .25 + .6 * d); this.beatAt += 60 / (66 + 62 * d); } }
     for (let i = this.voices.length - 1; i >= 0; i--) if (this.voices[i]!.end < t) this.voices.splice(i, 1);

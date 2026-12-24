@@ -19,11 +19,11 @@ float inHull(vec2 p){ vec2 d=p-uBoat.xy; float c=cos(uBoat.z),s=sin(uBoat.z); ve
 void main(){ if(inHull(vP.xz)>.5) discard; vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; float t=uTime;
 vec2 q=vP.xz; vec3 a=texture2D(uWater,q*.11+vec2(t*.021,t*.013)).rgb,b=texture2D(uWater,q*.071-vec2(t*.016,-t*.019)+.37).rgb,c=texture2D(uWater,q*.31+vec2(-t*.05,t*.034)).rgb; float far=1./(1.+dist*.014); vec2 r=((a.xy+b.xy-1.)*1.25+(c.xy*2.-1.)*.5*uDetail)*(.16+.34*uAmp)*mix(.3,1.,far);
 for(int i=0;i<10;i++){ float age=t-uRip[i].z; if(age<2.4){ vec2 d=q-uRip[i].xy; float l=length(d), w=l-age*2.6; r+=d/max(l,.05)*sin(w*9.)*exp(-w*w*6.)*(1.-age/2.4)*uRip[i].w; } }
-vec3 N=normalize(vN+vec3(r.x,0.,r.y)*.62); if(!gl_FrontFacing) N=-N;
+float nr=1.-smoothstep(.6,7.,dist); /* with your eyes at the water: finer ripples */ r+=(texture2D(uWater,q*1.35+vec2(t*.09,-t*.07)).xy*2.-1.)*nr*.13; vec3 N=normalize(vN+vec3(r.x,0.,r.y)*.62); if(!gl_FrontFacing) N=-N;
 float gr=groundH(q), dep=max(vP.y-gr,0.), nv=clamp(dot(N,V),0.,1.), th=dep/max(V.y,.22);
 float al=1.-exp(-th*.62); vec3 body=mix(cShal,cDeep,1.-exp(-dep*.2)); body*=.55+.45*max(sSun.y,.25)*length(uSunC)*.2; float crest=smoothstep(-.2,1.,vA); body+=cShal*crest*.14*(1.-sNight*.6);
 float F=.03+.97*pow(1.-nv,5.); vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normalize(R); vec3 sk=skyBase(R); vec4 k=clouds(R,t); sk=mix(sk,k.rgb,k.a*.75); vec3 col=mix(body,sk,F*.88);
-float s=max(dot(R,sSun),0.); float sp=pow(s,520.)*9.+pow(s,60.)*.32; float gl=pow(c.x*c.y*2.2,3.)*pow(s,18.)*4.5; col+=uSunC*(sp+gl)*.55; col+=glowAt(vP,N)*(.12+F*1.6);
+float s=max(dot(R,sSun),0.); float sp=pow(s,520.)*9.+pow(s,60.)*.32; float gl=pow(c.x*c.y*2.2,3.)*pow(s,18.)*4.5; float li=(sp+gl)*.55; col+=uSunC*mix(li,li/(1.+li*2.4),nr); /* a spark an arm's length away is not a searchlight */ col+=glowAt(vP,N)*(.12+F*1.6);
 float fo=a.b*.6+c.b*.7, n=texture2D(uWater,q*.05).a; float sh=smoothstep(.62,.02,dep+(n-.5)*.5); float band=sin(dep*5.2-t*1.35+n*9.)*.5+.5; float lace=smoothstep(1.7,.25,dep)*smoothstep(.72,.98,band)*.8; float cap=smoothstep(.62,1.,vA+n*.35-.2)*smoothstep(.3,.5,uAmp)*smoothstep(2.5,5.,dep)*.75; float foam=clamp(sh*(.35+fo*1.3)+lace*(.25+fo)+cap*fo*1.5,0.,1.); foam*=smoothstep(140.,40.,dist)*.92;
 vec3 fc=(vec3(.93,.98,1.)*(uSunC*.24+skyBase(vec3(0.,1.,0.))*.35+.05)); col=mix(col,fc,foam); al=max(al,foam); al=max(al,F); al=mix(al,1.,smoothstep(30.,80.,dist)); al*=smoothstep(0.,.05,dep);
 float fg=hazeA(vP,fogN,fogF); vec3 hz=skyBase(normalize(vec3(-V.x,.02,-V.z))); col=mix(col,mix(fogC+hazeC(vP)*.6,hz,smoothstep(.4,1.,fg)),fg); if(!gl_FrontFacing){ col=mix(cShal,sHor,.4)*.7; al=.8; } gl_FragColor=vec4(col,al); }` });

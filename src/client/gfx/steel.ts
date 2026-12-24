@@ -79,7 +79,7 @@ void finish(int f, vec2 p, vec3 o, float ed, inout vec3 c){
  else if(f==${FIN.rope}){ c*=.34+.8*abs(sin((p.x*1.5+p.y)*3.1416/.0062)); c*=.85+.3*sm; gR=.95; }
  else if(f==${FIN.bark}){ vec4 a=texture(uCol,vec3(p/.11,${TX.bark}.)), n=texture(uNrm,vec3(p/.11,${TX.bark}.)); gB=(n.xy*2.-1.)*1.7; c*=a.rgb*a.rgb*3.4*mix(.6,1.1,n.b); c*=.8+.4*bl; gR=.82; gK=.12; gKr=.45; }
  else if(f==${FIN.bore}){ c=vec3(.004); gR=1.; }
- else if(f==${FIN.glass}){ gR=.06; gK=1.; gKr=.02; vec3 V=normalize(vViewPosition), N=normalize(vNormal); float e=pow(1.-abs(dot(N,V)),1.6); vec2 b=pit(vec2(p.x/.009,(p.y-uTime*.02)/.009)); c=mix(c,c*3.2+vec3(.05,.03,.02),e); c+=.10*smoothstep(.16,.1,b.x)*step(.62,b.y); }
+ else if(f==${FIN.glass}){ gR=.06; gK=1.; gKr=.02; vec3 V=normalize(vViewPosition), N=normalize(vNormal); float e=pow(max(0.,1.-abs(dot(N,V))),1.6); vec2 b=pit(vec2(p.x/.009,(p.y-uTime*.02)/.009)); c=mix(c,c*3.2+vec3(.05,.03,.02),e); c+=.10*smoothstep(.16,.1,b.x)*step(.62,b.y); }
  { float cv=1.-gAo; c*=1.-cv*.5; gR=min(1.,gR+cv*.25*(1.-gM*.5)); }
  for(int i=0;i<2;i++) if(uSoot[i].w>0.){ float d=length(o-uSoot[i].xyz)/uSoot[i].w, k=smoothstep(1.,.15,d+(sm-.5)*.7)*.82; if(f!=${FIN.glow}&&f!=${FIN.lens}){ c=mix(c,vec3(.012,.011,.010),k); gR=mix(gR,.86,k); gM*=1.-k*.75; gK*=1.-k; } }
 }
@@ -118,7 +118,7 @@ float gE=clamp((1.-length(vNormal))*3.6,0.,1.); vec3 gC=vColor.rgb; finish(gF,vT
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/vUv(?=\s)/g, 'vT.xy'))
       .replace('#include <normal_fragment_maps>', `{ vec2 p=vT.xy; float e=max(gPx*.7,.00011), h0=hgt(gF,p); vec2 b=gB-vec2(hgt(gF,p+vec2(e,0.))-h0,hgt(gF,p+vec2(0.,e))-h0)/e; if(dot(b,b)>0.) normal=bumpN(normal,-vViewPosition,p,clamp(b,-1.2,1.2)); if(dot(gN,gN)>.1) normal=normalize(normalMatrix*gN); }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
-material.clearcoat=gK; material.clearcoatRoughness=clamp(gKr+geometryRoughness,.02,1.); material.anisotropy=abs(gA); material.alphaT=mix(pow2(material.roughness),1.,pow2(material.anisotropy)); if(gA<0.){ material.anisotropyT=tbn[1]; material.anisotropyB=-tbn[0]; } else { material.anisotropyT=tbn[0]; material.anisotropyB=tbn[1]; }`)
+material.clearcoat=gK; material.clearcoatRoughness=clamp(gKr+geometryRoughness,.02,1.); material.anisotropy=abs(gA); material.alphaT=mix(pow2(material.roughness),1.,pow2(material.anisotropy)); if(gA<0.){ material.anisotropyT=tbn[1]; material.anisotropyB=-tbn[0]; } else { material.anisotropyT=tbn[0]; material.anisotropyB=tbn[1]; } if(dot(material.anisotropyB,material.anisotropyB)<1e-6) material.anisotropyB=normalize(cross(normal,abs(normal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))); /* a flat end has no way of its own */`)
       .replace('#include <aomap_fragment>', `{ vec3 Ve=geometryViewDir; float ao=mix(.3,1.,gAo); /* the sky is above and the ground is dark: that edge in the reflection is what makes metal look like metal */
  float hz=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,normal),viewMatrix).y)), hc=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,nonPerturbedNormal),viewMatrix).y));
  reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*hz*1.35; clearcoatSpecularIndirect*=ao*hc*1.2;

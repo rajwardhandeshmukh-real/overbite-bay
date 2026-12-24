@@ -18,15 +18,15 @@ export function plan(id: number, g: Works): Plan | null {
   const mag = WEAPONS[id]?.mag ?? 0, more = g.rounds < mag;
   if (id === W.staple) {
     if (!g.seated) return g.ready ? P('finish', .84, ['in', .46]) : P('finish', 1.3, ['in', .46], ['rack', .98]);
-    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.3, ['release', .16], ['out', .4], ['in', .94]) : P('dry', 1.78, ['release', .16], ['out', .38], ['in', .94], ['rack', 1.44]);
+    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 1.84, ['release', .22], ['out', .45], ['in', 1], ['rack', 1.5]);
   }
   if (id === W.harpoon) {
     if (!g.seated) return g.ready ? P('finish', 1.1, ['in', .62]) : P('finish', 1.72, ['in', .62], ['close', 1.32]);
-    if (!g.ready && g.rounds) return P('finish', 1.1, ['open', .3], ['close', .72]); if (!more) return null; return g.ready ? P('tactical', 1.8, ['release', .24], ['out', .52], ['in', 1.3]) : P('dry', 2.55, ['open', .3], ['release', .62], ['out', .86], ['in', 1.56], ['close', 2.16]);
+    if (!g.ready && g.rounds) return P('finish', 1.1, ['open', .3], ['close', .72]); if (!more) return null; return g.ready ? P('tactical', 1.86, ['release', .31], ['out', .57], ['in', 1.35]) : P('dry', 2.62, ['open', .3], ['release', .7], ['out', .94], ['in', 1.63], ['close', 2.23]);
   }
   if (id === W.flare) {
     if (!g.ready && g.rounds >= mag) return P('finish', .46, ['close', .24]); if (!more) return null; if (!g.ready && g.rounds) return P('finish', .96, ['load', .42], ['close', .74]);
-    return g.ready ? P('tactical', 1.16, ['open', .2], ['load', .66], ['close', .96]) : P('dry', 1.54, ['open', .2], ['eject', .46], ['load', 1], ['close', 1.32]);
+    return g.ready ? P('tactical', 1.2, ['open', .24], ['load', .7], ['close', 1]) : P('dry', 1.58, ['open', .24], ['eject', .5], ['load', 1.04], ['close', 1.36]);
   }
   if (id === W.shred) {
     const b: [BeatName, number][] = []; let n = g.rounds, t = 0; if (!g.ready) { if (!n) { b.push(['shell', t = .44]); n++; } b.push(['rack', t += .32]); if (n >= mag) return P('finish', t + .3, ...b); } else if (!more) return null; t += b.length ? .4 : .42; for (; n < mag; n++, t += .33) b.push(['shell', t]); return P(g.ready ? 'tactical' : g.rounds ? 'finish' : 'dry', t - .33 + .26, ...b);

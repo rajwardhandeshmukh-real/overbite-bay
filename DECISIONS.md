@@ -186,6 +186,12 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **Each step of a reload has its own sound**, placed on the picture that shows it, at most 20 ms off. You hear all of your own; other people's guns are cut down to the main steps.
 - **Metal floors sound like rock**, and other players' footsteps are not heard. Six more sets for each would have gone over the memory for sounds, which already went from 26 to 28.5 MB.
 - **The harpoon's magazine moved** out of the trigger guard, where no hand could have pulled it.
+- **Every gun that has a catch has a finger that presses it.** The right forefinger pushes the staple gun's button, the right thumb lifts the flare pistol's lever, and the left thumb pushes up the harpoon rifle's tab as that hand takes the magazine. They were chosen by what the hand can reach from its grip. The shredder is fed shell by shell and has no catch.
+- **The spot for the trigger finger is stored for each gun** (`TARGETS` in `grips.ts`), next to the grips for the right and left hand.
+- **A carried fish has no stored grip.** Fish come in hundreds of sizes, so the arms are spread to the size of the fish each time.
+- **The shredder's pump is wood**, ribbed and lacquered, as you asked for shotguns.
+- **While you swim, water laps at the lower third of the picture and the sound is half muffled.** With your head under, both are complete.
+- **Sunlight on the water is limited close to your eyes.** From 20 cm above the water a single glint filled the picture with white.
 
 ## The slot machine (2.4.0)
 - **It is honest.** Your brief asks for "near-miss psychology". The tension, the dark island and the slow last reel only happen when the first two reels really match, and the last one is drawn before they start turning. It never pretends you nearly won. Game money only, as before.

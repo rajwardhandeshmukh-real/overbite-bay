@@ -21,7 +21,7 @@ const GLSL_EYE = `
 vec3 iris(vec3 c, vec2 q, vec3 N, vec3 V, vec3 q0, vec3 q1, vec2 s0, vec2 s1){
  vec3 a=cross(q1,N), b=cross(N,q0); vec3 T=normalize(a*s0.x+b*s1.x+1e-12), B=normalize(a*s0.y+b*s1.y+1e-12); float w=max(length(s0),length(s1)); vec2 e=q; q-=vec2(dot(V,T),dot(V,B))/max(dot(V,N),.4)*(.05+.17*(1.-min(1.,dot(q,q))));
  float r=length(q), an=atan(q.y,q.x), k=1.-smoothstep(.02,.09,w), stroma=mix(.5,(sin(an*47.+sin(an*13.+r*5.)*1.7+r*3.)*.5+.5)*.55+(sin(an*90.+sin(an*31.)*2.-r*7.)*.5+.5)*.45,k);
- vec3 o=c*(.5+1.35*stroma); o*=1.+.6*exp(-pow((r-${PUPIL + .1})/.06,2.)); o*=.72+.62*smoothstep(.5,-.9,e.y); // light falls in at the top and lights up the bottom
+ vec3 o=c*(.5+1.35*stroma); float rim=(r-${PUPIL + .1})/.06; o*=1.+.6*exp(-rim*rim); o*=.72+.62*smoothstep(.5,-.9,e.y); // light falls in at the top and lights up the bottom
  float limbal=smoothstep(.8,.95+w,max(r,length(e)*.98)); o=mix(o,c*.07,limbal*.94); float pupil=1.-smoothstep(${PUPIL}-w*.7,${PUPIL}+.02+w*.7,r); return mix(o,vec3(.0035,.003,.004),pupil); }
 vec3 shineOn(vec3 N, vec3 V, vec3 p, float cornea){
  vec3 R=reflect(-V,N), up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float s=smoothstep(.962,.982,dot(R,normalize(vec3(-.42,.62,.66))))*(.5+.42*cornea); vec3 o=uSunC*s+uRim*smoothstep(.15,.95,dot(R,up))*(.12+.3*cornea);
