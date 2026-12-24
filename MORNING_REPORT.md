@@ -1,8 +1,24 @@
 # Report: Overbite Bay
 
-Version 2.2.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.3.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
+
+## New in version 2.3.0
+| You asked for | Now |
+|---|---|
+| Score system with 23 kill bonuses | All 23, with the values from your list, and they multiply each other: 360 x No scope x Aerial x Headshot is 2.81 times the price. Every badge pops up in its own colour with a higher note than the last, then the total. From 5 times up you get "Impressive!". Four older bonuses are still there too, so 27 in all, plus new jobs and an achievement for them |
+| Hands that move | Springy hands: a figure-eight sway in step with your feet, lag and tilt when you turn, a dip when you land, a kick for every shot. A second quick swing of the briefcase is a punch with the left |
+| Inspect with F or I | Works for the rod, all six weapons and anything you carry. Fish hang floppy in your hands with a card that shows weight, length, bonuses and price |
+| Loud slot machine | The Lucky Molar: neon pink, cyan, gold and lime, turning reels, running bulbs, a lever you really pull, clicks, thuds, a held breath when the first two match, coins and confetti for a jackpot, and a sad noise when you lose. Game money only |
+| Moody world, smooth light | Shadows reach to the horizon, haze lies over the water, soft light on edges, a wet shine on fish, and gold-toothed fish, muzzle flashes and the slot machine glow against the grey |
+| Slightly pixelated display | Pixel numbers, small pixel pictures on the belt, a square crosshair and pixel frames. Longer texts stay in a normal, readable letter |
+
+**Not copied.** Your brief says to replicate *How to Fish* exactly. I built the features you listed, but with this game's own art, names, sounds and slot machine.
+
+**A few things work differently from the brief.** "Longshot" starts at 30 m, because the islands are too small for 50 to 100 m. The close weapon is the briefcase, not a knife or brass knuckles. Soft shading in corners (SSAO) is only on with High quality, because it is the heaviest effect and slower laptops need the room.
+
+**Everyone needs 2.3.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.2.0
 | You said | Now |
@@ -14,8 +30,6 @@ Version 2.2.0 is finished and runs on this Mac, alone and online. The Windows ve
 | Darker all around | Heavy skies on all three islands, dark menus, and slower music in a minor key. Dark, but you can still see everything you need |
 | Name tags on top | Everybody has a name over their head, friends and islanders, with a line about what they do or are muttering. Whoever has a job for you has a "!" as well |
 | Everyone taller | Islanders are 1.93 to 2.30 m tall with long legs and smaller heads. You are taller too, and look at the world from 30 cm higher |
-
-**Everyone needs 2.2.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.1.0
 | You said | Now |
@@ -46,7 +60,7 @@ Version 2.2.0 is finished and runs on this Mac, alone and online. The Windows ve
 | Better music | New tunes for every island and every giant |
 | It feels like a sample game | A story of 16 jobs over 3 islands, with an ending |
 
-In the game: 15 fish, each with a rare gold-toothed version; 6 weapons with upgrades; 4 rods; 3 baits; 3 islands; 3 giants with 3 phases each; 24 hidden denture crates; 26 achievements, a grill, a slot machine (game money only), 10 kinds of trick shot, hats and a fish file.
+In the game: 15 fish, each with a rare gold-toothed version; 6 weapons with upgrades; 4 rods; 3 baits; 3 islands; 3 giants with 3 phases each; 24 hidden denture crates; 27 achievements, a grill, a slot machine (game money only), 27 kill bonuses, hats and a fish file.
 
 ## Which file goes to whom
 All in the `release` folder:
@@ -54,7 +68,7 @@ All in the `release` folder:
 | Send this | To | Size |
 |---|---|---|
 | `OverbiteBay-Mac-AppleSilicon.zip` | Friends with an M1 or newer Mac | 113.9 MB |
-| `OverbiteBay-Mac-Intel.zip` | Friends with an older Intel Mac | 120.9 MB |
+| `OverbiteBay-Mac-Intel.zip` | Friends with an older Intel Mac | 121.0 MB |
 | `OverbiteBay-Windows.zip` | Friends with 64-bit Windows 10 or 11 | 140.9 MB |
 | `Overbite Bay.app` | You. Double-click it | |
 
@@ -65,38 +79,39 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 249 automated tests | All pass |
-| 240 checks on the finished app | All pass |
+| 321 automated tests | All pass |
+| 260 checks on the finished app | All pass |
 | 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
+| Badges at five window sizes, in the finished app | 3 or 10 badges at once stay clear of messages, the counter, the ammunition and the cards |
 | Menus and pages, in the finished app | Small letters are big enough to read, a controller can reach every button, and at three window sizes the messages do not cover each other or the middle of the screen |
 | Opens through macOS's normal launcher, as a double-click does | Works |
 | The last job on screen, in the finished app | Giant beaten in all three phases, ending shown, job handed in and saved |
 | Real mouse capture and looking around | Works in the finished app. Earlier this was only tested with a stand-in |
 | Keys, controller (simulated), menus, saving, damaged save, window size, Quit | All pass in the finished app |
 | Closing or quitting at a bad moment | Progress and settings are kept |
-| Online, over the real internet: host, join by code, carry together, drop out and return, lock, remove, version message, host leaving | All pass, with one finished app and one robot player |
+| Online, over the real internet: host, join by code, carry together, drop out and return, lock, remove, version message, host leaving | All pass, with one finished app and one robot player. Hosting was run three times in a row. While I was still building, it failed 2 checks in one run and passed the next four; I did not find out why, and it has not come back |
 | Both Mac zips, unzipped | Signatures verify, same game as the one I tested |
 | Windows zip | Opens without errors, holds a 64-bit Windows program and the same game |
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.2.0 app, except where it says otherwise.
+All measured on the finished 2.3.0 app, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10 minutes of nonstop play on High | under 1.2 GB | 964 MB at the start, 888 MB at the end, 1,026 MB at most |
+| Memory, 10 minutes of nonstop play | under 1.2 GB | 1,047 MB at the start, 918 MB at the end, 1,067 MB at most |
 | Memory aim | under 800 MB | **Missed on High.** On Low about 715 MB and on Medium about 780 MB, measured on 2.0.0 |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
-| Growth over time, with three friends | none | Not growing: 835, 826, 819 and 782 MB after four rounds of friends swapping items, leaving and coming back |
-| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 49; 25 slow frames out of 36,060, the worst a third of a second |
-| Triangles | 250,000 | 244,000 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
-| Draw calls | 200 | 199 at most, in the same views |
-| Physics bodies | 60 | 31 at most when I looked, across the 21 robot games |
+| Growth over time, with three friends | none | Not growing: 855, 835, 826 and 791 MB after four rounds of friends swapping items, leaving and coming back |
+| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 49, right after the start; 27 slow frames out of 36,099, the worst a third of a second |
+| Triangles | 250,000 | 244,108 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Draw calls | 200 | 198 at most, in the same views |
+| Physics bodies | 60 | 20 at most in the same 10 minutes; 31 at most across 21 robot games, measured on 2.2.0 |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not this time: 2,952 MB at most that I saw. It is about 2,450 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not this time: 2,949 MB at most that I saw. It is about 2,800 MB now |
 
 ## Not tested
 - **Windows.** I checked what is inside the zip. The game has never been run on Windows.
@@ -107,6 +122,8 @@ All measured on the finished 2.2.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.3.0:** four reviews with fresh eyes, then a fifth that doubted the first four. They found 27 different things and I fixed them all. The ones you would have noticed: your arms crossed when you looked over a beach ball, your hand grabbed air beside the slot machine's lever, a friend who joined late saw prices that were too low, leaving while the reels turned lost your win, and the badges covered other messages.
+
 **2.2.0:** two reviews with fresh eyes. They found that the shopkeepers stood with their backs to you, that a name could show twice over one head, that long messages could get stuck, and that your briefcase had lost reach when everybody grew. All fixed, each with its own test.
 
 **2.1.0:** the last review checked my own fixes and found four mistakes in them. The serious one: the first giant could freeze inside the shipwreck if you stood still at the bell. My robots never noticed, because they always move. All four are fixed, and each has its own test now.
