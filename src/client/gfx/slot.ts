@@ -25,7 +25,7 @@ export class Reels {
   /** Returns the reels that stopped just now. */
   update(dt: number): number[] {
     const was = this.t, t = this.t = was + dt, hit: number[] = []; this.ticks.length = 0; if (was > 9) { this.speed.fill(0); return hit; }
-    for (let i = 0; i < 3; i++) { const S = this.S[i]!, old = this.at[i]!; if (was < S && t >= S) hit.push(i); const u = t - S; this.at[i] = u < 0 ? this.want[i]! - this.v[i]! * left(t, S, this.slow[i]!) : this.want[i]! + .11 * Math.exp(-u * 13) * Math.sin(u * 34); this.speed[i] = u < 0 ? (this.at[i]! - old) / Math.max(dt, 1e-4) : 0; if (was < S && Math.floor(this.at[i]!) > Math.floor(old)) this.ticks.push({ reel: i, v: Math.min(1.4, Math.max(.02, (this.at[i]! - old) / Math.max(dt, 1e-4) / PACE)) }); }
+    for (let i = 0; i < 3; i++) { const S = this.S[i]!, old = this.at[i]!; if (was < S && t >= S) hit.push(i); const u = t - S; this.at[i] = u < 0 ? this.want[i]! - this.v[i]! * left(t, S, this.slow[i]!) : this.want[i]! + .235 * Math.exp(-u * 12.5) * Math.sin(u * 30); this.speed[i] = u < 0 ? (this.at[i]! - old) / Math.max(dt, 1e-4) : 0; if (was < S && Math.floor(this.at[i]!) > Math.floor(old)) this.ticks.push({ reel: i, v: Math.min(1.4, Math.max(.02, (this.at[i]! - old) / Math.max(dt, 1e-4) / PACE)) }); }
     return hit;
   }
 }
@@ -37,27 +37,28 @@ const hue = (h: number): RGB3 => { h = (h % 1 + 1) % 1 * 6; const f = (o: number
  * machine as a whole never flashes more than three times a second, because that can make people ill.
  */
 export function lampAt(m: Mood, t: number, l: Lamp): RGB3 {
-  if (l.k === 'bulb') { const run = (v: number) => (l.i + Math.floor(t * v)) % 3 === 0, mid = Math.abs(l.i / l.n * 2 - 1);
+  if (l.k === 'bulb') { const run = (v: number) => (l.i + Math.floor(v)) % 3 === 0, up = 1 - Math.abs(l.i / l.n * 2 - 1); /* 0 at both feet of the arch, 1 at the top of it */
     switch (m) {
-      case 'spin': return run(-15) ? dim(NEON.gold, 3.4) : dim(NEON.magenta, 1.1); case 'tense': case 'hold': return mid > 1 - (t * .62 % 1) ? dim(NEON.gold, 3) : dim(NEON.magenta, .5);
-      case 'win': return (l.i + Math.floor(t * 7)) % 2 ? dim(NEON.gold, 4.2) : dim(NEON.lime, 1.4); case 'jackpot': return dim(hue(l.i / l.n * 2 - t * 1.1), (l.i + Math.floor(t * 11)) % 2 ? 4.4 : 2.2);
-      case 'lose': return dim(NEON.gold, .12); default: return dim(NEON.gold, run(-4) ? 2.8 : .45);
+      case 'spin': return run(-15 * t + 3000) ? dim(NEON.gold, 3.4) : dim(NEON.magenta, 1.1); case 'tense': return run(3 * t + 5.5 * t * t) ? dim(NEON.gold, 4.2) : dim(NEON.magenta, .7); case 'hold': return up < t * 5 ? dim(NEON.gold, 2.2) : dim(NEON.magenta, .7);
+      case 'win': return (l.i + Math.floor(t * 7)) % 2 ? dim(NEON.gold, 4.2) : dim(NEON.lime, 1.4); case 'jackpot': return dim(hue(l.i / l.n * 2 - t * 1.1), (l.i + Math.floor(t * 11)) % 2 ? 4.6 : 2.2);
+      case 'lose': return dim(NEON.gold, .12); default: { /* nobody playing: three turns, one after another, so that something is always going on */ const u = t % 14; if (u < 6) return dim(NEON.gold, run(-4 * u + 3000) ? 2.8 : .45); if (u < 10) return dim(NEON.gold, up < (u - 6) / 2.6 ? 1.9 : .3); const d = Math.abs(((l.i / l.n - (u - 10) / 2 + 9) % 1)); return dim(NEON.gold, .35 + 3.4 * Math.max(0, 1 - d * 5)); }
     } }
   const c = NEON[l.k], p = STRIP.indexOf(l.k) / 4;
   switch (m) {
-    case 'spin': return dim(c, 2.1); case 'tense': return dim(c, l.k === 'cyan' ? 2.6 + .5 * Math.sin(t * 15) : 1.1); case 'hold': return dim(c, 1.6); case 'win': return dim(c, 2.8); case 'jackpot': return dim(hue(t * .7 + p), 3.4);
+    case 'spin': return dim(c, 2.1); case 'tense': return dim(c, l.k === 'cyan' ? 2.6 + .5 * Math.sin(t * 15) : 1.1); case 'hold': return dim(c, 1.6); case 'win': return dim(c, 2.8); case 'jackpot': return dim(hue(t * .7 + p), t % .4 < .2 ? 3.7 : 2.7); /* the strobe: two and a half a second, and no faster */
     case 'lose': return dim(c, .3 + .5 * Math.min(1, t * t * .3)); default: return dim(c, 1.6 + .12 * Math.sin(t * 1.4 + p * 6.28));
   }
 }
 const LONG: Partial<Record<Mood, number>> = { win: 1.9, jackpot: 5, lose: 1.5 };
 /** The whole act, from the pull to the lights calming down. */
 export class Act {
-  reels = new Reels(); mood: Mood = 'idle'; t = 0; private r: readonly number[] = [0, 1, 2]; private more = 0;
+  reels = new Reels(); mood: Mood = 'idle'; t = 0; /** How dark the rest of the island goes while the last reel turns, 0 to 1. */ gloom = 0; private r: readonly number[] = [0, 1, 2]; private more = 0;
   private go(m: Mood) { this.mood = m; this.t = 0; }
   spin(r: readonly number[]) { this.r = r; this.reels.spin(r); this.go('spin'); }
   end(pay: number) { const k = tier(pay); this.more = k === 3 ? 3.5 : 0; this.go(k > 1 ? 'jackpot' : k ? 'win' : 'lose'); }
   update(dt: number): number[] {
     this.t += dt; const hit = this.reels.update(dt); if (hit.includes(1) && tense(this.r)) this.go('tense'); if (hit.includes(2)) this.go('hold');
+    const m = this.mood, want = m === 'spin' ? .14 : m === 'tense' ? .62 + .065 * this.r[0]! : m === 'hold' ? .55 * this.gloom + .2 * +tense(this.r) : 0; this.gloom = want ? this.gloom + (want - this.gloom) * (1 - Math.exp(-dt * 5)) : 0;
     if (this.t > (LONG[this.mood] ?? (this.mood === 'hold' ? 2 : 99)) + (this.mood === 'jackpot' ? this.more : 0) && this.mood !== 'idle') this.go('idle'); return hit;
   }
 }

@@ -6,7 +6,7 @@ import { BEATS, type BeatName } from '../../shared/reload.ts';
 import { MECH } from './mech.ts';
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
-import { payout, readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
+import { payout, readReels, RUNG, rungs, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Tread } from '../steps.ts';
 import type { Ask, Reply } from './jobs.ts';
 
@@ -198,7 +198,7 @@ export class Sound {
       case FX.cooked: return [{ n: 'cooked', far: 3, all: .2 }];
       case FX.burnt: return [{ n: 'burnt', far: 1.6 }];
       case FX.spin: { const r = readReels(a), at = stops(r), l: Lay[] = [{ n: 'spin', g: .95, exact: true, duck: .7, hold: spinEnd(r) }]; const won = payout(r); at.forEach((t, i) => { l.push({ n: 'stop', t, r: 1 + i * .06, exact: true, far: 1.3 }); if (i < 2 || won) l.push({ n: 'chime', t, r: 2 ** ([0, 4, r[0] === r[1] && r[1] === r[2] ? 12 : 7][i]! / 12), g: .8, exact: true, far: 1.3 }); else l.push({ n: 'clank', t, g: .8, exact: true, far: 1.1 }); }); if (tense(r)) l.push({ n: 'tense', t: at[1], exact: true, duck: .45, hold: at[2] }); return l; }
-      case FX.win: return tier(c) > 1 ? [{ n: 'win.1', far: 3, all: .3, duck: .35, hold: 3, exact: true }] : [{ n: 'win.0', far: 1.6 }];
+      case FX.win: return tier(c) > 1 ? [{ n: 'win.1', far: 3, all: .3, duck: .35, hold: 3, exact: true }, ...rungs(c).map((_, i, l): Lay => ({ n: 'badge', t: i * RUNG, r: 2 ** ([0, 4, 7, 12, 16][i + 5 - l.length]! / 12), g: .5, exact: true, far: 2 }))] : [{ n: 'win.0', far: 1.6 }];
       case FX.lose: return [{ n: 'lose', g: .9 }];
       case FX.scare: return [{ n: 'yelp.' + z(b, 4), g: .9, r: .72 + .3 * (NPCS[z(a, NPCS.length - 1)]!.voice), far: 1.5 }];
       case FX.rico: return [{ n: 'rico', g: .9, far: 1.8 }];

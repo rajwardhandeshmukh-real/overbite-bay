@@ -1,6 +1,6 @@
 // The Lucky Molar: when each reel stops, what the lights do, and what it pays.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { PAYS, payout, SPIN_COST, spinEnd, spinResult, stops, tense } from '../src/shared/slots.ts'; import { Reels, lampAt, MOODS, type Lamp } from '../src/client/gfx/slot.ts'; import { Rng } from '../src/shared/math.ts'; import { FX } from '../src/shared/content.ts'; import { rig, sp } from './rig.ts';
+import { PAYS, payout, rungs, RUNG, SPIN_COST, spinEnd, spinResult, stops, tense } from '../src/shared/slots.ts'; import { Act, Reels, lampAt, MOODS, type Lamp } from '../src/client/gfx/slot.ts'; import { Rng } from '../src/shared/math.ts'; import { FX } from '../src/shared/content.ts'; import { rig, sp } from './rig.ts';
 
 const combos = Array.from({ length: 125 }, (_, i) => [Math.floor(i / 25), Math.floor(i / 5) % 5, i % 5]), D = 1 / 60;
 test('the reels stop one after another, and the last one takes its time when the first two match', () => {
@@ -40,7 +40,7 @@ test('the money arrives after the last reel has stopped, and the event says how 
 void sp;
 test('the machine lights up, turns and pays in the real scene, on every island', async () => {
   const { buildLevel } = await import('../src/shared/terrain.ts'), { view } = await import('./lib/stage.ts');
-  for (const isle of [0, 1, 2]) { const v = view(buildLevel(isle)), M = v.molar; assert.ok(M, 'it is there'); const meshes: any[] = []; M.root.traverse((o: any) => o.isMesh && meshes.push(o)); assert.ok(meshes.length <= 3, 'three things to draw, no more');
+  for (const isle of [0, 1, 2]) { const v = view(buildLevel(isle)), M = v.molar; assert.ok(M, 'it is there'); const meshes: any[] = []; M.root.traverse((o: any) => o.isMesh && meshes.push(o)); assert.ok(meshes.length <= 4, 'four things to draw, no more'); { const n = meshes.reduce((k, m) => k + (m.geometry.index?.count ?? m.geometry.attributes.position.count) / 3, 0); assert.ok(n < 3450, `${n} triangles`); }
     const uv = M.face.geometry.attributes.uv.array, col = M.neon.geometry.attributes.color.array, sum = () => col.reduce((a: number, b: number) => a + b, 0), a = [...uv], idle = sum(); M.spin([2, 2, 1]); for (let t = 0; t < 1; t += D) M.update(D, 3); assert.notDeepEqual([...uv].slice(0, 60), a.slice(0, 60)); assert.deepEqual([...uv].slice(-24), a.slice(-24), 'the sign stands still');
     for (let t = 0; t < 2; t += D) M.update(D, 3); assert.equal(M.act.mood, 'tense'); for (let t = 0; t < 1; t += D) M.update(D, 3); M.end(14); M.update(.1, 3); assert.equal(M.act.mood, 'jackpot'); assert.ok(sum() > idle * 1.2); for (let t = 0; t < 11; t += D) M.update(D, 3); assert.equal(M.act.mood, 'idle');
     const p = M.at(0, 0, 1), s = buildLevel(isle).spots.find(o => o.id === 'slots')!; assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < .5, 'it faces the place you stand'); }
@@ -48,3 +48,14 @@ test('the machine lights up, turns and pays in the real scene, on every island',
 test('leaving while the reels turn still pays what was drawn', () => {
   const r = rig(1, 4, { bots: false, run: { isle: 2, open: 3, coins: 5000 } }); r.run(.5); const d = r.host.d; let saved = 0; d.onSave = s => { saved = s.coins; }; for (let i = 0; i < 60; i++) { d.spin = null; const c = d.run.coins; d.spin = { t: 2, reels: [0, 0, 0], pay: 4, bet: 400, by: 0 } as never; d.flush(); assert.equal(saved, c + 1600); assert.equal(d.spin, null); break; }
 });
+test('a reel snaps a little past its picture and springs back onto it', () => {
+  const E = .002; for (const r of [[0, 1, 2], [3, 3, 1]]) { const S = stops(r), first = new Reels(); first.spin(r); for (let t = 0; t < S[2] + 1.5; t += E) first.update(E); const rest = [...first.at], R = new Reels(), top = [0, 0, 0], late = [0, 0, 0]; R.spin(r);
+    for (let t = E; t < S[2] + 1; t += E) { R.update(E); for (let i = 0; i < 3; i++) { const o = R.at[i]! - rest[i]!; if (t > S[i]!) top[i] = Math.max(top[i]!, o); if (t > S[i]! + .45) late[i] = Math.max(late[i]!, Math.abs(o)); } }
+    top.forEach((o, i) => { assert.ok(o > .09 && o < .2, `reel ${i} goes ${o.toFixed(3)} past`); assert.ok(late[i]! < .012, `reel ${i} is still`); }); }
+});
+test('while everybody holds their breath the bulbs run faster and faster, and the island goes dark by how much is at stake', () => {
+  const lamps: Lamp[] = Array.from({ length: 50 }, (_, i): Lamp => ({ k: 'bulb', i, n: 50 })), pat = (t: number) => lamps.map(l => Math.max(...lampAt('tense', t, l)) > 2 ? 1 : 0).join(''), changes = (a: number, b: number) => { let n = 0, p = pat(a); for (let t = a; t < b; t += .005) { const q = pat(t); if (q !== p) n++; p = q; } return n; };
+  assert.ok(changes(1.2, 1.6) > changes(0, .4) * 2, 'faster'); const dark = (r: number[], t: number) => { const A = new Act(); A.spin(r); for (let q = 0; q < t; q += D) A.update(D); return A.gloom; };
+  assert.ok(dark([4, 4, 1], 3) > .7); assert.ok(dark([0, 0, 1], 3) < dark([4, 4, 1], 3) - .15, 'a pair of fish is not worth a blackout'); assert.ok(dark([0, 1, 2], 1.9) < .2); const A = new Act(); A.spin([4, 4, 1]); for (let q = 0; q < 3.4; q += D) A.update(D); A.end(3); A.update(D); assert.equal(A.gloom, 0, 'the lights come back with the money');
+});
+test('a big win counts its multiplier up, step by step, to exactly what it paid', () => { for (const p of PAYS.three) { const l = rungs(p); assert.equal(l.at(-1), p); assert.ok(l.length >= 3 && l.length <= 5, String(l)); assert.deepEqual([...l].sort((a, b) => a - b), l); assert.ok(l.length * RUNG < 1.4); } assert.deepEqual(rungs(1), []); assert.deepEqual(rungs(0), []); });

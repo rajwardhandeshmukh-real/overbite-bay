@@ -1,7 +1,7 @@
 // What each event in the game looks like: particles, flashes, shakes, hand movements and pop-up words.
 import { EK, FX, SPECIES, STYLES, TRICK, W } from '../shared/content.ts';
 import { unmask, worth } from '../shared/tricks.ts';
-import { readReels, tier } from '../shared/slots.ts';
+import { readReels, RUNG, rungs, tier } from '../shared/slots.ts';
 import { bodyH, groundAt } from '../shared/terrain.ts';
 import { fresh, SHOUT } from './lines.ts';
 import { PT, type Bit } from './gfx/fx.ts';
@@ -21,11 +21,13 @@ export function juice(f: number[], me: number, wv: WorldView, hud: Voice, name: 
   const own = a === me, muz = (glow: T3, r: number) => { if (!wv.muzzle(a, me, m)) m.set(x, y, z); st.glow(m.x, m.y, m.z, r, glow, .09); return m; }, act = (id: number, n: number) => { if (id === me) wv.hands.do(n); else wv.who(id)?.do(n); };
   /** The machine pays: coins pour out of the tray, and three alike set the whole thing off. */
   const payday = (n: number, pay: number, mine: boolean) => {
-    const M = wv.molar, k3 = tier(pay); if (!M) return; M.end(pay); const p = M.at(0, .5, .66), top = M.at(0, 2.5, .3), o = M.out, coins = Math.round([0, 9, 30, 44][k3]! * k), CF = ['#ff1fa8', '#35e8ff', '#b6ff2e', '#ffd21f'];
-    for (let i = 0; i < coins; i++) { const s = 1.2 + Math.random() * 2.2, w = R(1.5); P.add(p.x + R(.2) * o.z, p.y + R(.05), p.z - R(.2) * o.x, { k: PT.coin, c: '#ffffff', s: .2, life: 1.7, g: 11, spin: 9, floor: true, late: i / coins * (k3 > 1 ? 1.6 : .4), v: [o.x * s + o.z * w, 2.2 + Math.random() * 2.4, o.z * s - o.x * w] }); }
+    const M = wv.molar, k3 = tier(pay); if (!M) return; M.end(pay); const p = M.at(0, .5, .66), top = M.at(0, 2.5, .3), o = M.out, coins = Math.round([0, 12, 60, 110][k3]! * k), up = rungs(pay), wait = up.length * RUNG, CF = ['#ff1fa8', '#35e8ff', '#b6ff2e', '#ffd21f'];
+    for (let i = 0; i < coins; i++) { /* a fountain: a tight jet out of the tray that swings from side to side */ const u = i / coins, s = .9 + Math.random() * (k3 > 1 ? 1.5 : 2.2), w = k3 > 1 ? Math.sin(u * 19) * 1.7 + R(.4) : R(1.5); P.add(p.x + R(.2) * o.z, p.y + R(.05), p.z - R(.2) * o.x, { k: PT.coin, c: '#ffffff', s: .2, life: 1.9, g: 11, spin: 9, floor: true, late: u * [0, .4, 1.7, 2.8][k3]!, v: [o.x * s + o.z * w, (k3 > 1 ? 3.9 : 2.2) + Math.random() * (k3 > 1 ? 2 : 2.4), o.z * s - o.x * w] }); if (k3 > 1 && i % 2) P.add(p.x + R(.2) * o.z, p.y, p.z - R(.2) * o.x, { k: PT.star, neon: '#ffc93c', hot: 2.2, add: .8, s: .1, life: .7, g: 7, spin: 8, late: u * [0, .4, 1.7, 2.8][k3]!, v: [o.x * s * 1.3 + o.z * w + R(.8), 3 + Math.random() * 3, o.z * s * 1.3 - o.x * w + R(.8)] }); }
     if (k3 > 1) { for (let i = 0; i < 110 * k * (k3 > 2 ? 1.5 : 1); i++) { const w = R(3.4), s = Math.random() * 3.4; P.add(top.x + R(.5) * o.z, top.y, top.z - R(.5) * o.x, { k: i % 5 ? PT.flake : PT.star, neon: CF[i % 4]!, hot: 1.5, s: i % 5 ? .1 : .2, life: 2.6, g: 5, drag: 1.1, spin: 11, floor: true, late: Math.random() * (k3 > 2 ? 1.6 : .7), v: [o.x * s + o.z * w, 2.2 + Math.random() * 4.6, o.z * s - o.x * w] }); }
-      for (let i = 0; i < 3; i++) P.add(top.x, top.y - .6, top.z, { k: PT.ring, neon: CF[i]!, hot: 2, add: 1, s: .5, s1: 7, life: .6, late: i * .16 }); st.glow(top.x + o.x, top.y - .6, top.z + o.z, 11, [3.4, 2.2, 1.4], 1.6); if (far < 14) wv.shake(k3 > 2 ? .75 : .5); if (mine || far < 9) hud.cheer(k3 > 2 ? 'Jackpot!!!' : 'Jackpot!', k3 > 2 ? 4.4 : 3); }
-    { const q = M.at(1.12, 1.6, .5); /* beside the reels, where nothing else is written */ wv.pops.add(q.x, q.y, q.z, pay === 1 ? 'Money back' : '+' + money(n), pay === 1 ? 'word neon' : 'cash big', k3 > 1 ? 3 : 1.7, k3 > 1 ? 1.35 : 1.1, pay === 1 ? '#35e8ff' : undefined); } };
+      for (let i = 0; i < 3; i++) P.add(top.x, top.y - .6, top.z, { k: PT.ring, neon: CF[i]!, hot: 2, add: 1, s: .5, s1: 7, life: .6, late: i * .16 }); st.glow(top.x + o.x, top.y - .6, top.z + o.z, 11, [3.4, 2.2, 1.4], 1.6); if (far < 14) wv.shake(Math.min(.85, .3 + Math.log10(pay) * .28)); if (mine || far < 9) hud.cheer(k3 > 2 ? 'Jackpot!!!' : 'Jackpot!', k3 > 2 ? 4.4 : 3); }
+    if (k3 === 1 && far < 6) wv.shake(.09);
+    up.slice(0, -1).forEach((n, i) => { const q = M.at(1.12, 1.02 + i * .17, .5); wv.pops.add(q.x, q.y, q.z, `\u00d7${n}`, 'word neon', .42, .8 + i * .18, CF[(i + 1) % 4], i * RUNG); }); if (up.length) { const q = M.at(1.12, 1.9, .5); wv.pops.add(q.x, q.y, q.z, `\u00d7${pay}`, 'word neon', 2.6, 1.75, '#ffd21f', wait - RUNG); }
+    { const q = M.at(1.12, 1.6, .5); /* beside the reels, where nothing else is written */ wv.pops.add(q.x, q.y, q.z, pay === 1 ? 'Money back' : '+' + money(n), pay === 1 ? 'word neon' : 'cash big', k3 > 1 ? 3 : 1.7, k3 > 1 ? 1.35 : 1.1, pay === 1 ? '#35e8ff' : undefined, wait); } };
   switch (code) {
     case FX.cast: act(a, 3); if (own) wv.kick(-3.4); break; case FX.hookIn: splash(.55); break; case FX.splash: splash([.55, 1, 1.9, 3.2][a] ?? 1); if (a >= 2) wv.shake(.18 * a, { x, y, z }); break;
     case FX.bite: splash(.5); if (own) { hud.bite(); wv.pops.add(x, y + .9, z, '!', 'bite', 1.1, 1.3); } break; case FX.hooked: splash(1); act(a, 0); if (own) { wv.shake(.22); wv.kick(-3); if (b < 0) wv.pops.add(x, y + .6, z, 'Snagged!', 'word', .9); } break;

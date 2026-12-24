@@ -16,4 +16,6 @@ export const stops = (r: readonly number[]): [number, number, number] => [1.05, 
 export const spinEnd = (r: readonly number[]) => stops(r)[2] + .3;
 /** 0 nothing, 1 a pair, 2 three of a kind, 3 three of something rare. */
 export const tier = (pay: number) => pay >= 14 ? 3 : pay >= 4 ? 2 : pay > 0 ? 1 : 0;
+/** What the multiplier counts through on its way up after three alike, and the seconds between two of them. */
+export const RUNG = .17, rungs = (pay: number): number[] => pay < 4 ? [] : [...[2, 3, 5, 8, 14, 32].filter(v => v < pay).slice(-4), pay];
 export const packReels = (r: readonly number[]) => r[0]! * 25 + r[1]! * 5 + r[2]!; export const readReels = (n: number): [number, number, number] => { n = Math.min(124, Math.max(0, Math.floor(n) || 0)); return [Math.floor(n / 25), Math.floor(n / 5) % 5, n % 5]; };
