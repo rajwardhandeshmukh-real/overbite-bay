@@ -1,11 +1,11 @@
 // Keyboard, mouse and gamepad into one stream of inputs.
 import { BT } from '../shared/content.ts';
 import type { Input } from '../shared/move.ts';
-import type { Action, Settings } from './settings.ts';
+import { inspectKey, type Action, type Settings } from './settings.ts';
 
 export class Controls {
   s: Settings; canvas: HTMLCanvasElement; down = new Set<string>(); tapped = new Set<string>(); yaw = 0; pitch = 0; slot = 0; owned: boolean[] = [true, true]; playing = false; zoom = 1; capture: ((code: string | null) => void) | null = null; padUsed = false; padSprint = false; private padPrev: boolean[] = []; /** Buttons held since a menu was open. They do nothing until let go. */ private padOld: number[] = []; private padBtn = 0; private padMx = 0; private padMz = 0; private padTap = 0; private navT = 0;
-  onPause: () => void = () => {}; onLock: (on: boolean) => void = () => {}; onNav: (d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') => void = () => {}; onSlot: () => void = () => {}; onFirst: () => void = () => {}; force = false;
+  onPause: () => void = () => {}; onLock: (on: boolean) => void = () => {}; onNav: (d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') => void = () => {}; onSlot: () => void = () => {}; onInspect: () => void = () => {}; onFirst: () => void = () => {}; force = false;
   constructor(canvas: HTMLCanvasElement, s: Settings) {
     this.canvas = canvas; this.s = s;
     addEventListener('keydown', e => { this.onFirst(); if (this.capture) { e.preventDefault(); e.stopPropagation(); if (!e.repeat && !e.code.startsWith('Meta')) { /* Command and Windows keys belong to the computer */ const c = this.capture; this.capture = null; c(e.code === 'Escape' ? null : e.code); } return; } if (!this.playing) return; if (e.code === 'Escape') { if (!this.locked) this.onPause(); return; } if (e.metaKey || e.altKey && e.code === 'F4') return; /* closing the window belongs to the computer */ e.preventDefault(); if (!e.repeat) { this.lock(0); this.press(e.code); } }, true);
@@ -23,7 +23,7 @@ export class Controls {
   /** Browsers refuse a new lock for about a second after Escape, so keep trying briefly. */
   lock(tries = 6) { if (this.force || !this.playing || this.locked) return; let r: unknown; try { r = this.canvas.requestPointerLock(); } catch { r = Promise.reject(); } if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { if (tries > 0) setTimeout(() => this.lock(tries - 1), 280); }); }
   setPlaying(on: boolean) { if (this.playing === on) return; this.playing = on; this.down.clear(); this.tapped.clear(); this.padBtn = 0; if (on) { this.padOld = Array(20).fill(1); this.lock(); } else if (document.pointerLockElement) document.exitPointerLock(); }
-  private press(c: string) { this.down.add(c); this.tapped.add(c); const k = this.s.keys; for (let i = 0; i < 7; i++) if (c === k[`slot${i + 1}` as Action]) this.pick(i); }
+  private press(c: string) { this.down.add(c); this.tapped.add(c); const k = this.s.keys; for (let i = 0; i < 7; i++) if (c === k[`slot${i + 1}` as Action]) this.pick(i); if (inspectKey(this.s, c)) this.onInspect(); }
   pick(i: number) { if (i === this.slot || !this.owned[i]) return; this.slot = i; this.onSlot(); }
   /** Next or previous thing you actually own. */
   cycle(d: number) { for (let i = 1; i < 7; i++) { const n = (this.slot + d * i + 70) % 7; if (this.owned[n]) return this.pick(n); } }
@@ -36,7 +36,7 @@ export class Controls {
     const dead = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < .16) return [0, 0]; const k = Math.min(1, (l - .16) / .8) / l; return [x * k, y * k]; }; const [lx, ly] = dead(g.axes[0] ?? 0, g.axes[1] ?? 0), [rx, ry] = dead(g.axes[2] ?? 0, g.axes[3] ?? 0); if (lx || ly || rx || ry || b.some(x => x)) this.padUsed = true;
     if (this.playing) {
       this.padMx = lx; this.padMz = ly; const cv = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.7), k = 3.4 * this.s.pad * dt * this.zoom; this.turn(-cv(rx) * k, -cv(ry) * k * .75 * (this.s.invert ? -1 : 1)); if (hit(10)) this.padSprint = !this.padSprint; if (Math.hypot(lx, ly) < .3) this.padSprint = false;
-      const map: [number, number][] = [[0, BT.jump], [2, BT.grab], [7, BT.use], [6, BT.aim], [3, BT.emote], [1, BT.reload]]; for (const [i, v] of map) { if (b[i]) this.padBtn |= v; if (hit(i)) this.padTap |= v; } if (this.padSprint) this.padBtn |= BT.sprint; if (hit(5) || hit(15)) this.cycle(1); if (hit(4) || hit(14)) this.cycle(-1); if (hit(12)) this.pick(0); if (hit(13)) this.pick(1); if (hit(9)) this.onPause();
+      const map: [number, number][] = [[0, BT.jump], [2, BT.grab], [7, BT.use], [6, BT.aim], [3, BT.emote], [1, BT.reload]]; for (const [i, v] of map) { if (b[i]) this.padBtn |= v; if (hit(i)) this.padTap |= v; } if (this.padSprint) this.padBtn |= BT.sprint; if (hit(5) || hit(15)) this.cycle(1); if (hit(4) || hit(14)) this.cycle(-1); if (hit(12)) this.pick(0); if (hit(13)) this.pick(1); if (hit(11)) this.onInspect(); if (hit(9)) this.onPause();
     } else { this.navT -= dt; const dir = b[12] || ly < -.6 ? 'up' : b[13] || ly > .6 ? 'down' : b[14] || lx < -.6 ? 'left' : b[15] || lx > .6 ? 'right' : null; if (!dir) this.navT = 0; else if (this.navT <= 0) { this.navT = this.navT === 0 ? .32 : .16; this.onNav(dir); } if (hit(0)) this.onNav('ok'); if (hit(1) || hit(9)) this.onNav('back'); }
     this.padPrev = b;
   }

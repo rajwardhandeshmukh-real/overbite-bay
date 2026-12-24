@@ -226,6 +226,8 @@ export class Sound {
     const n = l.length, b = beat(n); l.forEach((_, i) => { const k = [0, 4, 7, 12, 16, 19, 24][i % 7]! + Math.floor(i / 7) * 3; this.shot('badge', .6 + .02 * i, 2 ** (Math.min(k, 26) / 12), i % 2 ? .14 : -.14, 20000, 1, i * b); });
     if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
+  /** Turning something over in your hands. */
+  handle(n: 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap', wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.2.0', .5, 1.2] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
   foot(surface: number, run: boolean) { this.step = -this.step; this.shot(`foot.${clamp(Math.round(surface) || 0, 0, 4)}.${run ? 1 : 0}`, rnd(.8, 1), rnd(.93, 1.08), this.step * .13); }
   jump() { this.shot('jump', .8, rnd(.95, 1.06)); }
