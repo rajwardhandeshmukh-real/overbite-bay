@@ -3,16 +3,19 @@ import { DENTURES, GAME_VERSION, HATS, ISLES, LURES, NPCS, PCOLORS, QUESTS, RODS
 import type { GameClient } from '../net/client.ts';
 import type { ClientMsg, Look, Meta } from '../net/protocol.ts';
 import type { SaveData } from '../shared/save.ts';
+import type { Awards } from '../shared/awards.ts';
 import { cleanCode, CODE_LEN, type NetProblem } from '../net/peer.ts';
-import { h, logo, money, type Kid, type Props } from './dom.ts';
+import { h, key, logo, money, pin, type Kid, type Props } from './dom.ts';
+import { AWARDS } from '../shared/awards.ts';
+import { PAGES, type Row } from './handbook.ts';
 import type { Controls } from './input.ts';
 import { ACTION_NAMES, ACTIONS, DEFAULT_KEYS, keyName, turnOk, type Settings } from './settings.ts';
 import type { Sound } from './audio/sound.ts';
 import type { Thumbs } from './thumbs.ts';
 
 export interface Game {
-  s: Settings; save: SaveData; thumbs: Thumbs; client: GameClient | null; isHost: boolean; code: string; room: 'none' | 'opening' | 'open' | 'lost' | 'failed'; snd: Sound; ctl: Controls; fullscreen: boolean;
-  play(fresh: boolean): void; host(): void; openRoom(): void; join(code: string): void; cancelJoin(): void; leave(): void; quit(): void; resume(): void; say(m: ClientMsg): void; kick(id: number): void; lock(on: boolean): void; setLook(l: Look): void; settingsChanged(): void; setFullscreen(on: boolean): void;
+  s: Settings; save: SaveData; thumbs: Thumbs; client: GameClient | null; awards: Awards; isHost: boolean; code: string; room: 'none' | 'opening' | 'open' | 'lost' | 'failed'; snd: Sound; ctl: Controls; fullscreen: boolean;
+  play(fresh: boolean): void; host(): void; openRoom(): void; join(code: string): void; cancelJoin(): void; leave(): void; quit(): void; resume(): void; say(m: ClientMsg): void; kick(id: number): void; lock(on: boolean): void; setLook(l: Look): void; settingsChanged(): void; setFullscreen(on: boolean): void; relearn(): void; lessonOn(): boolean; skipLesson(): void; keyed(t: string): Kid[];
 }
 export const PROBLEMS: Record<NetProblem, [string, string]> = {
   offline: ['No answer from the meeting point', 'The game uses a small public server to introduce players to each other, and it did not answer. Check that this computer is online, then try again. You can play solo without the internet.'],
@@ -21,11 +24,11 @@ export const PROBLEMS: Record<NetProblem, [string, string]> = {
   turn: ['The relay did not work', 'The TURN relay in Settings did not get you connected. Check its address, name and password under Settings, Online.'],
   lost: ['The connection dropped', 'You were disconnected and could not get back in. If your friend is still hosting, join again with the same code. Your seat is kept.'],
 };
-export type Screen = 'none' | 'title' | 'join' | 'joining' | 'message' | 'pause' | 'room' | 'shop' | 'boat' | 'fish' | 'look' | 'settings' | 'victory' | 'confirm';
+export type Screen = 'none' | 'title' | 'join' | 'joining' | 'message' | 'pause' | 'room' | 'shop' | 'boat' | 'fish' | 'look' | 'settings' | 'victory' | 'confirm' | 'awards' | 'guide';
 /** Screens that sit over a running game, where Back means carry on playing. */
 const OVER: Screen[] = ['pause', 'shop', 'boat', 'victory'];
 export class Menus {
-  g: Game; root: HTMLElement; screen: Screen = 'none'; private back: Screen[] = []; tab = 'play'; private msg: { title: string; body: string; again?: string } | null = null; joinStep = ''; private sure: { title: string; body: string; yes: string; act: () => void } | null = null; private rebinding: string | null = null; lastCode = ''; shopTab: 'weapon' | 'rod' | 'lure' = 'weapon'; pick = 0; fishPick = 0; shopNpc = 1; private over: Element | null = null;
+  g: Game; root: HTMLElement; screen: Screen = 'none'; private back: Screen[] = []; tab = 'play'; private msg: { title: string; body: string; again?: string } | null = null; joinStep = ''; private sure: { title: string; body: string; yes: string; act: () => void } | null = null; private rebinding: string | null = null; lastCode = ''; shopTab: 'weapon' | 'rod' | 'lure' = 'weapon'; pick = 0; fishPick = 0; page = 0; shopNpc = 1; private over: Element | null = null;
   constructor(g: Game, root: HTMLElement) { this.g = g; this.root = root; root.addEventListener('pointerover', e => { const b = (e.target as HTMLElement).closest?.('button'); if (b && b !== this.over && !b.disabled) this.g.snd.ui('move'); this.over = b; }); }
   get open() { return this.screen !== 'none'; }
   /** Switch screens. `from` remembers where Back should go. */
@@ -42,7 +45,7 @@ export class Menus {
   private form(title: Kid, body: Kid, foot: Kid, width: number, o: { extra?: Kid; cls?: string } = {}) { return h('div', 'shade', null, h('section', 'form ' + (o.cls ?? ''), { style: `width:min(${width}px,100%)`, role: 'dialog' }, h('header', '', null, h('h2', '', null, title), o.extra), h('div', 'in', { 'data-s': 'in' }, body), foot ? h('footer', '', null, foot) : null)); }
   private drawn: Screen = 'none';
   /** Draws the current screen. Drawing the same one again keeps the selected button selected. */
-  render() { const k = this.drawn === this.screen ? (document.activeElement as HTMLElement | null)?.dataset?.k : undefined, f = { title: () => this.title(), join: () => this.join(), joining: () => this.joining(), message: () => this.messageForm(), pause: () => this.pause(), room: () => this.room(), shop: () => this.shop(), boat: () => this.boat(), fish: () => this.fish(), look: () => this.look(), settings: () => this.settings(), victory: () => this.victory(), confirm: () => this.confirm(), none: () => h('div') }[this.screen]; this.root.replaceChildren(...(this.screen === 'none' ? [] : [f()])); this.drawn = this.screen; if (k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); }
+  render() { const k = this.drawn === this.screen ? (document.activeElement as HTMLElement | null)?.dataset?.k : undefined, f = { title: () => this.title(), join: () => this.join(), joining: () => this.joining(), message: () => this.messageForm(), pause: () => this.pause(), room: () => this.room(), shop: () => this.shop(), boat: () => this.boat(), fish: () => this.fish(), look: () => this.look(), settings: () => this.settings(), awards: () => this.awards(), guide: () => this.guide(), victory: () => this.victory(), confirm: () => this.confirm(), none: () => h('div') }[this.screen]; this.root.replaceChildren(...(this.screen === 'none' ? [] : [f()])); this.drawn = this.screen; if (k) this.root.querySelector<HTMLElement>(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true }); }
 
   // ---- controller focus: move to the nearest button in a direction
   nav(d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') {
@@ -56,7 +59,7 @@ export class Menus {
     const g = this.g, r = g.save.run, tab = (label: string, sub: string, act: () => void, cls = '') => h('button', 'tab ' + cls, { 'data-k': label, onclick: () => { g.snd.ui('ok'); act(); } }, h('b', '', null, label), sub ? h('span', '', null, sub) : null);
     return h('div', 'title', null, logo(), h('nav', '', null,
       r ? tab('Continue', `${ISLES[r.isle]!.name}, ${money(r.coins)}`, () => g.play(false), 'canary') : tab('Start', 'Solo, or invite friends later', () => g.play(true), 'canary'), tab('Host a game', 'Up to three friends join with a code', () => g.host(), 'pink'), tab('Join a friend', 'Type their room code', () => this.show('join', true), 'teal'),
-      h('div', 'minor', null, this.btn('Fish file', () => this.show('fish', true)), this.btn('Staff badge', () => this.show('look', true)), this.btn('Settings', () => this.show('settings', true)), r ? this.btn('New game', () => this.ask('Start a new game?', 'Your money, weapons and jobs go back to day one. Your fish file and hats stay.', 'Start over', () => g.play(true))) : null, this.btn('Quit', () => g.quit()))),
+      h('div', 'minor', null, this.btn('How to play', () => this.show('guide', true)), this.btn('Fish file', () => this.show('fish', true)), this.btn('Achievements', () => this.show('awards', true)), this.btn('Staff badge', () => this.show('look', true)), this.btn('Settings', () => this.show('settings', true)), r ? this.btn('New game', () => this.ask('Start a new game?', 'Your money, weapons and jobs go back to day one. Your fish file and hats stay.', 'Start over', () => g.play(true))) : null, this.btn('Quit', () => g.quit()))),
       h('p', 'corner', null, `Version ${GAME_VERSION}`));
   }
   private join() {
@@ -88,7 +91,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- pause, room
   private pause() {
-    const g = this.g, M = g.client?.meta, online = !!g.code || !g.isHost, more = (M?.players.filter(p => p.on).length ?? 1) > 1; return this.form('Lunch break', [h('div', 'list', null, this.btn('Back to work', () => { this.back = []; g.resume(); }, 'main', { quiet: true }), this.btn(online ? 'Room and crew' : 'Invite friends', () => this.show('room', true)), this.btn('Fish file', () => this.show('fish', true)), this.btn('Staff badge', () => this.show('look', true)), this.btn('Settings', () => this.show('settings', true)), this.btn(g.isHost ? 'Save and leave' : 'Leave the room', () => { if (g.isHost && more) this.ask('Close the room?', 'You are the host, so everyone goes home when you leave. The game is saved.', 'Close it', () => g.leave()); else g.leave(); }), this.btn('Quit to desktop', () => { if (g.isHost && more) this.ask('Quit?', 'You are the host, so everyone goes home when you quit. The game is saved.', 'Quit', () => g.quit()); else g.quit(); })), h('p', 'dim small', null, 'The fish do not stop while this is open.')], null, 380);
+    const g = this.g, M = g.client?.meta, online = !!g.code || !g.isHost, more = (M?.players.filter(p => p.on).length ?? 1) > 1; return this.form('Lunch break', [h('div', 'list', null, this.btn('Back to work', () => { this.back = []; g.resume(); }, 'main', { quiet: true }), this.btn(online ? 'Room and crew' : 'Invite friends', () => this.show('room', true)), h('div', 'two', null, this.btn('How to play', () => this.show('guide', true)), this.btn('Settings', () => this.show('settings', true)), this.btn('Fish file', () => this.show('fish', true)), this.btn('Achievements', () => this.show('awards', true)), this.btn('Staff badge', () => this.show('look', true)), g.lessonOn() ? this.btn('Skip the lesson', () => { g.skipLesson(); this.back = []; g.resume(); }) : this.btn('Repeat the lesson', () => { g.relearn(); this.back = []; g.resume(); })), this.btn(g.isHost ? 'Save and leave' : 'Leave the room', () => { if (g.isHost && more) this.ask('Close the room?', 'You are the host, so everyone goes home when you leave. The game is saved.', 'Close it', () => g.leave()); else g.leave(); }), this.btn('Quit to desktop', () => { if (g.isHost && more) this.ask('Quit?', 'You are the host, so everyone goes home when you quit. The game is saved.', 'Quit', () => g.quit()); else g.quit(); })), h('p', 'dim small', null, 'The fish do not stop while this is open.')], null, 460);
   }
   private room() {
     const g = this.g, M = g.client?.meta; if (!M) return h('div'); const body: Kid[] = [];
@@ -103,6 +106,15 @@ export class Menus {
     const g = this.g, G = g.save.guide, n = G.filter(e => e.c).length, i = this.fishPick, S = SPECIES[i]!, e = G[i]!, met = e.c > 0;
     const tiles = SPECIES.map((s, k) => h('button', `tile fi${k === i ? ' on' : ''}${G[k]!.c ? '' : ' un'}`, { 'data-k': 'f' + k, 'aria-label': G[k]!.c ? s.name : 'Not caught yet', onclick: () => { g.snd.ui('move'); this.fishPick = k; this.refresh(); } }, h('img', '', { src: g.thumbs.fish(k, G[k]!.g > 0), alt: '' })));
     return this.form('Fish file', h('div', 'split', null, h('div', 'tiles t5', null, tiles), h('div', 'detail' + (met ? '' : ' un'), null, h('div', 'pic', null, h('img', '', { src: g.thumbs.fish(i, e.g > 0), alt: '' }), e.g ? h('span', 'stamp gold', null, 'Gold tooth') : null), h('h3', '', null, met ? S.name : 'Not caught yet'), h('p', '', null, met ? S.blurb : `Lives around ${ISLES[S.isle]!.name}.`), met ? h('p', 'how', null, S.tip) : null, met ? h('dl', 'facts', null, h('dt', '', null, 'Caught'), h('dd', '', null, e.c), h('dt', '', null, 'Gold-toothed'), h('dd', '', null, e.g), h('dt', '', null, 'Biggest'), h('dd', '', null, `${Math.round(S.len * Math.max(.5, e.best) * 100)} cm`), h('dt', '', null, 'Usual price'), h('dd', '', null, money(S.pay))) : null)), [this.btn('Back', () => this.goBack(), '', { quiet: true }), h('span', 'grow'), h('b', '', null, `${n} of ${SPECIES.length} on file`)], 1000);
+  }
+
+  // ---------------------------------------------------------------- achievements and how to play
+  private awards() {
+    const g = this.g, A = g.awards, n = g.save.awards.length, num = (k: number) => k.toLocaleString('en-US'); return this.form('Achievements', h('div', 'awards', null, AWARDS.map(a => { const on = A.has(a.id), at = A.progress(a.id); return h('div', 'aw' + (on ? ' on' : ''), null, pin(a.pin, 58, on), h('div', '', null, h('b', '', null, a.name), h('p', '', null, a.text), !on && a.n > 1 ? h('i', 'bar', { style: `--p:${at / a.n}` }, h('em', '', null, `${num(at)} of ${num(a.n)}`)) : null)); })), [this.btn('Back', () => this.goBack(), '', { quiet: true }), h('span', 'grow'), h('b', '', null, `${n} of ${AWARDS.length} earned`)], 1000);
+  }
+  private guide() {
+    const g = this.g, P = PAGES[this.page] ?? PAGES[0]!, icon = (r: Row) => { const i = r.icon, im = (src: string) => h('img', '', { src, alt: '' }); return h('div', 'ic', null, i.key ? key(g.keyed(`{${i.key}}`).map(k => k instanceof HTMLElement ? k.textContent : '').join('')) : i.fish !== undefined ? im(g.thumbs.fish(i.fish)) : i.weapon !== undefined ? im(g.thumbs.weapon(i.weapon)) : i.rod !== undefined ? im(g.thumbs.rod(i.rod)) : i.lure !== undefined ? im(g.thumbs.lure(i.lure)) : pin(i.pin!, 62)); };
+    return this.form('How to play', [h('div', 'segs', null, PAGES.map((p, i) => this.btn(p.name, () => { this.page = i; this.root.classList.add('still'); this.render(); }, 'seg' + (p === P ? ' on' : ''), { key: 'pg' + p.id }))), h('div', 'pane book', null, P.rows.map(r => h('div', 'rule', null, icon(r), h('div', '', null, h('b', '', null, r.title), h('p', '', null, g.keyed(r.text))))))], [this.btn('Back', () => this.goBack(), '', { quiet: true })], 860);
   }
 
   // ---------------------------------------------------------------- staff badge

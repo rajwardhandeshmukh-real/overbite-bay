@@ -48,7 +48,7 @@ function looped(x: Buf, sec: number): Buf { const n = floor(sec * SR) & ~1, X = 
 
 // ------------------------------------------------------------------ the list
 // Only sounds with real sparkle are kept at the full sample rate; the rest have nothing above 9 kHz and take half the memory.
-const BRIGHT = /^(ui\.(move|swap|coin|error)|foot\.[014]|cast|bite|splash\.[01]|swing\.0|bonk|hit|armor|impact|rico|staple|flare|shred|harpoon|fizz|dry|coin|sell|buy|grab|cooked|sizzle|win\.0|questDone|shock.0|tooth|clamp|style|reel|denture)/;
+const BRIGHT = /^(ui\.(move|swap|coin|error|tick|award)|foot\.[014]|cast|bite|splash\.[01]|swing\.0|bonk|hit|armor|impact|rico|staple|flare|shred|harpoon|fizz|dry|coin|sell|buy|grab|cooked|sizzle|win\.0|questDone|shock.0|tooth|clamp|style|reel|denture)/;
 const L: Recipe[] = [], S = (name: string, takes: number, lv: number, make: Make, o: Partial<Recipe> = {}) => { L.push({ name, takes, lv, make, half: !BRIGHT.test(name), ...o }); };
 
 // interface: small, dry, woody and a bit toothy
@@ -61,6 +61,9 @@ S('ui.swap', 2, .4, r => { const x = B(.2); air(x, 0, .1, .7, u => 1500 + 2200 *
 S('ui.join', 1, .5, () => tune(B(1.1), 'steel', [[0, 67, .3], [.09, 72, .3], [.18, 76, .3], [.27, 79, .4]], .8));
 S('ui.leave', 1, .45, () => tune(B(1.1), 'steel', [[0, 79, .3], [.1, 74, .3], [.2, 67, .4]], .8));
 S('ui.coin', 3, .42, r => { const x = B(.5); coin(x, 0, 2350 * r.r(.96, 1.05), .9, r); return x; });
+S('ui.tick', 2, .5, r => { const x = B(.75); click(x, 0, 2600, .5, r); return tune(x, 'glock', [[.01, 84, .2], [.09, 91, .4]], .75); });
+S('ui.tip', 1, .4, r => { const x = B(.7); air(x, 0, .16, .45, u => 1400 + 2600 * u, 1.2, u => sin(PI * u) ** 2, r); return tune(x, 'kalimba', [[.05, 72, .3], [.13, 79, .4]], .7); });
+S('ui.award', 1, .62, r => { const x = B(2.2); thud(x, 0, 90, .7, .1, r); modes(x, .01, 620, METAL, .3, r); tune(x, 'brass', [[.12, 67, .13], [.26, 71, .13], [.4, 74, .13], [.54, 79, .55]], .55); tune(x, 'glock', [[.12, 79, .2], [.26, 83, .2], [.4, 86, .2], [.54, 91, .8], [.68, 95, .7], [.82, 98, .7]], .4); for (const n of [67, 71, 74]) add(x, note('brass', n, .55, .7), .24, .54); add(x, DRUM.crash!(.45, r).l, .35, .54); return x; });
 S('ui.quest', 1, .5, r => { const x = B(1.3); air(x, 0, .3, .35, u => 2600 + 1800 * sin(u * 20), .8, u => sin(PI * u) * (.5 + .5 * sin(u * 60)), r); return tune(x, 'glock', [[.06, 79, .3], [.16, 84, .3], [.26, 83, .3], [.36, 86, .6]], .7); });
 
 // feet: heel, then the ground answering

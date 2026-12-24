@@ -4,7 +4,7 @@ import { FX, NPCS, SPECIES } from '../../shared/content.ts';
 import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
-export type UiSound = 'move' | 'ok' | 'back' | 'error' | 'open' | 'swap' | 'join' | 'leave' | 'coin' | 'quest';
+export type UiSound = 'move' | 'ok' | 'back' | 'error' | 'open' | 'swap' | 'join' | 'leave' | 'coin' | 'quest' | 'tick' | 'tip' | 'award';
 export type LoopName = 'reel' | 'sea' | 'wind' | 'birds' | 'lava' | 'fire' | 'zap' | 'heartbeat';
 
 const RATE = 44100, FADE = 1.5, VOICES = 28, SAME = 4, SAME_MS = 60, TUNE_BYTES = 80e6;

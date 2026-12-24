@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, STYLES } from '../shared/content.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt, matAt } from '../shared/terrain.ts';
+import { Lesson } from './lesson.ts';
+import { Awards } from '../shared/awards.ts';
 import { cleanSave, newSave, type SaveData } from '../shared/save.ts';
 import { initPhysics } from '../sim/world.ts';
 import { GameHost } from '../net/host.ts';
@@ -40,7 +42,7 @@ const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); private loaded = false; thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
-  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; private fresh = false; private v1 = new THREE.Vector3();
+  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; awards = new Awards(() => this.save, a => { this.hud.award(a); void this.store(); }); private v1 = new THREE.Vector3();
 
   async boot() {
     $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.loaded = true; this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
@@ -79,13 +81,13 @@ class App implements Game {
   private begin(link: Link, local: boolean) {
     for (const c of this.cast) c.p.root.removeFromParent(); for (const l of this.leapers) l.b.o.removeFromParent(); const c = this.client = new GameClient(link, this.myLook(), this.sessionTok, { local }); this.wv.reset(); this.hud.reset(); this.phase = 'joining'; this.isle = -1; this.acc = 0; this.ctl.slot = 0; this.ctl.yaw = this.ctl.pitch = 0; this.bot = null; this.mute = 0; void bridge.keepAwake(true).catch(() => {});
     c.onFx = l => { if (this.client === c) for (const f of l) this.effect(f); }; c.onMeta = (m, first) => { if (this.client === c) this.meta(m, first); }; c.onEnd = (r, v) => { if (this.client === c) this.ended(r, v); };
-    c.onCatch = (sp, g, by, size) => { const e = this.save.guide[sp]!, had = e.c > 0; if (by !== c.id && had) return; e.c++; if (g) e.g++; e.best = Math.max(e.best, size); if (!had) { const n = this.save.guide.filter(x => x.c).length, hat = HATS.find(x => x.need === n); this.hud.toast(`New in the fish file: ${SPECIES[sp]!.name}`, 'good', 3600); if (hat) this.hud.toast(`Hat unlocked: ${hat.name}`, 'gold', 4200); this.snd.ui('quest'); } void this.store(); };
+    c.onCatch = (sp, g, by, size) => { const e = this.save.guide[sp]!, had = e.c > 0; if (by !== c.id && had) return; e.c++; if (g) e.g++; e.best = Math.max(e.best, size); this.awards.check(); if (!had) { const n = this.save.guide.filter(x => x.c).length, hat = HATS.find(x => x.need === n); this.hud.toast(`New in the fish file: ${SPECIES[sp]!.name}`, 'good', 3600); if (hat) this.hud.toast(`Hat unlocked: ${hat.name}`, 'gold', 4200); this.snd.ui('quest'); } void this.store(); };
     c.onSay = (npc, lines, kind) => { if (this.client !== c) return; if (kind === 3) { this.menus.shopNpc = npc; this.over('shop'); this.snd.ui('open'); } else if (kind === 4) { this.over('boat'); this.snd.ui('open'); } else { this.hud.say(npc, lines, kind); this.mute = ACT; } }; c.onTrick = (by, n) => { if (by === c.id) { this.save.tricks += n; void this.store(); } };
     c.onWin = () => { this.save.wins++; void this.store(); setTimeout(() => { if (this.client === c) this.over('victory'); }, 7500); }; c.onWelcome = () => c.say({ t: 'equip', rod: this.save.gear.rod, lure: this.save.gear.lure }); if (c.id >= 0) c.onWelcome(); if (c.meta) c.onMeta(c.meta, true);
   }
   /** Open a menu on top of the running game. */
   private over(s: 'shop' | 'boat' | 'victory' | 'pause' | 'room') { this.ctl.setPlaying(false); this.menus.show(s); }
-  private hostSession(fresh: boolean) { this.teardown(); this.isHost = true; this.sessionTok = this.save.token; if (fresh) { this.save.run = null; this.save.gear = { rod: 0, lure: 0 }; } this.fresh = !this.save.run; const H = this.hostG = new GameHost({ run: this.save.run, seed: (Math.random() * 2 ** 31) | 0 }); H.d.onSave = r => { this.save.run = r; void this.store(); }; const [a, b] = directPair(); H.addLink(a, true); this.begin(b, true); H.advance(performance.now()); }
+  private hostSession(fresh: boolean) { this.teardown(); this.isHost = true; this.sessionTok = this.save.token; if (fresh) { this.save.run = null; this.save.gear = { rod: 0, lure: 0 }; } const H = this.hostG = new GameHost({ run: this.save.run, seed: (Math.random() * 2 ** 31) | 0 }); H.d.onSave = r => { this.save.run = r; void this.store(); }; const [a, b] = directPair(); H.addLink(a, true); this.begin(b, true); H.advance(performance.now()); }
   play(fresh: boolean) { this.hostSession(fresh); }
   host() { this.hostSession(false); this.openRoom(); this.over('room'); }
   turn() { const t = this.s.turn; return t.url && turnOk(t.url) ? t : null; }
@@ -110,21 +112,24 @@ class App implements Game {
   }
 
   // ---- commands from the menus
+  lessonOn() { return !this.hud.lesson.done; } skipLesson() { this.hud.lesson.skip(); if (!this.save.hints.includes('lesson')) this.save.hints.push('lesson'); void this.store(); }
+  relearn() { this.save.hints = this.save.hints.filter(h => h !== 'lesson'); this.hud.lesson = new Lesson(false, true); void this.store(); } keyed(t: string) { return this.hud.keyed(t); }
   say(m: ClientMsg) { this.client?.say(m); } kick(id: number) { this.hostG?.kick(id); } lock(on: boolean) { this.hostG?.setLocked(on); }
   resume() { if (!this.client) return this.toTitle(); this.menus.hide(); this.ctl.setPlaying(true); this.mute = ACT; }
   pause() { if (!this.client || this.menus.open) return; this.pausedAt = performance.now(); this.snd.ui('back'); this.over('pause'); }
 
   // ---- things the host tells us
   private meta(m: Meta, first: boolean) {
-    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons];
+    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id);
     if (m.isle !== this.isle) {
       this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
-      if (first && this.fresh) setTimeout(() => { if (this.client === c) this.hud.toast(this.ctl.padUsed ? 'Left stick walks, press it to run. Right stick looks' : `Walk with ${(['fwd', 'left', 'back', 'right'] as const).map(a => this.hud.k(a)).join(' ')}, look with the mouse`, 'tip', 6500); }, 4300); this.last = performance.now();
+      this.last = performance.now();
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
   private effect(f: number[]) {
     const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
-    if (code === FX.style && b === id && STYLES[a]) H.once('style', 'Tricks raise the price. You see the total when the fish is sold', 5200); if (code === FX.launch) H.once('launch', 'It is coming for you! Get your briefcase out, or anything else you own', 4200); if (code === FX.kill && d === id) H.once('kill', `Pick it up with ${H.k('grab')} and take it to the big scale`, 5200); if (code === FX.down && a === id) H.once('down', 'Going down costs a little money. Grilled fish heals you fully', 5200); if (code === FX.bossTell && a >= 0) H.once('tell', 'Red on the ground means move', 4200);
+    if (code === FX.style && b === id && STYLES[a]) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal) H.once('thief');
+    if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }
 
   // ---- time

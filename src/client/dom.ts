@@ -1,3 +1,4 @@
+import type { Pin } from '../shared/awards.ts';
 // Tiny page builder. It only ever sets text, never HTML, so nothing another player types can become part of the page.
 export type Kid = Node | string | number | null | undefined | false | Kid[];
 export type Props = Record<string, unknown>;
@@ -19,3 +20,12 @@ export function logo(): SVGElement {
   const L = (c: string, x: number, y: number, s: number, r: number) => { const t = svg('text', { x: 0, y: 0, 'text-anchor': 'middle', 'font-family': 'Overbite', 'font-size': s, fill: '#fff', stroke: ink, 'stroke-width': 13, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill', transform: `translate(${x} ${y}) rotate(${r})` }); t.textContent = c; return t; };
   [...'OVERBITE'].forEach((c, i) => up.append(L(c, x0 + P * (i + .5), 112 + bow(i, 8, 14), 104, (i - 3.5) * 1.6))); [...'BAY'].forEach((c, i) => low.append(L(c, 282 + i * 98, 338 + bow(i, 3, 4), 104, (i - 1) * -3))); g.append(low, up); return g;
 }
+
+/** Enamel pins for achievements: a coloured disc, a raised rim and one white picture. */
+const PINS: Record<Pin, [string, string]> = {
+  fish: ['#14b8b0', 'M11 33C18 20 37 18 45 32L55 22V43L45 34C37 47 18 46 11 33Z'], case: ['#b5713a', 'M11 25H53V47H11ZM24 25V17H40V25'], coin: ['#f2b01e', 'M32 14A18 18 0 1 0 32 50A18 18 0 1 0 32 14ZM38 26C34 22 26 23 26 28C26 33 38 31 38 37C38 42 29 43 25 38M32 19V45'], flame: ['#ff7a3c', 'M33 10C35 20 46 26 45 38C44 48 38 52 32 52C25 52 19 47 19 39C19 31 26 30 27 21C30 24 33 19 33 10Z'],
+  wave: ['#2f8fe0', 'M9 42C15 20 34 14 45 25C37 24 34 31 40 35C46 39 52 37 55 34V46C40 52 22 52 9 42Z'], wing: ['#7a8cf0', 'M10 42C12 24 28 14 55 14C53 21 49 25 44 27C47 29 43 35 37 35C39 39 32 44 26 43C20 46 14 46 10 42Z'], scale: ['#2ea36b', 'M14 50L18 38H46L50 50ZM32 38V32M32 10A11 11 0 1 0 32 32A11 11 0 1 0 32 10ZM32 21L38 16'], star: ['#ff7f96', 'M32 9L38.500 24.500L55 26L42.500 37L46.300 53L32 44.500L17.700 53L21.500 37L9 26L25.500 24.500Z'],
+  tooth: ['#f2b01e', 'M17 14C24 10 40 10 47 14C50 24 49 34 46 42C44 50 40 54 38 54C35 54 36 42 32 42C28 42 29 54 26 54C24 54 20 50 18 42C15 34 14 24 17 14Z'], book: ['#1a6fd0', 'M32 18C26 13 18 13 10 15V48C18 46 26 46 32 51C38 46 46 46 54 48V15C46 13 38 13 32 18ZM32 18V51'], crown: ['#d92b43', 'M12 48L9 20L22 31L32 13L42 31L55 20L52 48Z'], slot: ['#8a55d6', 'M10 17H54V47H10ZM24.700 17V47M39.300 17V47M14 25H20.500L16.500 39M28.500 25H35L31 39M43.500 25H50L46 39'],
+  shout: ['#ff9a2e', 'M9 13H55V41H33L21 53V41H9ZM32 19V29M32 34V36'], plaster: ['#e58a6a', 'M13 37L37 13C44 7 57 20 51 27L27 51C20 57 7 44 13 37ZM25 25L39 39'], boat: ['#0f9d94', 'M8 38H56L47 52H16ZM32 38V10L50 31H32M27 31V18L15 31Z'], heart: ['#ff5a78', 'M32 53C12 39 8 28 12 20C17 11 28 13 32 22C36 13 47 11 52 20C56 28 52 39 32 53Z'],
+};
+export function pin(k: Pin, size = 64, on = true): SVGElement { const [c, d] = PINS[k]; return svg('svg', { viewBox: '-4 -4 72 74', class: 'pin' + (on ? '' : ' off'), width: size, height: size, 'aria-hidden': 'true' }, svg('circle', { cx: 32, cy: 36, r: 32, class: 'pin-low' }), svg('circle', { cx: 32, cy: 32, r: 32, fill: c, class: 'pin-face' }), svg('circle', { cx: 32, cy: 32, r: 27.5, fill: 'none', class: 'pin-rim' }), svg('path', { d, class: 'pin-art' })); }
