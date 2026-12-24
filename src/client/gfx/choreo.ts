@@ -18,6 +18,8 @@ const clamp = (x: number) => x < 0 ? 0 : x > 1 ? 1 : x; /** Slow, quick, slow. *
 export function go(S: readonly Stop[], t: number): Go { let a = S[0]![2]; for (const [at, takes, where] of S.slice(1)) { if (t >= at) { a = where; continue; } return t > at - takes ? { a, b: where, u: ramp(t, at - takes, at) } : { a, b: a, u: 0 }; } return { a, b: a, u: 0 }; }
 /** How far a magazine comes down before it is clear, and a shell back. */
 export const OUT = { [W.staple]: .15, [W.harpoon]: .085, [W.flare]: .085, [W.shred]: .07 } as Record<number, number>;
+/** How far an empty staple magazine is drawn falling before it is a thing of its own, and how fast it goes by then; how far a spent flare case hops out. */
+export const FALL = .17, FALL_V = Math.sqrt(2 * 9.8 * FALL), HOP = .2;
 /** What a gun looks like when nothing is going on. */
 export function resting(id: number, w: Works, rig = atRest()): { rig: Rig; gone: boolean; spear: boolean } {
   if (id === W.staple) rig.slide = w.ready || w.rounds ? 0 : 1; if (id === W.flare) { rig.hammer = w.ready ? 1 : 0; rig.barrel = !w.ready && w.rounds ? 1 : 0; } if (id === W.harpoon && !w.ready && (w.rounds || !w.seated)) rig.slide = rig.lift = 1; return { rig, gone: !w.seated && (id === W.staple || id === W.harpoon), spear: w.ready };
@@ -30,7 +32,7 @@ export function filling(g: Going): Frame & { spear: boolean } {
     const S = id === W.staple, rel = when('release'), out = when('out'), inn = when('in'), rack = when('rack'), open = when('open'), close = when('close'); f.d = S ? lean(-.075, .045, .035, .3, .34, -.34) : lean(-.07, .07, .03, .2, .3, -.3);
     if (rel !== undefined && out !== undefined) {
       if (S) { const c = ramp(t, 0, rel - .02) * (1 - ramp(t, rel + .05, rel + .27)); /* tipped towards the middle, so that you see the finger find the catch */ f.d[0] -= c * .05; f.d[1] += c * .03; f.d[4] -= c * .55; f.d[5] += c * .95; } if (S) rig.latch = ramp(t, rel - .13, rel) * (1 - ramp(t, rel + .08, rel + .24)); /* the forefinger goes to the catch, pushes it in, and comes back; on the rifle it is the thumb of the other hand */
-      if (S && dry) { L.push([out + .06, .26, 'away']); /* the empty one drops by its own weight */ const fall = 4.9 * Math.max(0, t - rel - .02) ** 2; if (fall < .17) f.slip = fall; else f.gone = f.loose = true; }
+      if (S && dry) { L.push([out + .06, .26, 'away']); /* the empty one drops by its own weight */ const fall = 4.9 * Math.max(0, t - rel - .02) ** 2; if (fall < FALL) f.slip = fall; else f.gone = f.loose = true; }
       else { L.push(S ? [rel + .05, .14, 'mag'] : [rel - .01, .25, 'mag'], [out + .26, .24, 'away']); if (t > rel) f.held = true; f.slip = ramp(t, rel + .05, out + .02) * far; if (t > out + .26) f.gone = true; }
     } else if (inn !== undefined) L.push([Math.max(.12, inn - .36), Math.max(.1, inn - .4), 'away']);
     if (inn !== undefined) {
@@ -45,7 +47,7 @@ export function filling(g: Going): Frame & { spear: boolean } {
   if (id === W.flare) {
     const open = when('open'), eject = when('eject'), load = when('load'), close = when('close')!, k = when('load') === undefined ? 1 : 0; f.d = lean(-.075, .05, .02, .5, .3, -.16); rig.barrel = open === undefined ? rig.barrel : ramp(t, open - .02, open + .1) * (1 + .1 * Math.sin(Math.min(1, Math.max(0, t - open - .06) / .16) * Math.PI)); rig.latch = open === undefined ? 0 : ramp(t, open - .12, open - .02) * (1 - ramp(t, open + .1, open + .22)); if (t > close - .11) rig.barrel = (k ? 1 : rig.barrel) * (1 - snap(t, close - .11, close)); rig.hammer = from.ready ? 1 : ramp(t, open === undefined ? 0 : open, (open ?? 0) + .14);
     if (open !== undefined) { const c = ramp(t, 0, open - .04) * (1 - ramp(t, open + .02, open + .2)); f.d[0] -= c * .04; f.d[4] -= c * .5; f.d[5] += c * .7; } const shut = Math.sin(clamp((t - close + .12) / .24) * Math.PI); f.d[3] += shut * .22; f.d[1] += shut * .02;
-    if (load !== undefined) { const gone = eject ?? (open ?? 0) + .12, reach = load - .16, off = Math.max(gone + .06, reach - .3); L.push([reach, reach - off, 'mag'], [load + .3, .24, 'away']); if (t > off) { f.held = t < load; f.full = true; f.slip = t < reach ? far : far * (1 - ramp(t, reach, load)); } else if (t > gone) { f.slip = snap(t, gone, gone + .07) * .2; f.gone = f.loose = t > gone + .07; } }
+    if (load !== undefined) { const gone = eject ?? (open ?? 0) + .12, reach = load - .16, off = Math.max(gone + .08, reach - .3); f.loose = t > gone + .07; /* from then on: a slow picture must not miss it */ L.push([reach, reach - off, 'mag'], [load + .3, .24, 'away']); if (t > off) { f.held = t < load; f.full = true; f.slip = t < reach ? far : far * (1 - ramp(t, reach, load)); } else if (t > gone) { f.slip = snap(t, gone, gone + .07) * HOP; f.gone = f.loose; } }
   }
   if (id === W.shred) {
     const S = plan.beats.filter(b => b.ev === 'shell').map(b => b.t), rack = when('rack'); f.d = lean(-.05, .05, .03, .26, .42, -.42); let n = 0; f.gone = false;

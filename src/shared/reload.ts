@@ -18,14 +18,14 @@ export function plan(id: number, g: Works): Plan | null {
   const mag = WEAPONS[id]?.mag ?? 0, more = g.rounds < mag;
   if (id === W.staple) {
     if (!g.seated) return g.ready ? P('finish', .84, ['in', .46]) : P('finish', 1.3, ['in', .46], ['rack', .98]);
-    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 1.84, ['release', .22], ['out', .45], ['in', 1], ['rack', 1.5]);
+    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 1.84, ['release', .22], ['out', .43], ['in', 1], ['rack', 1.5]);
   }
   if (id === W.harpoon) {
     if (!g.seated) return g.ready ? P('finish', 1.1, ['in', .62]) : P('finish', 1.72, ['in', .62], ['close', 1.32]);
-    if (!g.ready && g.rounds) return P('finish', 1.1, ['open', .3], ['close', .72]); if (!more) return null; return g.ready ? P('tactical', 1.86, ['release', .31], ['out', .57], ['in', 1.35]) : P('dry', 2.62, ['open', .3], ['release', .7], ['out', .94], ['in', 1.63], ['close', 2.23]);
+    if (!g.ready && g.rounds) return P('finish', .84, ['close', .48]); /* the bolt is still back */ if (!more) return null; return g.ready ? P('tactical', 1.86, ['release', .31], ['out', .57], ['in', 1.35]) : P('dry', 2.62, ['open', .3], ['release', .7], ['out', .94], ['in', 1.63], ['close', 2.23]);
   }
   if (id === W.flare) {
-    if (!g.ready && g.rounds >= mag) return P('finish', .46, ['close', .24]); if (!more) return null; if (!g.ready && g.rounds) return P('finish', .96, ['load', .42], ['close', .74]);
+    if (!g.ready && g.rounds >= mag) return P('finish', .46, ['close', .24]); if (!more) return null; if (!g.ready && g.rounds) return P('finish', 1.04, ['load', .5], ['close', .82]);
     return g.ready ? P('tactical', 1.2, ['open', .24], ['load', .7], ['close', 1]) : P('dry', 1.58, ['open', .24], ['eject', .5], ['load', 1.04], ['close', 1.36]);
   }
   if (id === W.shred) {

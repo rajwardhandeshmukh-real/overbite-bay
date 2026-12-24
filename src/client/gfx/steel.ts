@@ -94,7 +94,7 @@ export const SOFT = { value: 1 };
 /** The number of parts of one model that can move by themselves. */
 export const MOVING = 12;
 export function hard(o: { fp?: boolean; bend?: boolean } = {}): Hard {
-  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .1, anisotropy: .5, alphaToCoverage: true }) as unknown as Hard; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uPart: { value: Array.from({ length: MOVING }, () => new THREE.Matrix4()) }, uSoot: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMag: { value: new THREE.Vector4(0, 0, .05, .009) }, uRounds: { value: 99 }, uSag: { value: 0 } };
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .1, anisotropy: .5, alphaToCoverage: true }) as unknown as Hard; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uPart: { value: Array.from({ length: MOVING }, () => new THREE.Matrix4()) }, uSoot: { value: [new THREE.Vector4(0, 0, 0, 0), new THREE.Vector4(0, 0, 0, 0)] /* a new Vector4 has 1 at the end, which would be soot everywhere */ }, uMag: { value: new THREE.Vector4(0, 0, .05, .009) }, uRounds: { value: 99 }, uSag: { value: 0 } };
   m.customProgramCacheKey = () => `hard${o.fp ? 'f' : ''}${o.bend ? 'b' : ''}`;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.u, { uEtch: { value: etched() }, uSoft: SOFT });
