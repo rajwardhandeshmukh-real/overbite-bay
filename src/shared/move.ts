@@ -28,6 +28,8 @@ export function floorAt(L: Level, x: number, z: number, r: number, maxY: number)
   let best = groundAt(L, x, z); for (const p of near(L, x, z)) { const top = p.y + p.hy; if (!p.thin && top <= maxY && top > best && pushOut(p, x, z, r)) best = top; } // a leaning trunk is no staircase
   return best;
 }
+/** The push that gets something big (a giant) out of every solid it cannot step over. */
+export function keepOut(L: Level, x: number, y: number, z: number, r: number): { x: number; z: number } { let ox = 0, oz = 0; for (const p of near(L, x, z)) if (p.y + p.hy > y + 1.5 && p.y - p.hy < y + 2) { const o = pushOut(p, x + ox, z + oz, r); if (o) { ox += o.x; oz += o.z; } } return { x: ox, z: oz }; }
 /** True if a point is inside something solid or under the ground. */
 export function blocked(L: Level, x: number, y: number, z: number, r = 0): boolean { if (y < groundAt(L, x, z)) return true; for (const p of near(L, x, z)) if (y < p.y + p.hy + r && y > p.y - p.hy - r && pushOut(p, x, z, Math.max(r, .001))) return true; return false; }
 

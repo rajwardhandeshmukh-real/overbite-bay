@@ -1,7 +1,7 @@
 // The three giants. Every attack is announced, every fight has three phases, and all of them can be beaten alone.
-import { BOSS_HP, DT, EK, FX, PROJ, PROP } from '../shared/content.ts';
+import { BOSS_HP, DT, EF, EK, FX, PROJ, PROP } from '../shared/content.ts';
 import { clamp, lerp, lookDir, smooth, wrapAngle, yawTo, type V3 } from '../shared/math.ts';
-import { floorAt, type MoveState } from '../shared/move.ts';
+import { floorAt, keepOut, type MoveState } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
 import type { BossSnap } from '../net/protocol.ts';
 import type { Player, World } from './world.ts';
@@ -51,6 +51,13 @@ export class BossFight {
   }
   toothAt(i: number, bx = this.x, bz = this.z) { const a = this.yaw + (i % 4 - 1.5) * .3, d = lookDir(a, 0), low = i >= 4; return { x: bx + d.x * 5, y: low ? 1 : 3.5, z: bz + d.z * 5 }; }
   ray(o: V3, d: V3, max: number): BossHit | null { let b: BossHit | null = null; if (this.atk === BA.dying) return null; for (const p of this.parts()) { const px = p.x - o.x, py = p.y - o.y, pz = p.z - o.z, t = px * d.x + py * d.y + pz * d.z, q = px * px + py * py + pz * pz; if (q < p.r * p.r) { if (!b || b.t > 0) b = { t: 0, part: p }; continue; } if (t < 0 || t > max + p.r) continue; const e = q - t * t; if (e < p.r * p.r) { const th = t - Math.sqrt(p.r * p.r - e); if (th <= max && (!b || th < b.t)) b = { t: th, part: p }; } } return b; }
+  /** Loose things do not pass through a giant. They come back off it, and a hard throw hurts. */
+  bounceOff() {
+    if (this.atk === BA.dying || this.atk === BA.inhale || this.atk === BA.choke) return; const l = this.parts(); if (!l.length) return;
+    for (const e of [...this.w.ents]) { if (!e.body || e.kind === EK.proj || e.flags & EF.held || e.kind === EK.prop && e.data === 1) continue;
+      for (const p of l) { const x = e.x - p.x, y = e.y - p.y, z = e.z - p.z, d = Math.hypot(x, y, z) || .01, deep = p.r + e.r * .8 - d; if (deep <= 0) continue; const n = { x: x / d, y: y / d, z: z / d }, into = -(e.vx * n.x + e.vy * n.y + e.vz * n.z), k = Math.min(deep, .5); for (const b of [e.body, e.tail]) if (b) { const t = b.translation(); b.setTranslation({ x: t.x + n.x * k, y: t.y + n.y * k, z: t.z + n.z * k }, true); }
+        if (into > 0) this.w.vel(e, n.x * into * 1.5, n.y * into * 1.5, n.z * into * 1.5); if (into > 4) { this.w.fx(FX.bonk, e.x, e.y, e.z, e.thrown?.by ?? -1, 1); if (e.thrown && this.w.tick - e.thrown.t < 150) { this.hit({ t: 0, part: p }, into * Math.sqrt(e.mass) * .7, e.thrown.by, { x: -n.x, y: -n.y, z: -n.z }); e.thrown.t = -999; } } break; } }
+  }
   near(x: number, y: number, z: number, r: number) { return this.parts().some(p => Math.hypot(p.x - x, p.y - y, p.z - z) < p.r + r); }
   hit(h: BossHit, dmg: number, by: number, d: V3) { const p = h.part; if (this.atk === BA.dying || this.atk === BA.intro) return; if (p.id >= 10) return this.tooth(p.id - 10, dmg, by); this.take(dmg * p.k, by, p, p.k < .2, p.k > 1.3); }
   private take(d: number, by: number, p: { x: number; y: number; z: number }, armor: boolean, crit: boolean) {
@@ -70,7 +77,8 @@ export class BossFight {
   private ringsTick(speed: number, dmg: number, far: number) { for (const g of [...this.rings]) { g.r += speed * DT; if (g.r > far) { this.rings.splice(this.rings.indexOf(g), 1); continue; } for (const p of this.w.up) { const d = Math.hypot(p.mv.x - g.x, p.mv.z - g.z); if (Math.abs(d - g.r) < .5 && p.mv.ground && !g.hit.has(p.id)) { g.hit.add(p.id); if (this.w.hurt(p, dmg, 0, 6, 0)) p.shock = .6; } } if (Math.round(g.r * 2) !== Math.round((g.r - speed * DT) * 2)) this.w.fx(FX.shock, g.x, groundAt(this.w.level, g.x, g.z), g.z, -g.r); } }
   /** `box` is for the container: how far past its sides and its face it still hurts. */
   private bump(r: number, dmg: number, k: number, box = 0) { const f = this.fwd; for (const p of this.w.up) { const a = p.mv.x - this.x, b = p.mv.z - this.z, l = Math.hypot(a, b) || 1, ahead = a * f.x + b * f.z; if ((box ? ahead < 3.2 + box && ahead > -4.1 - box && Math.abs(b * f.x - a * f.z) < 1.62 + box : l < r) && p.mv.y < this.y + 3 && !this.hitOnce.has(p.id)) { this.hitOnce.add(p.id); this.w.hurt(p, dmg, a / l * k, 8, b / l * k, .5); } else if (!box && l < r * .8) this.w.knock(p, a / l * 2, 0, b / l * 2); } }
-  private walk(yaw: number, sp: number) { const f = lookDir(yaw, 0), A = this.w.level.arena; this.x += f.x * sp * DT; this.z += f.z * sp * DT; const dx = this.x - A.x, dz = this.z - A.z, d = Math.hypot(dx, dz); let out = false; if (d > A.r - 1.5) { this.x = A.x + dx / d * (A.r - 1.5); this.z = A.z + dz / d * (A.r - 1.5); out = true; } this.y += (floorAt(this.w.level, this.x, this.z, 1, this.y + 1.5) - this.y) * .2; return out; }
+  private walk(yaw: number, sp: number) { const f = lookDir(yaw, 0), A = this.w.level.arena; this.x += f.x * sp * DT; this.z += f.z * sp * DT; const dx = this.x - A.x, dz = this.z - A.z, d = Math.hypot(dx, dz); let out = false; if (d > A.r - 1.5) { this.x = A.x + dx / d * (A.r - 1.5); this.z = A.z + dz / d * (A.r - 1.5); out = true; }
+    for (const o of this.kind || this.phase === 2 ? [0] : [1.9, 0, -2.4]) { const g = this.fwd, h = keepOut(this.w.level, this.x + g.x * o, this.y, this.z + g.z * o, this.phase === 2 ? 1.1 : 1.35); this.x += h.x; this.z += h.z; if (h.x * f.x + h.z * f.z < -.02) out = true; } /* containers and the wreck stop it as they stop you */ this.y += (floorAt(this.w.level, this.x, this.z, 1, this.y + 1.5) - this.y) * .2; return out; }
 
   tick() {
     const p = this.target(); this.t += DT; const T = this.t;

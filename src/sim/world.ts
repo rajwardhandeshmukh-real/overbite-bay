@@ -26,7 +26,7 @@ export interface Shoal { sp: number; x: number; z: number; dir: number; t: numbe
 /** How high on each building is out of anybody's reach. */
 const HIGH: Record<string, number> = { hut: 2.4, cabin: 2.6, container: 2.3, bigtooth: 2.8, slots: 1.5, fang: 1.2, scale: 1.3, parasol: 2.1, lamp: 1.8, bell: 2.2, wreck: 3.7, tower: 7.5 };
 const G = { stat: 1, player: 2, dyn: 4, held: 8 }, groups = (m: number, f: number) => (m << 16) | f;
-const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), RAY_STATIC = groups(0xffff, G.stat);
+const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), GR_FREE = groups(G.held, 0), RAY_STATIC = groups(0xffff, G.stat);
 export const MAX_FISH = 12, HIST = 32;
 let ready: Promise<void> | null = null; export const initPhysics = () => ready ??= RAPIER.init();
 const r2 = (v: number) => Math.round(v * 100) / 100;
@@ -34,7 +34,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export class World {
   phys: RAPIER.World; level!: Level; tick = 0; time = 0; ents: Ent[] = []; players: Player[] = []; shoals: Shoal[] = []; fxq: number[][] = []; rng: Rng; nextEnt = 1; statics: RAPIER.Collider[] = []; boss: BossFight | null = null;
   levels: number[] = WEAPONS.map(() => 0); owned: boolean[] = WEAPONS.map(w => w.price === 0); grill: Ent[] = []; blastT = 0; respawnQ: { t: number; p: number; x: number; y: number; z: number }[] = []; force: number[] = []; want = -1;
-  onKill: (e: Ent, p: Player | null, styles: number[]) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSell: (e: Ent, by: number) => void = () => {}; onCook: (by: number) => void = () => {}; onDown: (p: Player) => void = () => {}; onUse: (spot: string, p: Player) => void = () => {}; onSteal: (n: number) => number = () => 0;
+  onKill: (e: Ent, p: Player | null, styles: number[]) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSell: (e: Ent, by: number) => void = () => {}; onCook: (by: number) => void = () => {}; onDown: (p: Player) => void = () => {}; /** Tricks earned after the kill itself. */ onStyle: (by: number, n: number) => void = () => {}; onUse: (spot: string, p: Player) => void = () => {}; onSteal: (n: number) => number = () => 0;
   constructor(seed: number) { this.rng = new Rng(seed); this.phys = new RAPIER.World({ x: 0, y: -GRAV, z: 0 }); this.phys.timestep = DT; this.setLevel(0); }
   dispose() { this.phys.free(); }
 
@@ -57,6 +57,8 @@ export class World {
   }
   removePlayer(id: number) { const p = this.players.find(q => q.id === id); if (!p) return; this.drop(p); this.phys.removeRigidBody(p.body); this.players = this.players.filter(q => q !== p); }
   /** Normal weight again, for something that was flying. */
+  /** What stops it: everything, only walls and the ground (while carried), or nothing. */
+  solid(e: Ent, to: 'all' | 'walls' | 'none') { const g = to === 'all' ? GR_DYN : to === 'walls' ? GR_HELD : GR_FREE; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(g); }
   heavy(e: Ent) { e.body?.setGravityScale(1, true); e.tail?.setGravityScale(1, true); }
   setOnline(p: Player, on: boolean) { p.online = on; p.queue = []; if (!on) { this.drop(p); resetFishing(p); p.downT = p.reviveT = 0; } p.body.setEnabled(on); if (on) this.place(p); }
   place(p: Player) { this.drop(p); resetFishing(p); const s = this.level.spawns[p.id % 4]!; Object.assign(p.mv, newMove(s.x, s.y + .05, s.z), { held: p.mv.held, t: this.time }); p.hp = 100; p.downT = 0; p.burn = p.shock = 0; p.body.setTranslation({ x: s.x, y: s.y + P_HEIGHT / 2, z: s.z }, true); }
@@ -102,7 +104,11 @@ export class World {
   /** Knock a loose thing about; light things fly, heavy things nudge. */
   shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
   dead(e: Ent) { return (e.flags & EF.dead) !== 0; } species(e: Ent) { return SPECIES[e.sub]!; }
-  onFloor(e: Ent, extra = .16) { return e.y - floorAt(this.level, e.x, e.z, .1, e.y + .3) < e.r + extra; }
+  /** Resting on something. A long fish on uneven ground may touch it only with its nose or tail, so then the physics is asked. */
+  onFloor(e: Ent, extra = .16) {
+    const h = e.y - floorAt(this.level, e.x, e.z, .1, e.y + .3) - e.r; if (h < extra) return true; if (e.half < .3 || h > e.half + .5) return false; let on = false;
+    for (const b of [e.body, e.tail]) if (b && !on) for (let i = 0; i < b.numColliders() && !on; i++) { const c = b.collider(i); this.phys.contactPairsWith(c, o => { if (!on && o.parent()?.isFixed() !== false) this.phys.contactPair(c, o, m => { if (m.numContacts() > 0 && Math.abs(m.normal().y) > .4) on = true; }); }); } return on;
+  }
   ray(o: V3, d: V3, max: number): { t: number; ent: null } { const h = this.phys.castRay(new RAPIER.Ray(o, d), max, true, undefined, RAY_STATIC); return { t: h ? h.timeOfImpact : max, ent: null }; }
   /** Where a thing was `lag` ticks ago, which is where the shooter saw it. */
   past(e: Ent, lag: number): V3 { if (lag <= 0) return e; const i = ((this.tick - clamp(Math.round(lag), 0, HIST - 2)) % HIST + HIST) % HIST; return { x: e.hist[i * 3]!, y: e.hist[i * 3 + 1]!, z: e.hist[i * 3 + 2]! }; }
@@ -125,7 +131,7 @@ export class World {
     if (s.ai === AI.bounce) e.flags |= EF.puffed; if (e.hp > 0) return false; this.kill(e, by, o.styles ?? []); return true;
   }
   kill(e: Ent, by: number, extra: number[]) {
-    e.hp = 0; this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, st = [...extra], h = e.y - floorAt(this.level, e.x, e.z, .1, e.y); if (e.air > .22 && h > .7) st.push(STYLE.air);
+    e.hp = 0; e.fish!.t = 0; if (e.fish!.leap) this.solid(e, 'all'); this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, st = [...extra], h = e.y - e.r - floorAt(this.level, e.x, e.z, .1, e.y); if (e.air > .22 && h > .5) st.push(STYLE.air);
     if (p) { if (p.mv.air > .28 && !st.includes(STYLE.bank)) st.push(STYLE.jump); if (Math.abs(p.spin) > 5.6) { st.push(STYLE.spin); p.spin = 0; } p.stats.kills++; } if (e.hitBy.length > 1) st.push(STYLE.team);
     e.styles = [...new Set(st)]; for (const c of e.styles) { e.mult += STYLES[c]!.mul; this.fx(FX.style, e.x, e.y + .4, e.z, c, by); } const F = e.fish!; if (F.loot) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 1, by); F.loot = 0; }
     this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, p, e.styles);
@@ -133,7 +139,7 @@ export class World {
   explode(x: number, y: number, z: number, R: number, dmg: number, by: number, own = false) {
     this.fx(FX.boom, x, y, z, R > 5.5 ? 2 : 1, y < this.sea(x, z) ? 1 : 0); let kills = 0; const hits: Ent[] = [];
     for (const e of [...this.ents]) { if (e.kind === EK.proj) continue; const dx = e.x - x, dy = e.y - y, dz = e.z - z, d = Math.hypot(dx, dy, dz); if (d > R + e.r) continue; const k = 1 - clamp((d - e.r) / R, 0, 1) * .75, l = Math.max(.3, d), was = this.dead(e); this.damage(e, dmg * k, by, { x: dx / l * .75, y: .75 + dy / l * .4, z: dz / l * .75 }, 13 * k + 3, { styles: own ? [STYLE.bank] : [], pierce: true }); if (!was && this.dead(e) && e.kind === EK.fish) { kills++; hits.push(e); } }
-    if (kills > 1) for (const e of hits) { e.mult += STYLES[STYLE.multi]!.mul; this.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, by); }
+    if (kills > 1) for (const e of hits) { e.mult += STYLES[STYLE.multi]!.mul; this.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, by); this.onStyle(by, 1); }
     for (const p of this.up) { const dx = p.mv.x - x, dy = p.mv.y + .9 - y, dz = p.mv.z - z, d = Math.max(.4, Math.hypot(dx, dy, dz)); if (d > R + .8) continue; const k = 1 - d / (R + 1.4); this.hurt(p, own ? dmg * k * .7 : p.id === by ? 14 * k : 5 * k, dx / d * 15 * k, 6 + 9 * k, dz / d * 15 * k, .3); if (own === false) this.knock(p, 0, 7 * k + 3, 0); }
     this.boss?.blast(x, y, z, R, dmg, by); for (const n of this.level.npcs) if (Math.hypot(n.x - x, n.y + 1 - y, n.z - z) < R + 3) this.scare(n, 3, by);
   }
@@ -155,8 +161,8 @@ export class World {
   private aim(p: Player) { return aimed(this.level, p.mv, p.yaw, p.pitch, this.ents, e => this.past(e, p.lag)); }
   /** What a player would pick up right now. */
   grabTarget(p: Player): Ent | null { return this.aim(p)?.e ?? null; }
-  grab(p: Player, e: Ent) { if (p.carry || !e.body) return; if (e.thrown && e.thrown.by !== p.id && e.air > .2 && !e.styles.includes(STYLE.team)) { e.styles.push(STYLE.team); e.mult += STYLES[STYLE.team]!.mul; this.fx(FX.style, e.x, e.y + .5, e.z, STYLE.team, p.id); } e.carriers.push(p.id); e.flags |= EF.held; e.thrown = null; e.cook = 0; p.carry = e.id; p.charge = 0; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_HELD); this.fx(FX.grab, e.x, e.y, e.z, p.id, e.mass); }
-  drop(p: Player) { const e = this.find(p.carry); p.carry = 0; p.charge = 0; if (!e) return; e.carriers = e.carriers.filter(i => i !== p.id); if (!e.carriers.length) { e.flags &= ~EF.held; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_DYN); } }
+  grab(p: Player, e: Ent) { if (p.carry || !e.body) return; if (e.thrown && e.thrown.by !== p.id && e.air > .2 && !e.styles.includes(STYLE.team)) { e.styles.push(STYLE.team); e.mult += STYLES[STYLE.team]!.mul; this.fx(FX.style, e.x, e.y + .5, e.z, STYLE.team, p.id); this.onStyle(p.id, 1); } e.owner = p.id; e.carriers.push(p.id); e.flags |= EF.held; e.thrown = null; e.cook = 0; p.carry = e.id; p.charge = 0; if (e.fish) e.fish.leap = null; this.solid(e, 'walls'); this.fx(FX.grab, e.x, e.y, e.z, p.id, e.mass); }
+  drop(p: Player) { const e = this.find(p.carry); p.carry = 0; p.charge = 0; if (!e) return; e.carriers = e.carriers.filter(i => i !== p.id); if (!e.carriers.length) { e.flags &= ~EF.held; this.solid(e, 'all'); } }
   toss(p: Player, power: number) {
     const e = this.find(p.carry); if (!e) { p.carry = 0; return; } const crew = e.carriers.length, d = lookDir(p.yaw, clamp(p.pitch + .1, -1.4, 1.45)); for (const id of [...e.carriers]) { const q = this.players.find(o => o.id === id); if (q) this.drop(q); }
     const sp = (4.5 + 15 * power) * clamp(1.25 - e.mass / (crew > 1 ? 150 : 70), .22, 1.1); this.vel(e, d.x * sp + p.mv.vx * .6, d.y * sp + 1.5 + Math.max(0, p.mv.vy * .4), d.z * sp + p.mv.vz * .6, true); this.spinUp(e, 5); e.thrown = { by: p.id, x: p.mv.x, z: p.mv.z, t: this.tick }; e.owner = p.id; this.fx(FX.toss, e.x, e.y, e.z, p.id, power);
@@ -256,7 +262,7 @@ export class World {
   }
   fizzGo(e: Ent) {
     const { x, y, z, owner, size } = e, wet = y < this.sea(x, z) + .1 && this.depth(x, z) > 1; this.remove(e); this.explode(x, y, z, 5.2, WEAPONS[W.fizz]!.dmg * size, owner);
-    if (wet && this.blastT <= 0 && !this.boss) { this.blastT = 14; const n = 1 + this.rng.int(3); for (let i = 0; i < n; i++) { const p = this.players.find(q => q.id === owner); if (p) { const f = this.spawnFish(this.pickSpecies(1), x + this.rng.range(-1, 1), .6, z + this.rng.range(-1, 1), this.rng.range(.75, 1.1)); launchTo(this, f, p, .5); this.onCatch(f.sub, false, owner, f.size); } } }
+    if (wet && this.blastT <= 0 && !this.boss) { this.blastT = 14; const n = 1 + this.rng.int(3); for (let i = 0; i < n; i++) { const p = this.players.find(q => q.id === owner); if (p) { const f = this.spawnFish(this.pickSpecies(1), x + this.rng.range(-1, 1), .6, z + this.rng.range(-1, 1), this.rng.range(.75, 1.1)); launchTo(this, f, p, .5); p.stats.caught++; this.onCatch(f.sub, false, owner, f.size); } } }
   }
   /** A finished fish on a roof slides off, and one behind the counter is thrown back over it. Nothing you have earned may lie where you cannot get it. */
   private slip(e: Ent) {
@@ -268,14 +274,14 @@ export class World {
   private scaleTick() {
     const s = this.level.spots.find(o => o.id === 'scale'); if (!s) return; const top = s.y + .36;
     for (const e of [...this.ents]) { const fish = e.kind === EK.fish && this.dead(e), tooth = e.kind === EK.prop && e.sub === PROP.tooth; if ((!fish && !tooth) || e.flags & EF.held || Math.hypot(e.x - s.x, e.z - s.z) > 1.75 + e.half * .3 || e.y < s.y || e.y > top + 1.5) { if (fish) e.cook = Math.max(0, e.cook - .0001); continue; } if (e.data < 0) { e.data += DT; continue; } if (e.data !== -99 && e.vy > .5) continue;
-      if (fish && e.thrown && Math.hypot(e.thrown.x - s.x, e.thrown.z - s.z) > 6) { e.mult += STYLES[STYLE.dunk]!.mul; e.styles.push(STYLE.dunk); this.fx(FX.style, e.x, e.y + 1, e.z, STYLE.dunk, e.thrown.by); } this.onSell(e, e.thrown?.by ?? e.owner); this.remove(e); }
+      if (fish && e.thrown && Math.hypot(e.thrown.x - s.x, e.thrown.z - s.z) > 6) { e.mult += STYLES[STYLE.dunk]!.mul; e.styles.push(STYLE.dunk); this.fx(FX.style, e.x, e.y + 1, e.z, STYLE.dunk, e.thrown.by); this.onStyle(e.thrown.by, 1); } this.onSell(e, e.thrown?.by ?? e.owner); this.remove(e); }
   }
   private grillTick() {
     const g = this.level.structs.find(o => o.t === 'grill'); if (!g) return;
     for (const e of [...this.ents]) { if (e.flags & EF.held || e.mass > 26 || Math.hypot(e.x - g.x, e.z - g.z) > 1.05 || e.y < g.y + .9 || e.y > g.y + 1.7) continue; const fish = e.kind === EK.fish && this.dead(e), st = e.kind === EK.prop && e.sub === PROP.steak; if (!fish && !st) continue; e.cook += DT; if (this.tick % 50 === 0) this.fx(FX.sizzle, e.x, e.y, e.z); if (fish && e.cook > 4.5) { const n = this.spawnProp(PROP.steak, e.x, e.y + .15, e.z); n.owner = e.owner; n.ttl = 240; this.fx(FX.cooked, e.x, e.y, e.z); this.remove(e); } else if (st && e.cook > 14) { this.spawnProp(PROP.burnt, e.x, e.y + .1, e.z).ttl = 40; this.fx(FX.burnt, e.x, e.y, e.z); this.remove(e); } }
   }
   step() {
-    this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); if (this.boss) { this.boss.tick(); if (this.boss) for (const p of this.players) bossSolid(this.boss, p.mv); }
+    this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); if (this.boss) { this.boss.tick(); if (this.boss) { for (const p of this.players) bossSolid(this.boss, p.mv); this.boss.bounceOff(); } }
     for (const s of this.shoals) { s.t -= DT; if (s.claimed < 0) { s.dir += Math.sin(this.time * .7 + s.sp) * .6 * DT; const nx = s.x + Math.cos(s.dir) * 1.3 * DT, nz = s.z + Math.sin(s.dir) * 1.3 * DT; if (groundAt(this.level, nx, nz) < -1.4 && Math.hypot(nx, nz) < 70) { s.x = nx; s.z = nz; } else s.dir += 2.4 * DT; if (s.t <= 0) Object.assign(s, this.newShoal()); } else if (!this.players.some(p => p.id === s.claimed && p.fishing.shoal === s)) s.claimed = -1; }
     for (const r of [...this.respawnQ]) if ((r.t -= DT) <= 0) { this.respawnQ.splice(this.respawnQ.indexOf(r), 1); this.spawnProp(r.p, r.x, r.y, r.z, true); }
   }
@@ -286,8 +292,14 @@ export class World {
   }
   entSnap(e: Ent): ESnap { return { id: e.id, kind: e.kind, sub: e.sub, flags: e.flags | (e.wet > 0 ? EF.wet : 0), size: e.size, hp: e.max > 0 ? clamp(e.hp / e.max, 0, 1) : 0, bx: e.bx, by: e.by, x: e.x, y: e.y, z: e.z, q: e.q }; }
 }
+/** The nearest place, starting here, with nothing overhead for a fish that is about to jump. */
+export function clearSky(w: World, e: Ent): { x: number; z: number } | null {
+  const m = e.r + .45, open = (x: number, z: number) => [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]].every(([a, b]) => w.ray({ x: x + a!, y: e.y, z: z + b! }, { x: 0, y: 1, z: 0 }, 5).t > 4.9); if (open(e.x, e.z)) return e;
+  for (let r = 1; r <= 8; r++) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + e.id, x = e.x + Math.cos(a) * r, z = e.z + Math.sin(a) * r; if (groundAt(w.level, x, z) < -.6 && open(x, z)) return { x, z }; } return null;
+}
 /** Send a fish out of the sea in a high arc that comes down on land near a player. */
 export function launchTo(w: World, e: Ent, p: Player, k: number) {
+  const c = clearSky(w, e); if (c && c !== e) { const mx = c.x - e.x, mz = c.z - e.z; for (const b of [e.body, e.tail]) if (b) { const t = b.translation(); b.setTranslation({ x: t.x + mx, y: t.y, z: t.z + mz }, true); } e.x = c.x; e.z = c.z; }
   const L = w.level, ax = p.mv.x - e.x, az = p.mv.z - e.z, al = Math.max(.5, Math.hypot(ax, az)); let best = { x: p.mv.x, z: p.mv.z, s: -9 };
   for (let i = 0; i < 26; i++) { const a = w.rng.range(-1.3, 1.3), r = w.rng.range(1.8, 5.5), c = Math.cos(a), s = Math.sin(a), dx = (ax * c - az * s) / al, dz = (ax * s + az * c) / al, x = p.mv.x + dx * r, z = p.mv.z + dz * r, f = floorAt(L, x, z, .2, p.mv.y + 1); const sc = (f > .55 ? 2 : -2) - Math.abs(f - p.mv.y) * .4 + w.rng.next() * .5; if (sc > best.s) best = { x, z, s: sc }; }
   const top = Math.max(e.y + 3, p.mv.y + 5.4 + k * 3.4), vy = Math.sqrt(2 * GRAV * (top - e.y)), land = floorAt(L, best.x, best.z, .2, p.mv.y + 1) + .3, T = vy / GRAV + Math.sqrt(2 * Math.max(.5, top - land) / GRAV); w.vel(e, (best.x - e.x) / T, vy, (best.z - e.z) / T, true); w.spinUp(e, 6); e.fish!.mode = 0; e.fish!.t = 0; e.fish!.dazed = T + .7; e.owner = p.id; e.air = .1;

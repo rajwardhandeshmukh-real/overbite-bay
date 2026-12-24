@@ -26,15 +26,15 @@ function spread(w: World, p: Player, s: number): V3 { const a = w.rng.range(0, 6
 function shoot(w: World, p: Player, o: V3, dirs: V3[], range: number, dmg: number, kick: number, pierce: number, ads: boolean, id: number) {
   const hits = new Map<Ent, { n: number; d: V3; t: number }>(); let back = 0;
   for (const d of dirs) {
-    const wall = w.ray(o, d, range).t, sea = d.y < -.01 ? (w.sea(o.x, o.z) - o.y) / d.y : range; let end = Math.min(wall, Math.max(0, sea) || range), left = pierce; const skip: Ent[] = [];
+    const wall = w.ray(o, d, range).t; let sea = range; if (d.y < -.01) { sea = (w.sea(o.x, o.z) - o.y) / d.y; for (let i = 0; i < 4; i++) sea = (w.sea(o.x + d.x * sea, o.z + d.z * sea) - .35 - o.y) / d.y; } /* a little below the surface, where the fish are, in the waves out there and not the ones here */ let end = Math.min(wall, Math.max(0, sea) || range), left = pierce; const skip: Ent[] = [];
     const b = w.boss?.ray(o, d, end) ?? null; let stop = b ? b.t : end;
     while (left > 0) { const h = w.rayEnts(o, d, stop, p.lag, skip); if (!h) break; skip.push(h.e); left--; const r = hits.get(h.e); if (r) r.n++; else hits.set(h.e, { n: 1, d, t: h.t }); if (left === 0) { stop = h.t; break; } }
-    if (b && left > 0) { const far = id === W.shred ? clamp(1.25 - b.t / range, .35, 1) : 1; w.boss!.hit(b, dmg * far, p.id, d); } else if (stop >= end && end < range) { const x = o.x + d.x * end, y = o.y + d.y * end, z = o.z + d.z * end, n = end === wall ? w.npcAt(x, y, z, .06) : undefined; if (n) { w.scare(n, 1, p.id); if (back++ < 4) ricochet(w, p, n, { x, y, z }, d, dmg, id, back === 1); } else w.fx(FX.impact, x, y, z, end === wall ? -1 : 4, id); }
+    if (b && left > 0) { const far = id === W.shred ? clamp(1.25 - b.t / range, .35, 1) : 1; w.boss!.hit(b, dmg * far, p.id, d); } else if (stop >= end && end < range) { const x = o.x + d.x * end, y = o.y + d.y * end, z = o.z + d.z * end, n = end === wall ? w.npcAt(x, y, z, .06) : undefined; if (n) { w.scare(n, 1, p.id); if (back++ < 4) ricochet(w, p, n, { x, y, z }, d, dmg, id, back === 1); } else w.fx(FX.impact, x, end === wall ? y : y + .35, z, end === wall ? -1 : 4, id); }
     end = stop; if (id !== W.shred || w.rng.next() < .5) w.fx(FX.tracer, o.x, o.y, o.z, p.id, id, o.x + d.x * end, o.y + d.y * end, o.z + d.z * end);
   }
   let kills = 0; const killed: Ent[] = [];
   for (const [e, h] of hits) { const far = id === W.shred ? clamp(1.3 - h.t / range, .3, 1) : 1, st: number[] = []; if (h.t > 22) st.push(STYLE.long); if (id === W.harpoon && !ads && h.t > 5) st.push(STYLE.noscope); if (w.damage(e, dmg * h.n * far, p.id, { x: h.d.x, y: h.d.y + .22, z: h.d.z }, kick * (id === W.shred ? .4 + h.n * .09 : 1), { styles: st })) { kills++; killed.push(e); } }
-  if (kills > 1) for (const e of killed) { e.mult += .75; w.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, p.id); }
+  if (kills > 1) for (const e of killed) { e.mult += .75; w.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, p.id); w.onStyle(p.id, 1); }
 }
 /** People are bulletproof here. The shot comes back, stings whoever is in the way, and counts as a trick if that is a fish. */
 function ricochet(w: World, p: Player, n: { i: number; x: number; z: number }, at: V3, d: V3, dmg: number, id: number, loud: boolean) {

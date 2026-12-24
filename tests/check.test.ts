@@ -1,0 +1,64 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict';
+import { aimAt, bare, rig, sp } from './rig.ts'; import { BT, EF, EK, FX, PROP, QUESTS, SPECIES, STYLE, W } from '../src/shared/content.ts'; import { groundAt, slopeAt } from '../src/shared/terrain.ts'; import { floorAt } from '../src/shared/move.ts'; import { BA, BossFight } from '../src/sim/bosses.ts'; import { lookDir } from '../src/shared/math.ts'; import { launchTo, type Player, type World } from '../src/sim/world.ts'; import { weaponTick } from '../src/sim/weapons.ts';
+const Q = (t: string) => QUESTS.findIndex(q => q.title === t), up = { x: 0, y: 1, z: 0 };
+const put = (w: World, p: Player, x: number, z: number, y = floorAt(w.level, x, z, .2, 99) + .02) => { Object.assign(p.mv, { x, y, z, vx: 0, vy: 0, vz: 0 }); p.hp = 100; p.downT = 0; };
+const empty = (isle = 0, seed = 3) => { const b = bare(isle, seed); for (const e of [...b.w.ents]) b.w.remove(e); return b; };
+/** Open ground that slopes like an ordinary beach, with a straight free line 9 m uphill. */
+const slopes = (w: World) => { const l: { x: number; z: number; ux: number; uz: number }[] = []; for (let x = -40; x <= 40; x += 4) for (let z = -46; z <= 46; z += 4) { const g = groundAt(w.level, x, z), s = slopeAt(w.level, x, z), k = Math.hypot(s.x, s.z); if (g < .5 || k < .18 || k > .42) continue; const ux = s.x / k, uz = s.z / k; let ok = true; for (let d = -2; d <= 10 && ok; d += .5) for (const o of [-.8, 0, .8]) { const a = x + ux * d - uz * o, b = z + uz * d + ux * o, y = groundAt(w.level, a, b); if (y < .3 || Math.abs(floorAt(w.level, a, b, .5, 99) - y) > .05) ok = false; } if (ok) l.push({ x, z, ux, uz }); } return l; };
+
+test('the biggest fish come after you on sloping ground too, and lying there is not flying', () => {
+  for (const [isle, name] of [[2, 'Great White Collar'], [2, 'Sturgeon General'], [1, 'Jackhammerhead']] as const) {
+    const { w, p, go } = empty(SPECIES[sp(name)]!.isle), at = slopes(w).slice(0, 14), idle: string[] = []; void isle; assert.ok(at.length >= 6, `${name}: ${at.length} slopes`); let air = 0;
+    for (const s of at) { for (const turn of [0, Math.PI / 2]) { const x = s.x + Math.cos(turn) * s.ux * 9 - Math.sin(turn) * s.uz * 9, z = s.z + Math.cos(turn) * s.uz * 9 + Math.sin(turn) * s.ux * 9; if (turn && groundAt(w.level, x, z) < .3) continue; const e = w.spawnFish(sp(name), s.x, groundAt(w.level, s.x, s.z) + 1.2, s.z, 1.2); let near = 99; go(10, () => { put(w, p, x, z); near = Math.min(near, Math.hypot(e.x - x, e.z - z)); if (e.age > 2 && Math.hypot(e.vx, e.vz) < .6 && Math.abs(e.vy) < .6) air = Math.max(air, e.air); }); if (near > 6) idle.push(`${s.x},${s.z} got to ${near.toFixed(1)} m`); w.remove(e); } }
+    assert.ok(idle.length <= 2, `${name} lay still at ${idle.length} of ${at.length * 2}: ${idle.slice(0, 5).join('; ')}`); assert.ok(air < 2, `${name} "in the air" for ${air.toFixed(1)} s`);
+  }
+});
+test('a well-aimed shot at a fish in the water hits it', () => {
+  let n = 0, hits = 0; const { w, p, go } = empty(); for (let i = 0; i < 90; i++) {
+    const e = w.spawnFish(sp('Nibblet'), -8 + i % 5 * 3, -.1, 69 + i % 4 * 3, 1.4); go(.4 + (i % 7) * .13, () => put(w, p, 0, 60)); const hp = e.hp = e.max = 5000, a = aimAt(p.mv, e); Object.assign(p, { slot: W.harpoon + 1, cd: 0, reloadT: 0, lag: 0, ...a }); p.ammo[W.harpoon] = 1; const o = w.eye(p); if (w.ray(o, lookDir(a.yaw, a.pitch), 40).t < Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z)) { w.remove(e); continue; } /* a post is in the way */
+    weaponTick(w, p, BT.use | BT.aim, BT.use, 0); assert.equal(p.ammo[W.harpoon], 0, 'fired'); n++; if (e.hp < hp) hits++; w.remove(e);
+  } assert.ok(n >= 30, `${n} shots fired`); assert.ok(hits / n > .93, `${hits} of ${n} hit`);
+});
+test('a fish caught beside the pier comes up onto it, not against the planks from below', () => {
+  let stuck = 0, n = 0; const { w, p, go } = empty(); for (const name of ['Nibblet', 'Barrelcuda', 'Gumball Puffer', 'Clampdown']) for (const [x, z] of [[3, 58.5], [-3, 58.5], [2.6, 59.5], [0, 60.4], [-2, 57.6], [1, 58]] as const) {
+    put(w, p, 0, 58.5); const e = w.spawnFish(sp(name), x, .3, z); launchTo(w, e, p, .5); let out = false; go(5, () => { put(w, p, 0, 58.5); out ||= e.y > p.mv.y + .1; }); n++; if (!out) stuck++; w.remove(e);
+  } assert.ok(stuck <= 1, `${stuck} of ${n} stayed below`);
+});
+test('a finished fish stays for its full time, however long it lived', () => {
+  const { w, p, go } = empty(), e = w.spawnFish(sp('Nibblet'), 0, 5, 10); put(w, p, 0, 30); e.fish!.t = 160; w.damage(e, 9999, 0, up, 0); go(100); assert.ok(w.ents.includes(e)); go(60); assert.ok(!w.ents.includes(e));
+});
+test('slam dunks, team lifts and two-for-ones count for the job that asks for tricks', () => {
+  const r = rig(2, 5, { bots: false, run: { quest: Q('Showing off'), step: 1, isle: QUESTS[Q('Showing off')]!.isle, open: 3 } }); r.run(.3); const w = r.host.w, d = r.host.d, [p, q] = w.players as [Player, Player], s = w.level.spots.find(o => o.id === 'scale')!; for (const e of [...w.ents]) w.remove(e); assert.equal(d.run.count, 0);
+  const dead = (x: number, y: number, z: number) => { const e = w.spawnFish(sp('Nibblet'), x, y, z); e.fish!.dazed = 9; w.damage(e, 9999, -1, up, 0); return e; };
+  const a = dead(s.x, s.y + 1.2, s.z); a.thrown = { by: 0, x: s.x + 9, z: s.z, t: w.tick }; r.run(2); assert.ok(!w.ents.includes(a), 'sold'); assert.equal(d.run.count, 1, 'dunk');
+  const b = dead(s.x + 8, s.y + 4, s.z); b.thrown = { by: 0, x: 0, z: 0, t: w.tick }; b.air = .5; w.grab(q, b); assert.equal(d.run.count, 2, 'team lift'); w.drop(q); w.remove(b); void p;
+  const at = w.players[0]!.mv; for (const o of [2, 2.6]) { const e = w.spawnFish(sp('Nibblet'), at.x + o, at.y + .5, at.z); e.hp = 1; e.air = 0; } w.explode(at.x + 2.3, at.y + .4, at.z, 4, 90, 0); assert.ok(d.run.count >= 4, `two for one: ${d.run.count}`);
+});
+test('a big one bites as well as a small one of the same kind', () => {
+  for (const name of ['Barrelcuda', 'Chompano', 'Swordfishmonger']) for (const size of [1, 1.45, 1.8]) {
+    const { w, p, go } = empty(SPECIES[sp(name)]!.isle, 7), s = w.level.spawns[0]!, e = w.spawnFish(sp(name), s.x + 4, s.y + 1, s.z, size); let bites = 0; go(40, () => { if (p.hp < 100) bites++; put(w, p, s.x, s.z); p.hurtT = 0; }); assert.ok(bites >= 6, `${name} at size ${size}: ${bites} bites in 40 s`); void e;
+  }
+});
+test('the biggest fish can bite somebody who is swimming', () => {
+  for (const name of ['Great White Collar', 'Sturgeon General', 'Jackhammerhead', 'Barrelcuda']) for (const size of [1, 1.6]) {
+    const { w, p, go } = empty(SPECIES[sp(name)]!.isle, 4); let z = 40; while (groundAt(w.level, 0, z) > -3 || w.ray({ x: 0, y: .2, z }, { x: 0, y: 0, z: 1 }, 14).t < 14) z += 1; const e = w.spawnFish(sp(name), 7, .1, z + 6, size); e.fish!.dazed = 0; let bites = 0; go(20, () => { if (p.hp < 99) bites++; p.hp = 100; p.hurtT = 0; Object.assign(p.mv, { x: 0, z: z + 6, y: -1.2, vx: 0, vz: 0, vy: 0, swim: true }); }); assert.ok(bites >= 4, `${name} at size ${size}: ${bites} bites in 20 s`);
+  }
+});
+test('things thrown at a giant bounce off it and hurt it', () => {
+  for (const isle of [0, 1, 2]) {
+    const { w, p, go } = empty(isle), b = w.boss = new BossFight(w, isle), A = w.level.arena; put(w, p, A.x, A.z + A.r - 2); go(3.6, () => put(w, p, A.x, A.z + A.r - 2)); b.tick = () => {}; if (isle !== 1) Object.assign(b, { x: A.x, y: A.y, z: A.z }); b.atk = isle === 1 ? BA.up : isle ? BA.idle : BA.walk; b.aux = 1; b.yaw = 0; b.tx = b.x; b.tz = b.z - 9; const part = b.parts()[0]!, hp = b.hp;
+    const y = Math.max(part.y, groundAt(w.level, part.x, part.z) + .5), c = w.spawnProp(PROP.crate, part.x, y + .3, part.z - part.r - 3); w.vel(c, 0, 1.2, 15, true); c.thrown = { by: 0, x: 0, z: 0, t: w.tick }; let past = -99, bonk = false; go(1.2, () => { past = Math.max(past, c.z - part.z); bonk ||= w.fxq.some(f => f[0] === FX.bonk); w.fxq.length = 0; });
+    assert.ok(past < 0, `isle ${isle}: flew ${past.toFixed(1)} m past its middle`); assert.ok(bonk, `isle ${isle}: heard`); assert.ok(b.hp < hp, `isle ${isle}: hurt`); assert.ok(hp - b.hp < b.hpMax * .08, `isle ${isle}: took ${(hp - b.hp).toFixed(0)}`);
+  }
+});
+test('the Container Crab goes round the containers and the wreck, not through them', () => {
+  const { w, p, go } = empty(0), b = w.boss = new BossFight(w, 0), A = w.level.arena; let t = 0, inside = 0; go(90, () => { t += 1 / 60; const a = t * .35; put(w, p, A.x + Math.cos(a) * (A.r - 1), A.z + Math.sin(a) * (A.r - 1), Math.max(0, groundAt(w.level, A.x + Math.cos(a) * (A.r - 1), A.z + Math.sin(a) * (A.r - 1)))); b.hp = Math.max(b.hp, b.hpMax * .8);
+    for (const s of w.level.structs) if (s.t === 'container' || s.t === 'wreck') { const c = Math.cos(s.yaw), q = Math.sin(s.yaw), dx = b.x - s.x, dz = b.z - s.z, [hx, hz] = s.t === 'container' ? [3.04, 1.25] : [6, 1.8]; if (Math.abs(c * dx - q * dz) < hx! && Math.abs(q * dx + c * dz) < hz!) { inside++; break; } } }); assert.ok(inside < 60, `${(inside / 60).toFixed(1)} s of 90 inside a container or the wreck`);
+});
+test('whoever puts the fish on the scale gets the sale', () => {
+  const { w, p } = empty(), q = w.addPlayer(1, { name: 'Two', skin: 0, shirt: 0, tie: 0, hat: 0 }), e = w.spawnFish(sp('Nibblet'), 0, 4, 20); w.kill(e, 0, []); e.owner = p.id; w.grab(q, e); w.drop(q); assert.equal(e.owner, q.id);
+});
+test('fish blown out of the sea count as caught on the crew list', () => {
+  const { w, p } = empty(), z = 70; put(w, p, 0, 58); let caught = 0; w.onCatch = () => { caught++; }; const e = w.mk(EK.proj, 0, 0, -.2, z, .16); e.owner = p.id; w.fizzGo(e); assert.ok(caught > 0); assert.equal(p.stats.caught, caught);
+});
+test('nothing in the Fish file tells you to do what the game does not allow', () => { assert.ok(!SPECIES.some(s => /throw it/i.test(s.tip)), 'only small ones and finished ones can be thrown'); void EF; void STYLE; });

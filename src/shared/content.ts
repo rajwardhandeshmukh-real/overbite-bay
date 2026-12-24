@@ -34,7 +34,7 @@ export const SPECIES: readonly Species[] = [
   F('Flying Flosser', 1, AI.fly, 65, 11, 9, 5, .9, .18, 185, .58, 14, '#d98a4e', '#fff0d8', '#8a4a2a', 'Learned to fly to avoid the dentist.', 'Circles, screeches, dives. Shoot it on the way down.'),
   F('Sturgeon General', 1, AI.tank, 260, 22, 3, 60, 2.2, .42, 340, .9, 7, '#6d6a5e', '#c9c2a5', '#403d36', 'Recommends that you stop.', 'Armoured in front. Get behind it or go for the belly.'),
   F('Hot Kipper', 2, AI.fire, 130, 12, 7, 8, .95, .2, 380, .6, 24, '#d9502e', '#ffd27a', '#5a1f1c', 'Best served from a distance.', 'Leaves fire behind it. Knock it into the sea.'),
-  F('Grenadier', 2, AI.bomb, 90, 45, 6.5, 12, .8, .3, 420, .65, 20, '#5b6b4a', '#c7c98a', '#2f3a28', 'Short fuse. Actual fuse.', 'It lights up, then it goes. Throw it at something.'),
+  F('Grenadier', 2, AI.bomb, 90, 45, 6.5, 12, .8, .3, 420, .65, 20, '#5b6b4a', '#c7c98a', '#2f3a28', 'Short fuse. Actual fuse.', 'It lights up, then it goes. Knock it into the others, then run.'),
   F('Jackhammerhead', 2, AI.slam, 240, 24, 5, 45, 1.7, .36, 560, .82, 16, '#8a94a3', '#e8eaee', '#4a5260', 'Has been doing roadworks here since 1987.', 'Jump when it lands. The ground wave is the dangerous bit.'),
   F('Swordfishmonger', 2, AI.duel, 200, 26, 10, 34, 1.9, .27, 690, .85, 13, '#3f5f9a', '#dfe8f4', '#1f3158', 'Sells fish. Sells you, if you stand still.', 'Lunges, then gets its nose stuck. That is your moment.'),
   F('Great White Collar', 2, AI.shark, 480, 34, 7.5, 90, 2.9, .55, 1500, .98, 5, '#7c8794', '#f2f2ee', '#3c4650', 'Upper management.', 'Bites hard, tires fast. Bring friends or bring fizz.'),

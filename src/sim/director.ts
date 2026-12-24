@@ -18,6 +18,7 @@ export class Director {
   constructor(w: World, run: RunSave | null, seed: number) {
     this.w = w; this.run = run ? structuredClone(run) : newRun(); this.rng = new Rng(seed ^ 0x5bd1e995); this.apply(); w.setLevel(this.run.isle);
     w.onKill = (e, p, st) => { this.goal('kill', 1, e.sub); if (st.includes(0)) this.goal('air', 1); if (st.length) { this.goal('style', st.length); if (p) this.onTrick(p.id, st.length); } };
+    w.onStyle = (by, n) => { this.goal('style', n); if (by >= 0) this.onTrick(by, n); };
     w.onCatch = (sp, g, by, size) => { this.goal('catch', 1, sp); this.onCatch(sp, g, by, size); }; w.onCook = () => this.goal('cook', 1); w.onSell = (e, by) => this.sell(e, by); w.onSteal = n => { if (n < 0) { this.pay(-n); return 0; } const k = Math.min(this.run.coins, Math.max(5, Math.min(400, Math.round(this.run.coins * .06)))); this.run.coins -= k; this.dirty = true; return k; }; w.onDown = () => { const k = Math.min(250, Math.round(this.run.coins * .05)); this.run.coins -= k; this.dirty = true; }; w.onUse = (s, p) => this.use(s, p);
   }
   private apply() { this.w.owned = [...this.run.weapons]; this.w.levels = [...this.run.levels]; }
