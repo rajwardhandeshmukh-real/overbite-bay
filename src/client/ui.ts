@@ -1,5 +1,5 @@
 // Menus: the claim forms, the shop, the boat, the fish file, settings and rooms.
-import { DENTURES, GAME_VERSION, HATS, ISLES, LURES, NPCS, PCOLORS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, UPG_MAX, upgDmg, upgPrice, WEAPONS } from '../shared/content.ts';
+import { DENTURES, GAME_VERSION, HATS, ISLES, LURES, NPCS, PCOLORS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, STYLES, TIES, UPG_MAX, upgDmg, upgPrice, WEAPONS } from '../shared/content.ts';
 import type { GameClient } from '../net/client.ts';
 import type { ClientMsg, Look, Meta } from '../net/protocol.ts';
 import type { SaveData } from '../shared/save.ts';
@@ -122,7 +122,7 @@ export class Menus {
   }
   private guide() {
     const g = this.g, P = PAGES[this.page] ?? PAGES[0]!, icon = (r: Row) => { const i = r.icon, im = (src: string) => h('img', '', { src, alt: '' }); return h('div', 'ic', null, i.key ? key(g.keyed(`{${i.key}}`).map(k => k instanceof HTMLElement ? k.textContent : '').join('')) : i.fish !== undefined ? im(g.thumbs.fish(i.fish)) : i.weapon !== undefined ? im(g.thumbs.weapon(i.weapon)) : i.rod !== undefined ? im(g.thumbs.rod(i.rod)) : i.lure !== undefined ? im(g.thumbs.lure(i.lure)) : pin(i.pin!, 62)); };
-    return this.form('How to play', [h('div', 'segs', null, PAGES.map((p, i) => this.btn(p.name, () => { this.page = i; this.root.classList.add('still'); this.render(); }, 'seg' + (p === P ? ' on' : ''), { key: 'pg' + p.id }))), h('div', 'pane book', null, P.rows.map(r => h('div', 'rule', null, icon(r), h('div', '', null, h('b', '', null, r.title), h('p', '', null, g.keyed(r.text))))))], [this.btn('Back', () => this.goBack(), '', { quiet: true })], 860);
+    return this.form('How to play', [h('div', 'segs', null, PAGES.map((p, i) => this.btn(p.name, () => { this.page = i; this.root.classList.add('still'); this.render(); }, 'seg' + (p === P ? ' on' : ''), { key: 'pg' + p.id }))), h('div', 'pane book', null, P.rows.map(r => h('div', 'rule', null, icon(r), h('div', '', null, h('b', '', null, r.title), h('p', '', null, g.keyed(r.text))))), P.bonuses ? h('div', 'bonuses', null, [...STYLES].sort((a, b) => b.mul - a.mul).map(s => { const e = h('div', '', null, h('b', '', null, s.name), h('span', '', null, `${s.mul}x`), h('small', '', null, s.how)); e.style.setProperty('--c', s.c); return e; })) : null)], [this.btn('Back', () => this.goBack(), '', { quiet: true })], 860);
   }
 
   // ---------------------------------------------------------------- staff badge

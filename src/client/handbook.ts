@@ -1,7 +1,7 @@
 // How to play, in six short pages. Key names go in braces and show whatever the player has set them to.
 import type { Pin } from '../shared/awards.ts';
 export interface Row { icon: { key?: string; fish?: number; weapon?: number; rod?: number; lure?: number; pin?: Pin }; title: string; text: string }
-export interface Page { id: string; name: string; rows: Row[] }
+export interface Page { id: string; name: string; rows: Row[]; /** Followed by the whole list of kill bonuses. */ bonuses?: boolean }
 export const PAGES: readonly Page[] = [
   { id: 'fish', name: 'Fishing', rows: [
     { icon: { rod: 0 }, title: 'Cast', text: 'Take out your rod with {slot1} and face the sea. The dark shapes are fish. Hold {use} to wind up, then let go. Longer is further.' },
@@ -17,9 +17,14 @@ export const PAGES: readonly Page[] = [
   ] },
   { id: 'pay', name: 'Getting paid', rows: [
     { icon: { pin: 'scale' }, title: 'The big scale', text: 'Pick up a finished fish with {grab}, carry it to the big yellow scale and put it on top. Hold {use} and let go to throw it instead.' },
-    { icon: { pin: 'star' }, title: 'Tricks', text: 'Finish a fish in the air, from far away, after a full spin or with a home run, or dunk it on the scale. Each raises the price. They add up, unlike Keith\'s books.' },
+    { icon: { pin: 'star' }, title: 'Tricks', text: 'How you finish a fish decides what it is worth. Throw it onto the scale from five steps away for a little more. See "Kill bonuses".' },
     { icon: { pin: 'tooth' }, title: 'Gold teeth', text: 'Gold-toothed fish shine, and they are worth six times more. Better bait finds more of them. Nobody asks whose teeth they were.' },
     { icon: { pin: 'slot' }, title: 'The slot machine', text: 'Three of a kind pays well. Over time the machine wins. It has a bigger house than you.' },
+  ] },
+  { id: 'bonus', name: 'Kill bonuses', bonuses: true, rows: [
+    { icon: { pin: 'star' }, title: 'One kill, many badges', text: 'Everything that was special about the shot that finished a fish lights up beside the crosshair, and multiplies its price.' },
+    { icon: { pin: 'coin' }, title: 'They multiply each other', text: 'Two badges of 1.5x make 2.25x. Five times or more is officially impressive. Keith does the sum on his fingers.' },
+    { icon: { pin: 'scale' }, title: 'The price goes with the fish', text: 'The tag over a finished fish already includes its badges, whoever carries it to the scale.' },
   ] },
   { id: 'live', name: 'Staying alive', rows: [
     { icon: { pin: 'plaster' }, title: 'Your teeth', text: 'The ten teeth at the bottom left are your health. Keep out of trouble for seven seconds and they grow back. Please do not tell the dentist.' },

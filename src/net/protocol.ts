@@ -1,6 +1,6 @@
 // Wire format. Snapshots and inputs are compact binary; everything else is small JSON.
 // Nothing received from the network is used before it has passed through this file.
-import { FX, HATS, ISLES, LURES, MAX_PLAYERS, NPCS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, WEAPONS } from '../shared/content.ts';
+import { FX, HATS, ISLES, LURES, MAX_PLAYERS, NPCS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, STYLES, TIES, WEAPONS } from '../shared/content.ts';
 import { clamp, type Q4 } from '../shared/math.ts';
 import type { Input, MoveState } from '../shared/move.ts';
 
@@ -174,11 +174,11 @@ export type HostMsg =
 const big = 1e9;
 /** How strong an effect may be. A host sends these numbers, and some of them decide how many sparks fly, so they are never trusted. null = nonsense, skip it. */
 const STRONG: Record<number, number> = { [FX.land]: 4, [FX.splash]: 3, [FX.slam]: 4, [FX.shock]: 60, [FX.hurt]: 200, [FX.bossHit]: 5000, [FX.boom]: 4, [FX.fire]: 10, [FX.denture]: 8 };
-export function tame(f: number[]): number[] | null { const m = STRONG[f[0]!]; if ((f[0] === FX.kill || f[0] === FX.launch) && !SPECIES[f[4]!]) return null; return m === undefined ? f : f.map((v, i) => i === 4 || i === 5 ? clamp(v, -m, m) : v); }
+export function tame(f: number[]): number[] | null { const m = STRONG[f[0]!]; if (f[0] === FX.tricks && !(Number.isInteger(f[4]) && f[4]! >= 0 && f[4]! < 1 << STYLES.length)) return null; if ((f[0] === FX.kill || f[0] === FX.launch) && !SPECIES[f[4]!]) return null; return m === undefined ? f : f.map((v, i) => i === 4 || i === 5 ? clamp(v, -m, m) : v); }
 const HOST: Record<string, Check> = {
   welcome: obj({ t: one('welcome'), id: int(0, MAX_PLAYERS - 1), proto: int(0, 1e6), ver: str(20) }),
   fx: obj({ t: one('fx'), l: arr(arr(num(-1e6, 1e9), 9, 4), 80) }), bye: obj({ t: one('bye'), reason: one('closed', 'kicked') }), pong: obj({ t: one('pong'), n: int(0, 2 ** 31) }),
-  catch: obj({ t: one('catch'), sp: int(0, SPECIES.length - 1), g: bool, by: int(0, 3), size: num(0, 4) }), say: obj({ t: one('say'), npc: int(-1, NPCS.length - 1), lines: arr(str(260), 8), kind: int(0, 4) }), win: obj({ t: one('win') }), trick: obj({ t: one('trick'), by: int(0, 3), n: int(0, 12) }),
+  catch: obj({ t: one('catch'), sp: int(0, SPECIES.length - 1), g: bool, by: int(0, 3), size: num(0, 4) }), say: obj({ t: one('say'), npc: int(-1, NPCS.length - 1), lines: arr(str(260), 8), kind: int(0, 4) }), win: obj({ t: one('win') }), trick: obj({ t: one('trick'), by: int(0, 3), n: int(0, 32) }),
   meta: obj({
     t: one('meta'), phase: one('play', 'boss', 'victory'), isle: int(0, ISLES.length - 1), open: int(1, ISLES.length), coins: int(0, big), quest: int(0, QUESTS.length), step: int(0, 2), count: int(0, 1e7), rods: arr(bool, RODS.length, RODS.length), lures: arr(bool, LURES.length, LURES.length), weapons: arr(bool, WEAPONS.length, WEAPONS.length), levels: arr(int(0, 9), WEAPONS.length, WEAPONS.length), dentures: arr(int(0, 255), ISLES.length, ISLES.length), beaten: arr(int(0, 1e6), ISLES.length, ISLES.length), travel: int(-1, ISLES.length - 1), locked: bool,
     players: arr(obj({ ...look, id: int(0, 3), on: bool, rod: int(0, RODS.length - 1), lure: int(0, LURES.length - 1), caught: int(0, big), kills: int(0, big), best: int(0, big), downs: int(0, big), earned: int(0, big) }), MAX_PLAYERS),

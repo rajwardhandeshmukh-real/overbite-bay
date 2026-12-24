@@ -1,5 +1,6 @@
 // Achievements. Each one is a number to reach, read from the save and from what just happened, so the list can also show how far along you are.
-import { DENTURES, FX, ISLES, SPECIES, STYLE, WEAPONS } from './content.ts';
+import { DENTURES, FX, ISLES, SPECIES, STYLE, STYLES, TRICK, WEAPONS } from './content.ts';
+import { unmask, worth } from './tricks.ts';
 import type { Meta } from '../net/protocol.ts';
 import type { SaveData } from './save.ts';
 
@@ -21,7 +22,8 @@ export const AWARDS: readonly Award[] = [
   { id: 'kinds5', name: 'Known associates', text: 'Land five kinds of fish', pin: 'book', n: 5, of: kinds },
   { id: 'kinds15', name: 'Everyone is a suspect', text: 'Land every kind of fish', pin: 'book', n: SPECIES.length, of: kinds },
   { id: 'kill100', name: 'Company culture', text: 'Finish off a hundred fish', pin: 'fish', n: 100, of: s => s.tally.kill },
-  { id: 'styles', name: 'Unnecessary force', text: 'Pull off eight different tricks', pin: 'star', n: 8, of: s => bits(s.tally.styles) },
+  { id: 'styles', name: 'Unnecessary force', text: 'Earn fifteen different kill bonuses', pin: 'star', n: 15, of: s => bits(s.tally.styles) },
+  { id: 'wow', name: 'Overqualified', text: `Finish one fish for ${['', '', '', '', '', 'five'][TRICK.wow]} times its price or more`, pin: 'star', n: 1, of: s => Number(s.tally.combo >= TRICK.wow * 100) },
   { id: 'top', name: 'Big ticket', text: 'Sell one fish for $500 or more', pin: 'coin', n: 500, of: s => s.tally.top },
   { id: 'rich', name: 'Retirement plan', text: 'Have $5,000 at once', pin: 'coin', n: 5000, of: (s, m) => Math.max(m?.coins ?? 0, s.run?.coins ?? 0) },
   { id: 'arms', name: 'Reasonable force', text: 'Own every weapon', pin: 'star', n: WEAPONS.length, of: (s, m) => Math.max(...[m?.weapons, s.run?.weapons].map(l => (l ?? []).filter(Boolean).length)) },
@@ -36,8 +38,8 @@ export const AWARDS: readonly Award[] = [
   { id: 'crew', name: 'Shared liability', text: 'Share a shift with a friend', pin: 'boat', n: 1, of: s => s.tally.crew },
   { id: 'revive', name: 'Colleague of the month', text: 'Pull a friend back onto their flippers', pin: 'heart', n: 1, of: s => s.tally.revive },
 ];
-/** What is counted for you personally. `styles` is one bit per kind of trick, `top` the best single sale. */
-export const TALLY = { kill: 0, sell: 0, eat: 0, wet: 0, styles: 0, top: 0, spin: 0, scare: 0, down: 0, crew: 0, revive: 0 };
+/** What is counted for you personally. `styles` is one bit per kind of trick, `top` the best single sale, `combo` the best kill, in hundredths. */
+export const TALLY = { kill: 0, sell: 0, eat: 0, wet: 0, styles: 0, top: 0, spin: 0, scare: 0, down: 0, crew: 0, revive: 0, combo: 0 };
 export type Tally = typeof TALLY;
 
 export class Awards {
@@ -46,7 +48,7 @@ export class Awards {
   /** Something happened in the world. `ground` is how high the ground is there: below zero is sea. Returns whether the counts changed. */
   fx(f: readonly number[], me: number, ground: number): boolean {
     const [code, , y = 0, , a = 0, b = 0, c = 0] = f, t = this.save().tally, up = (k: keyof Tally) => { t[k]++; };
-    if (code === FX.kill && c === me) { up('kill'); if (ground < -.3 && y < .8) up('wet'); } else if (code === FX.style && b === me && a >= 0 && a < 16) t.styles |= 1 << a; else if (code === FX.sell && c === me && b > 0) { up('sell'); t.top = Math.max(t.top, Math.round(a)); } else if (code === FX.eat && a === me) up('eat'); else if (code === FX.win && b === me) up('spin'); else if (code === FX.scare && c === me && b < 4) up('scare'); else if (code === FX.down && a === me) up('down'); else if (code === FX.revive && b === me && a !== me) up('revive'); else return false;
+    if (code === FX.kill && c === me) { up('kill'); if (ground < -.3 && y < .8) up('wet'); } else if (code === FX.style && b === me && STYLES[a]) t.styles |= 1 << a; else if (code === FX.tricks && b === me) { t.styles |= a; t.combo = Math.max(t.combo, Math.round(worth(unmask(a)) * 100)); } else if (code === FX.sell && c === me && b > 0) { up('sell'); t.top = Math.max(t.top, Math.round(a)); } else if (code === FX.eat && a === me) up('eat'); else if (code === FX.win && b === me) up('spin'); else if (code === FX.scare && c === me && b < 4) up('scare'); else if (code === FX.down && a === me) up('down'); else if (code === FX.revive && b === me && a !== me) up('revive'); else return false;
     this.check(); return true;
   }
   /** What a crew had before you came does not count as yours, only what goes up while you are there. `first` starts a new session. */

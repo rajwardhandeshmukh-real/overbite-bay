@@ -4,7 +4,7 @@ export const TIPS = {
   launch: { title: 'It is coming for you', text: 'A landed fish fights until one of you is a statistic. Press {slot2} for your briefcase, or use anything else you own.', drop: true },
   kill: { title: 'Dealt with', text: 'Belly up, crosses for eyes: it has stopped appealing. Pick it up with {grab} and take it to the big scale.', drop: true },
   sea: { title: 'It is still fighting', text: 'A live fish in the water has not left. It is thinking. Shoot it, swim after it, or stand your ground: it will be back.' },
-  style: { title: 'Tricks pay', text: 'Finish a fish in the air, from far away, after a full spin or with a home run and it sells for more. The fish gets nothing.', later: true },
+  style: { title: 'Showing off pays', text: 'Finish a fish in the air, in the face, from far away or after a full spin, and every badge multiplies its price. The Handbook has all of them. The fish gets nothing.', later: true },
   gold: { title: 'Gold teeth', text: 'This one shines, and it is worth six times the usual price. Friendships have ended over less.' },
   hurt: { title: 'Mind your teeth', text: 'The ten teeth at the bottom left are your health. Stay out of trouble for seven seconds and they grow back. Doctors are worried.' },
   down: { title: 'Knocked flat', text: 'Dying costs a little money, like everything else. Friends can pull you up. Grilled fish gives you a full set of teeth at once.' },

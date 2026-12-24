@@ -1,6 +1,7 @@
 // Plays everything: two aligned music layers per island, a bank of effects placed in the world, held loops, and gibberish for the locals.
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
-import { FX, NPCS, SPECIES } from '../../shared/content.ts';
+import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
+import { beat } from '../../shared/tricks.ts';
 import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
@@ -146,7 +147,7 @@ export class Sound {
   }
   /** Something happened in the world. The meaning of a and b depends on the code; see layers(). */
   fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number) {
-    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style ? b === me : false, lays = this.layers(code, a, b, own); if (!lays.length) return; log.push(now); this.recent.set(code, log);
+    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own); if (!lays.length) return; log.push(now); this.recent.set(code, log);
     const dx = x - this.ear.x, dy = y - this.ear.y, dz = z - this.ear.z, d = Math.hypot(dx, dy, dz), sn = Math.sin(this.ear.yaw), cs = Math.cos(this.ear.yaw), side = (dx * cs - dz * sn) / Math.max(1.5, d), ahead = (-dx * sn - dz * cs) / Math.max(1.5, d);
     for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * rnd(.965, 1.035), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
   }
@@ -176,7 +177,7 @@ export class Sound {
       case FX.boom: { const k = z(a, 3); return [{ n: 'boom.' + k, far: 2.4 + k * 1.3, all: k > 1 ? .22 : 0, duck: .25 + .1 * k, hold: .25 + .2 * k }]; }
       case FX.fizz: return [{ n: 'fizz', g: .85 }];
       case FX.kill: return [{ n: 'kill', r: heavy * (1 + .05 * clamp(b - 1, 0, 4)), far: 2.4 }, ...(sp?.big ? [{ n: 'land.3', far: 2, t: .03 }] : [])];
-      case FX.style: return own ? [{ n: 'style', g: .8, r: 2 ** ([0, 2, 4, 5, 7, 4, 9, 2, 5, 0][z(a, 9)]! / 12) }] : [{ n: 'style', g: .35, r: 2 ** ([0, 2, 4, 5, 7, 4, 9, 2, 5, 0][z(a, 9)]! / 12), far: 2 }];
+      case FX.style: case FX.tricks: return own ? [] /* combo() counts them out */ : [{ n: 'style', g: .35, r: code === FX.style ? 1 : 1.12, far: 2 }];
       case FX.sell: return [{ n: a >= 120 || b >= 2 ? 'sell.1' : 'sell.0', r: 1 + .025 * clamp(b - 1, 0, 5), far: 2.4, all: .25 }];
       case FX.buy: return [{ n: 'buy', g: own ? .9 : .6 }];
       case FX.grab: return [{ n: 'grab', g: own ? .7 : .5 }];
@@ -219,6 +220,11 @@ export class Sound {
       case FX.coin: return [{ n: 'coin', g: .8, r: rnd(.95, 1.12) }];
       default: return []; // tracers fly in silence
     }
+  }
+  /** One note for each bonus, climbing, then the total. */
+  combo(l: readonly number[], total: number) {
+    const n = l.length, b = beat(n); l.forEach((_, i) => { const k = [0, 4, 7, 12, 16, 19, 24][i % 7]! + Math.floor(i / 7) * 3; this.shot('badge', .6 + .02 * i, 2 ** (Math.min(k, 26) / 12), i % 2 ? .14 : -.14, 20000, 1, i * b); });
+    if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
   foot(surface: number, run: boolean) { this.step = -this.step; this.shot(`foot.${clamp(Math.round(surface) || 0, 0, 4)}.${run ? 1 : 0}`, rnd(.8, 1), rnd(.93, 1.08), this.step * .13); }

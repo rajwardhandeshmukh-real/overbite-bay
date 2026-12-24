@@ -1,5 +1,6 @@
 // A player's side of the connection: prediction for yourself, smooth interpolation for everything else.
-import { BT, DT, EF, GAME_VERSION, PF, PROTOCOL, TICK } from '../shared/content.ts';
+import { BT, DT, EF, FX, GAME_VERSION, PF, PROTOCOL, STYLES, TICK } from '../shared/content.ts';
+import { unmask, worth } from '../shared/tricks.ts';
 import { clamp, lerp, lerpAngle, type Q4 } from '../shared/math.ts';
 import { buildLevel, type Level } from '../shared/terrain.ts';
 import { newMove, stepMove, type Input, type MoveState } from '../shared/move.ts';
@@ -13,7 +14,7 @@ const nlerp = (a: Q4, b: Q4, t: number): Q4 => { const s = a.x * b.x + a.y * b.y
 
 export class GameClient {
   link: Link; local: boolean; id = -1; meta: Meta | null = null; level: Level | null = null; levelKey = ''; snaps: Snapshot[] = []; me: MoveState = newMove(0, 0, 0); pending: Input[] = []; seq = 0; ended: EndReason | null = null; hostVersion = '';
-  err = { x: 0, y: 0, z: 0 }; clock = 0; offset: number | null = null; delay: number; rtt = 0; lastHeard = 0; now = 0; own: Snapshot['own'] = null; pings = new Map<number, number>(); pingN = 0; prevMe = { x: 0, y: 0, z: 0 }; late = 0;
+  err = { x: 0, y: 0, z: 0 }; clock = 0; offset: number | null = null; delay: number; rtt = 0; lastHeard = 0; now = 0; own: Snapshot['own'] = null; pings = new Map<number, number>(); pingN = 0; prevMe = { x: 0, y: 0, z: 0 }; late = 0; /** What the bonuses multiply the price of each finished fish by. */ mult = new Map<number, number>();
   onFx: (l: number[][]) => void = () => {}; onMeta: (m: Meta, first: boolean) => void = () => {}; onEnd: (r: EndReason, ver: string) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSay: (npc: number, lines: string[], kind: number) => void = () => {}; onWin: () => void = () => {}; onTrick: (by: number, n: number) => void = () => {}; onWelcome: () => void = () => {};
   constructor(link: Link, look: Look, token: string, o: { local?: boolean; proto?: number; version?: string } = {}) {
     this.link = link; this.local = !!o.local; this.delay = this.local ? 1.2 : 6.5; // ticks behind the host
@@ -29,10 +30,13 @@ export class GameClient {
   }
   private message(m: HostMsg) {
     switch (m.t) {
-      case 'welcome': this.id = m.id; this.onWelcome(); break; case 'reject': this.end(m.reason, m.ver); break; case 'bye': this.end(m.reason); break; case 'fx': this.onFx(m.l); break; case 'catch': this.onCatch(m.sp, m.g, m.by, m.size); break; case 'say': this.onSay(m.npc, m.lines, m.kind); break; case 'win': this.onWin(); break; case 'trick': this.onTrick(m.by, m.n); break;
+      case 'welcome': this.id = m.id; this.onWelcome(); break; case 'reject': this.end(m.reason, m.ver); break; case 'bye': this.end(m.reason); break; case 'fx': for (const f of m.l) this.price(f); this.onFx(m.l); break; case 'catch': this.onCatch(m.sp, m.g, m.by, m.size); break; case 'say': this.onSay(m.npc, m.lines, m.kind); break; case 'win': this.onWin(); break; case 'trick': this.onTrick(m.by, m.n); break;
       case 'pong': { const t = this.pings.get(m.n); if (t !== undefined) { this.rtt = this.rtt ? lerp(this.rtt, this.now - t, .2) : this.now - t; this.pings.delete(m.n); } break; }
-      case 'meta': { const first = !this.meta; this.meta = m; const key = 'i' + m.isle; if (key !== this.levelKey) { this.levelKey = key; this.level = buildLevel(m.isle); this.pending = []; } this.onMeta(m, first); break; }
+      case 'meta': { const first = !this.meta; this.meta = m; const key = 'i' + m.isle; if (key !== this.levelKey) { this.levelKey = key; this.level = buildLevel(m.isle); this.pending = []; this.mult.clear(); } this.onMeta(m, first); break; }
     }
+  }
+  private price(f: number[]) {
+    const M = this.mult, id = f[6]!; if (f[0] === FX.tricks) M.set(id, worth(unmask(f[4]!))); else if (f[0] === FX.style && id > 0 && STYLES[f[4]!]) M.set(id, (M.get(id) ?? 1) * STYLES[f[4]!]!.mul); else return; while (M.size > 60) M.delete(M.keys().next().value!);
   }
   private snapshot(s: Snapshot) {
     const last = this.snaps[this.snaps.length - 1]; if (last && s.tick <= last.tick) return; // late or duplicated

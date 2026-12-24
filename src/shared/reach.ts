@@ -35,6 +35,8 @@ export function touch(o: V3, d: V3, e: Thing, c: V3 = e, pad = 0): number | null
   const s = PROPS[e.sub]; if (!s) return null; if (s.k === 'ball') return stick(o, d, c, Z, 0, s.hx + pad); const q = inv(e.q), O = qrot(q, { x: o.x - c.x, y: o.y - c.y, z: o.z - c.z }), D = qrot(q, d); if (!s.parts) return solid(O, D, s.hx + pad, s.hy + pad, s.hz + pad, s.k === 'cyl');
   let near: number | null = null; for (const [x, y, z, hx, hy, hz] of s.parts) { const t = solid({ x: O.x - x, y: O.y - y, z: O.z - z }, D, hx + pad, hy + pad, hz + pad, false); if (t !== null && (near === null || t < near)) near = t; } return near;
 }
+/** Did it land on the front quarter of a fish whose middle is at `c`? */
+export const headAt = (e: Thing, c: V3, at: V3): boolean => { const f = qrot(e.q, Z); return (at.x - c.x) * f.x + (at.y - c.y) * f.y + (at.z - c.z) * f.z > SPECIES[e.sub]!.len * e.size * .25; };
 /** Nothing solid between your eyes and a spot `t` metres along your gaze. */
 const clear = (L: Level, o: V3, d: V3, t: number, step = .08) => { for (let s = .3; s < t - .04; s += step) if (blocked(L, o.x + d.x * s, o.y + d.y * s, o.z + d.z * s)) return false; return true; };
 

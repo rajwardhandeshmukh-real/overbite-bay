@@ -1,8 +1,21 @@
 # Report: Overbite Bay
 
-Version 2.1.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.2.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
 
-**It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: sunny islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
+**It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
+
+## New in version 2.2.0
+| You said | Now |
+|---|---|
+| It looks like a game for a 7 year old | The candy-coloured menus are gone. Everything is dark paper, rubber stamps and forms from a company that has given up. Hearts and sweets are gone too: getting helped up now costs you paperwork |
+| More humorous | Every name, job, sign, tip and message is rewritten in dry, dark office humour. Example: Mr. Gums is still officially deceased and would like that sorted out |
+| Goofy characters, two white circles with a black dot | Everybody has big uneven white eyes with loose black dots that wobble when they move and pop out when they are scared. The fish and giants have them too |
+| Paler colours | All colours are faded. Measured on matching pictures, colour strength is down by more than half |
+| Darker all around | Heavy skies on all three islands, dark menus, and slower music in a minor key. Dark, but you can still see everything you need |
+| Name tags on top | Everybody has a name over their head, friends and islanders, with a line about what they do or are muttering. Whoever has a job for you has a "!" as well |
+| Everyone taller | Islanders are 1.93 to 2.30 m tall with long legs and smaller heads. You are taller too, and look at the world from 30 cm higher |
+
+**Everyone needs 2.2.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.1.0
 | You said | Now |
@@ -16,8 +29,6 @@ Version 2.1.0 is finished and runs on this Mac, alone and online. The Windows ve
 | Better tutorial, and explain the game better | A first-day lesson in small steps that waits for you to do each one, short tips when something is new, "How to play" pages in the pause menu, and price tags in the shop. New game shows the lesson again |
 | Better graphics and characters | New people and crew with faces and poses; new ground, trees, lava, buildings, bell and lamps; fish look at you, and finished ones have crosses for eyes |
 | Check everything once more | Six separate reviews of the whole game, then a seventh of my fixes. Everything they found that I could confirm is fixed. See "Found late" below |
-
-**Everyone needs 2.1.0.** Send friends the new files. An older copy gets a "different game version" message.
 
 ## Fixed in version 2.0.2
 - **Short casts.** A fish hooked close to the beach used to come out in under half a second. It now runs for open water first, so with the first rod it takes about 5 seconds, against about 6 to 7 for an ordinary cast. Longer casts feel the same as before.
@@ -54,7 +65,8 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 200 automated tests | All pass |
+| 249 automated tests | All pass |
+| 240 checks on the finished app | All pass |
 | 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
@@ -70,21 +82,21 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.1.0 app, except where it says otherwise.
+All measured on the finished 2.2.0 app, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
 | Memory, 10 minutes of nonstop play on High | under 1.2 GB | 964 MB at the start, 888 MB at the end, 1,026 MB at most |
 | Memory aim | under 800 MB | **Missed on High.** On Low about 715 MB and on Medium about 780 MB, measured on 2.0.0 |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
-| Growth over time, with three friends | none | Level: 815, 801, 795 and 770 MB after four rounds of friends swapping items, leaving and coming back |
+| Growth over time, with three friends | none | Not growing: 835, 826, 819 and 782 MB after four rounds of friends swapping items, leaving and coming back |
 | Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 49; 25 slow frames out of 36,060, the worst a third of a second |
-| Triangles | 250,000 | 243,999 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Triangles | 250,000 | 244,000 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 199 at most, in the same views |
 | Physics bodies | 60 | 31 at most when I looked, across the 21 robot games |
-| Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,768 MB, once. The guard stopped that run |
+| Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. It is about 2,580 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not this time: 2,952 MB at most that I saw. It is about 2,450 MB now |
 
 ## Not tested
 - **Windows.** I checked what is inside the zip. The game has never been run on Windows.
@@ -95,6 +107,8 @@ All measured on the finished 2.1.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.2.0:** two reviews with fresh eyes. They found that the shopkeepers stood with their backs to you, that a name could show twice over one head, that long messages could get stuck, and that your briefcase had lost reach when everybody grew. All fixed, each with its own test.
+
 **2.1.0:** the last review checked my own fixes and found four mistakes in them. The serious one: the first giant could freeze inside the shipwreck if you stood still at the bell. My robots never noticed, because they always move. All four are fixed, and each has its own test now.
 
 **Before that:** memory climbed whenever friends swapped weapons, and a pile of fish in a giant fight broke the triangle limit. Both are fixed and have their own tests.
