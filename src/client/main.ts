@@ -23,7 +23,7 @@ import { WorldView } from './gfx/view.ts';
 import { FishBody } from './gfx/fish.ts';
 import { CARRIED } from './gfx/motion.ts';
 import { lookWear, Person } from './gfx/people.ts';
-import { Menus, PROBLEMS, type Game } from './ui.ts';
+import { Menus, PROBLEMS, SNACK, type Game } from './ui.ts';
 import { Hud } from './hud.ts';
 import { juice } from './juice.ts';
 import { Thumbs } from './thumbs.ts';
@@ -80,7 +80,7 @@ class App implements Game {
 
   // ---- starting and stopping a session
   private begin(link: Link, local: boolean) {
-    for (const c of this.cast) c.p.root.removeFromParent(); for (const l of this.leapers) l.b.o.removeFromParent(); const c = this.client = new GameClient(link, this.myLook(), this.sessionTok, { local }); this.wv.reset(); this.hud.reset(); this.phase = 'joining'; this.isle = -1; this.acc = 0; this.ctl.slot = 0; this.ctl.yaw = this.ctl.pitch = 0; this.bot = null; this.mute = 0; void bridge.keepAwake(true).catch(() => {});
+    for (const c of this.cast) c.p.root.removeFromParent(); for (const l of this.leapers) l.b.o.removeFromParent(); const c = this.client = new GameClient(link, this.myLook(), this.sessionTok, { local }); this.wv.reset(); this.hud.reset(); this.phase = 'joining'; this.since = performance.now(); this.glitter = 0; this.isle = -1; this.acc = 0; this.ctl.slot = 0; this.ctl.yaw = this.ctl.pitch = 0; this.bot = null; this.mute = 0; void bridge.keepAwake(true).catch(() => {});
     c.onFx = l => { if (this.client === c) for (const f of l) this.effect(f); }; c.onMeta = (m, first) => { if (this.client === c) this.meta(m, first); }; c.onEnd = (r, v) => { if (this.client === c) this.ended(r, v); };
     c.onCatch = (sp, g, by, size) => { const e = this.save.guide[sp]!, had = e.c > 0; if (by !== c.id && had) return; e.c++; if (g) e.g++; e.best = Math.max(e.best, size); this.awards.check(); if (!had) { const n = this.save.guide.filter(x => x.c).length, hat = HATS.find(x => x.need === n); this.hud.toast(`New in the fish file: ${SPECIES[sp]!.name}`, 'good', 3600); if (hat) this.hud.toast(`Hat unlocked: ${hat.name}`, 'gold', 4200); this.snd.ui('quest'); } void this.store(); };
     c.onSay = (npc, lines, kind) => { if (this.client !== c) return; if (kind === 3) { this.menus.shopNpc = npc; this.over('shop'); this.snd.ui('open'); } else if (kind === 4) { this.over('boat'); this.snd.ui('open'); } else { this.hud.say(npc, lines, kind); this.mute = ACT; } }; c.onTrick = (by, n) => { if (by === c.id) { this.save.tricks += n; void this.store(); } };
@@ -116,6 +116,8 @@ class App implements Game {
   lessonOn() { return !this.hud.lesson.done; } skipLesson() { this.hud.lesson.skip(); this.save.hints = [...this.save.hints.filter(h => h !== 'lesson' && h !== 'again'), 'lesson']; void this.store(); }
   relearn() { this.save.hints = [...this.save.hints.filter(h => h !== 'lesson' && h !== 'again'), 'again']; this.hud.lesson = new Lesson(false, true); void this.store(); } keyed(t: string) { return this.hud.keyed(t); }
   say(m: ClientMsg) { this.client?.say(m); } kick(id: number) { this.hostG?.kick(id); } lock(on: boolean) { this.hostG?.setLocked(on); }
+  since = 0; /** Casts that will still leave gold in the air. */ glitter = 0;
+  snack() { this.glitter = 5; if (!this.save.hints.includes(SNACK)) this.save.hints = [SNACK, ...this.save.hints]; void this.store(); }
   resume() { if (!this.client) return this.toTitle(); this.menus.hide(); this.ctl.setPlaying(true); this.mute = ACT; }
   pause() { if (!this.client || this.menus.open) return; this.pausedAt = performance.now(); this.snd.ui('back'); this.over('pause'); }
 
@@ -128,7 +130,7 @@ class App implements Game {
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
   private effect(f: number[]) {
-    const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
+    const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); if (code === FX.cast && a === id) this.wv.gild = this.glitter-- > 0; juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
     if (code === FX.tricks && b === id) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && this.ctl.slot !== W.fizz + 1) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
     if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }
@@ -142,6 +144,7 @@ class App implements Game {
       const wasG = c.me.ground; c.input(i); if (!this.menus.open && wasG && !c.me.ground && c.me.vy > 4) this.snd.jump();
     } if (n >= 8) this.acc = 0; if (this.client === c) this.hostG?.advance(now);
   }
+  private blur = 0;
   scripted: ((i: ReturnType<Controls['take']>) => ReturnType<Controls['take']> | null) | null = null;
   frame(now: number) {
     if (!this.pace.due(now)) return; const real = now - this.last2; this.last2 = now; this.lastRaf = performance.now(); const raw = Math.min(.1, real / 1000); this.time += raw; this.ctl.poll(raw); this.measure(real); this.simulate(performance.now()); const c = this.client, view = c?.meta && c.level && c.id >= 0 && this.isle === c.meta.isle ? c.view(Math.min(1, this.acc / DT)) : null; let dt = raw; if (this.freeze > 0) { this.freeze -= raw; dt = raw * .08; }
@@ -149,8 +152,8 @@ class App implements Game {
   }
   private gameView(c: GameClient, V: View, dt: number, raw: number) {
     const M = c.meta!, me = V.players.find(p => p.id === c.id), wv = this.wv, menu = this.menus.open, aim = !!me && (me.flags & PF.aiming) !== 0 && !menu, scope = aim && me!.item === 5 && !(me!.flags & PF.reload), z = scope ? .3 : aim ? .72 : 1; this.fov += (this.s.fov * z - this.fov) * Math.min(1, raw * (scope ? 18 : 12)); this.ctl.zoom = Math.max(.24, this.fov / this.s.fov);
-    wv.freecam = !!this.shot; if (this.shot) { this.shot(this.stage.cam); this.stage.cam.updateMatrixWorld(); wv.eye.copy(this.stage.cam.position); } wv.update(c, V, dt, { yaw: this.ctl.yaw, pitch: this.ctl.pitch, menu, fov: this.fov, sprintFov: 6 }); const down = !!me && (me.flags & PF.fallen) !== 0, u = this.stage.post.out.uniforms; u.hurt!.value = Math.max(this.hud.hurtAmount, me && me.hp < .3 && !down ? .32 + Math.sin(this.time * 7) * .1 : 0); u.gray!.value += ((down ? .8 : 0) - u.gray!.value) * Math.min(1, raw * 5);
-    this.stage.render(dt, wv.held); this.hud.update(c, V, this.stage.cam, raw, menu); $('hud').classList.toggle('dimmed', menu); $('tags').style.visibility = menu ? 'hidden' : ''; this.sound(c, V, M, me, raw, menu);
+    wv.freecam = !!this.shot; if (this.shot) { this.shot(this.stage.cam); this.stage.cam.updateMatrixWorld(); wv.eye.copy(this.stage.cam.position); } wv.real = raw; wv.update(c, V, dt, { yaw: this.ctl.yaw, pitch: this.ctl.pitch, menu, fov: this.fov, sprintFov: 6 }); const down = !!me && (me.flags & PF.fallen) !== 0, u = this.stage.post.out.uniforms; this.blur += ((this.menus.screen === 'pause' ? .02 : 0) - this.blur) * Math.min(1, raw * 9); u.soft!.value = this.blur < .0006 ? 0 : this.blur; u.hurt!.value = Math.max(this.hud.hurtAmount, me && me.hp < .3 && !down ? .32 + Math.sin(this.time * 7) * .1 : 0); u.gray!.value += ((down ? .8 : 0) - u.gray!.value) * Math.min(1, raw * 5);
+    this.stage.render(dt, wv.held); this.hud.update(c, V, this.stage.cam, raw, menu); $('hud').classList.toggle('dimmed', menu); $('hud').classList.toggle('gone', this.menus.screen === 'pause'); $('tags').style.visibility = menu ? 'hidden' : ''; this.sound(c, V, M, me, raw, menu);
   }
   private sound(c: GameClient, V: View, M: Meta, me: View['players'][number] | undefined, dt: number, menu: boolean) {
     const s = this.snd, e = this.stage.cam.position, L = c.level!, near = (o: { x: number; y: number; z: number }) => Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z), fade = (d: number, r: number) => clamp(1 - d / r, 0, 1) * .6; s.ear = { x: e.x, y: e.y, z: e.z, yaw: this.ctl.yaw }; s.under = !!this.stage.under; const live = V.ents.filter(o => o.kind === EK.fish && !(o.flags & 2) && near(o) < 26).length, f = me?.fs === FS.fight; s.heat = V.boss ? 1 : clamp(live * .4 + (f ? .45 : 0), 0, 1); s.danger = V.boss ? V.boss.phase / 2 : me && me.hp < .3 ? .8 : 0;

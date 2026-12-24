@@ -4,6 +4,7 @@ import type { Move } from '../gfx/choreo.ts';
 import type { Foley } from '../gfx/motion.ts';
 import { BEATS, type BeatName } from '../../shared/reload.ts';
 import { MECH } from './mech.ts';
+import type { LunchSound } from '../lunch.ts';
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
 import { payout, readReels, RUNG, rungs, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
@@ -240,6 +241,8 @@ export class Sound {
   notch(v: number, side: number, far: number) { this.shot('notch', (.3 + .38 * (1 - Math.min(1, v))) / (1 + far * far * .06), .82 + .34 * v, side, 20000 / (1 + far / 8), 0); }
   /** A noise at a place, for things only this computer knows about. */
   at(n: string, x: number, y: number, z: number, g = 1, r = 1, far = 1) { const dx = x - this.ear.x, dz = z - this.ear.z, d = Math.hypot(dx, y - this.ear.y, dz), side = (dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / Math.max(1.5, d); this.shot(n, g / (1 + d / (7 * far)), r, side * .85, 21000 / (1 + d / (22 * far)), d < 14 ? 1 : 2); }
+  /** Things on the lunch table. */
+  lunch(n: LunchSound, level = 1, rate = 1) { this.shot('lunch.' + n, level, rate); }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
   /** One footfall, or one swimming stroke. How loud, how high and how bright was decided by whoever moved the foot. */
   tread(t: Tread) {
