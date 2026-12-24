@@ -10,6 +10,8 @@ To carry on:
 - What is solid is in `src/shared/shapes.ts`, used by both the drawing and the physics. `tests/shapes.test.ts` and `tests/solid.test.ts` check it.
 - `tests/drawn.test.ts` compares the giants' hit shapes with the drawing, and looks for hollow or inside-out models. `tests/app/screens.mjs` checks the menus, cards, key labels, controller and lettering in the real app, at the normal and the smallest window size.
 - Kill bonuses: rules in `src/sim/tricks.ts`, list in `src/shared/content.ts`, badges in `src/client/combo.ts`. Hands: `src/client/gfx/motion.ts`. Slot machine: `src/shared/slots.ts` (odds and timing), `src/client/gfx/slot.ts` and `molar.ts` (drawing). Light: `air()` in `src/client/gfx/mat.ts`, `bake()` in `stage.ts`. Pixel figures: `node scripts/make-font.mjs --pixel`.
+- Reloads: steps and times in `src/shared/reload.ts`, used by the host and by the drawing. Movements: `src/client/gfx/choreo.ts`. Grips: `node scripts/bake-grips.ts`, after any change to a model in `gear.ts`. Which sound belongs to which step: `src/client/audio/mech.ts`. `tests/mech.test.ts` holds sound and picture together.
+- Lunch Break: `src/client/lunch.ts` (what it does), `lunchart.ts` (drawings), `lunchbits.ts` (springs, and the rules of the secret). `tests/app/lunch.mjs` tries all of it. `tests/app/hands.mjs` tries water, reloads and the slot machine's timing.
 - `tests/app/lesson.mjs` plays the whole first lesson and job two with real keys.
 - `DESIGN.md` says what the game is, `DECISIONS.md` why it is that way, `MORNING_REPORT.md` what was tested.
 

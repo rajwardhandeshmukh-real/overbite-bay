@@ -179,3 +179,22 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **There is no crouching in this game**, so walking slowly and aiming are what make you quiet.
 - **Every sound is made by code**, as you asked at the start, so there are no recordings: six different takes of each half of a step for each of five kinds of ground.
 - **Guns and rods are drawn by the graphics chip from formulas** instead of 4K picture files. A set of 4K pictures for one weapon is about 100 MB of memory; ten of them would break your own limit of 1.2 GB. Formulas stay sharp however close you look and cost no memory.
+- **The parts of a gun that move are one drawing call.** Slide, bolt, lever, trigger, drums, magazine and cartridges are numbered inside one model and moved by the graphics chip. As separate objects they would have broken the limit of 200 drawing calls.
+- **Grips are worked out from the models by a script** (`scripts/bake-grips.ts`) and stored as numbers: palm, each finger, and the trigger finger separately. That finger lies along the frame until you fire. Elbows and shoulders are solved from that every frame.
+- **A dropped magazine is only there for whoever dropped it.** It bounces and rattles, but nothing depends on it, so it is not sent to the others.
+- **Eyes are a formula too**: ring, streaks, a pupil 40% smaller, and a wet dome that picks up the sky and nearby neon.
+- **Each step of a reload has its own sound**, placed on the picture that shows it, at most 20 ms off. You hear all of your own; other people's guns are cut down to the main steps.
+- **Metal floors sound like rock**, and other players' footsteps are not heard. Six more sets for each would have gone over the memory for sounds, which already went from 26 to 28.5 MB.
+- **The harpoon's magazine moved** out of the trigger guard, where no hand could have pulled it.
+
+## The slot machine (2.4.0)
+- **It is honest.** Your brief asks for "near-miss psychology". The tension, the dark island and the slow last reel only happen when the first two reels really match, and the last one is drawn before they start turning. It never pretends you nearly won. Game money only, as before.
+- **Never more than three flashes a second**, however exciting it gets, because faster flashing can cause seizures. The "strobe" for a jackpot is 2.5 a second.
+- The last reel's note on a loss is a clank.
+
+## Lunch Break (2.4.0)
+- **You look down at the lid of the crew's cooler box.** Every choice is a thing lying on it: the sandwich goes back to work, the can is your friends, the tackle box holds the six smaller pages, and the receipt has two stubs to tear off, for leaving and for quitting.
+- **The game goes on behind it**, out of focus, because friends keep playing.
+- **All of it is drawn as vector pictures in code**, so it stays sharp at any window size.
+- **Less motion** in the system settings means no leaning, wobbling or confetti here.
+- **There is a secret.** Nothing in the game points to it, and it changes nothing about the rules. It is stored among the hints a save has already seen, so old saves keep working.

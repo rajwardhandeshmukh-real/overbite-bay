@@ -50,7 +50,7 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   E              Talk, pick up, put down, ring the bell (hold: help a friend up)
   Left click     Cast, reel in, swing, shoot, throw (hold for more power)
   Right click    Aim
-  R              Reload
+  R              Reload. If you stop halfway, the next one carries on from there
   F or I         Look over whatever you are holding
   1              Fishing rod
   2 to 7         Weapons
@@ -81,6 +81,9 @@ THE JOB
   4. Carry or throw it onto the big scale by the shop to get paid.
   5. Spend it on rods, bait and weapons. The whole crew shares.
   6. When you are told to, ring the bell. Bring friends. Or a harpoon.
+
+  Swimming takes both hands: whatever you hold is put away until you can
+  stand again, and you cannot shoot or fish until then.
 
   There are 27 achievements. The title screen and the pause menu list them.
 

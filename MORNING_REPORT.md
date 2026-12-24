@@ -4,6 +4,28 @@ Version 2.3.0 is finished and runs on this Mac, alone and online. The Windows ve
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
 
+## New in version 2.4.0
+| Your brief | Now |
+|---|---|
+| 1. Realistic guns, melee and rods, nothing else | Brushed and blued steel, worn edges, soot at the muzzle, stippled grips, lacquered walnut, see-through magazines with cartridges in them, woven carbon rods with cork, wrapped guides and a reel that turns. Slides, bolts, levers and triggers move. The islands and people keep their look |
+| 2. Smaller pupils | 40% smaller, with a dark ring, fine streaks and a wet shine that picks up the sky and the slot machine's neon |
+| 3. Footsteps | Rebuilt. Heel and toe are separate sounds, on the exact moment of your stride, with six versions of each for wet sand, rock, planks, shallow water and grass. They follow your speed and never cut each other off |
+| 4. Hands on things | Palms and fingers close round every item without gaps, elbows bend properly, and the trigger finger lies along the frame until you shoot |
+| 5. Inspect with F or I | Guns: tilt, look at the markings, pull the slide back a little to check, turn the muzzle, tap the magazine. Rods: roll the blank in the light, click the reel, tug the line. Shooting, aiming, reloading or swimming breaks it off at once |
+| 6. Reloads | Four guns, each with a short version when one is still in the chamber and a long one from empty. The magazine falls and rattles. The counter changes when the magazine clicks in, and if you stop halfway the gun stays exactly as you left it |
+| 7. Swimming | Everything is put away, no key or wheel brings it back, and your arms swim. On land the same item comes out again, dripping |
+| 8. Lunch Break | The pause menu is now the lid of the crew's cooler box, with the island out of focus behind it. The sandwich, the can, the tackle box and the receipt are the buttons. The flask steams, the spinner spins, and the receipt shows how the day is going. There is a secret on it too |
+| 9. Slot machine | Chrome, frosted bulbs, reels that overshoot and settle, a lever with weight, rising notes for each reel, a coin fountain with a counting multiplier, and the island goes dark while the last reel turns |
+
+**Where I did it differently, and why.**
+- **No 4K picture files.** The materials are formulas on the graphics chip. A 4K set for every gun would need about ten times the memory you allowed. Formulas also stay sharp up close.
+- **No recordings.** All sounds are made in code, as you asked at the start. So there is no `mag_release_click.wav`, but there is a sound for each of those steps.
+- **The slot machine does not fake near misses.** The tension only comes when the first two reels really match. Bulbs flash at most three times a second, because faster can cause seizures.
+- **There is no crouching in this game,** so footsteps get quieter when you walk slowly or aim. Metal floors sound like rock, and you do not hear other players' footsteps.
+- **Still not *How to Fish* itself.** The features are from your brief; the art, names and sounds are this game's own.
+
+**Everyone needs 2.4.0.** Send your friend the new file.
+
 ## New in version 2.3.0
 | You asked for | Now |
 |---|---|
