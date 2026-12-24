@@ -48,7 +48,7 @@ function looped(x: Buf, sec: number): Buf { const n = floor(sec * SR) & ~1, X = 
 
 // ------------------------------------------------------------------ the list
 // Only sounds with real sparkle are kept at the full sample rate; the rest have nothing above 9 kHz and take half the memory.
-const BRIGHT = /^(ui\.(move|swap|coin|error|tick|award)|foot\.[014]|cast|bite|splash\.[01]|swing\.0|bonk|hit|armor|impact|rico|staple|flare|shred|harpoon|fizz|dry|coin|sell|buy|grab|cooked|sizzle|win\.0|questDone|shock.0|tooth|clamp|style|reel|denture)/;
+const BRIGHT = /^(ui\.(move|swap|coin|error|tick)|foot\.[014]|cast|bite|splash\.[01]|swing\.0|bonk|hit|armor|impact|rico|staple|flare|shred|harpoon|fizz|dry|coin|sell|buy|grab|cooked|sizzle|win\.0|questDone|shock.0|tooth|clamp|style|reel|denture)/;
 const L: Recipe[] = [], S = (name: string, takes: number, lv: number, make: Make, o: Partial<Recipe> = {}) => { L.push({ name, takes, lv, make, half: !BRIGHT.test(name), ...o }); };
 
 // interface: small, dry, woody and a bit toothy
@@ -143,8 +143,8 @@ S('win.1', 1, .7, r => { const x = B(3.1); for (let i = 0; i < 34; i++) coin(x, 
 S('lose', 1, .5, () => { const x = B(1.35); add(x, note('mute', 64, .24, .7), .7); add(x, note('mute', 63, .24, .7), .7, .28); add(x, warp(note('mute', 62, .7, .8), t => (1 + .02 * sin(TAU * 5.5 * t)) * (1 - .06 * t)), .8, .56); return x; });
 /* frightened islanders: swung at, shot at, hit by something, a blast, a live fish at their feet */
 const YELP = [['a', 'i', 300, 520, .26], ['o', 'a', 420, 210, .34], ['u', 'o', 250, 150, .3], ['a', 'a', 330, 560, .5], ['i', 'i', 520, 700, .42]] as const;
-YELP.forEach(([p, q, f0, f1, d], k) => S(`yelp.${k}`, 3, .5, r => { const x = B(d + .16), j = r.r(.92, 1.1); add(x, say(p, q, d * r.r(.9, 1.1), f0 * j, f1 * j, r, .16), 1.1, .01); if (k > 2) for (let i = 0; i < x.length; i++) x[i]! *= 1 + .35 * sin(i * .0044); if (k === 2) thud(x, 0, 130, .5, .06, r); return x; }));
-S('rico', 4, .42, (r, i) => { const x = B(.75), k = [1, 1.18, .86, 1.32][i]! * r.r(.96, 1.05); click(x, 0, 4200, .8, r, .005); modes(x, 0, 1450 * k, METAL, .22, r); glide(x, 3300 * k, 1150 * k, .2, .5, .5, .004); glide(x, 4900 * k, 1900 * k, .16, .18, .35, .004); return x; });
+YELP.forEach(([p, q, f0, f1, d], k) => S(`yelp.${k}`, 2, .5, r => { const x = B(d + .16), j = r.r(.92, 1.1); add(x, say(p, q, d * r.r(.9, 1.1), f0 * j, f1 * j, r, .16), 1.1, .01); if (k > 2) for (let i = 0; i < x.length; i++) x[i]! *= 1 + .35 * sin(i * .0044); if (k === 2) thud(x, 0, 130, .5, .06, r); return x; }));
+S('rico', 4, .42, (r, i) => { const x = B(.55), k = [1, 1.18, .86, 1.32][i]! * r.r(.96, 1.05); click(x, 0, 4200, .8, r, .005); modes(x, 0, 1450 * k, METAL, .22, r); glide(x, 3300 * k, 1150 * k, .2, .5, .5, .004); glide(x, 4900 * k, 1900 * k, .16, .18, .35, .004); return x; });
 S('talk', 3, .34, (r, i) => { const x = B(.22); add(x, say(['e', 'o', 'a'][i % 3]!, ['i', 'e', 'o'][i % 3]!, .17, 165 * r.r(.95, 1.1), 215 * r.r(.95, 1.1), r, .1), 1); return x; });
 S('questDone', 1, .74, r => { const x = B(2.3); const m = [[0, 67, .12], [.13, 72, .17], [.33, 71, .1], [.44, 74, .28], [.75, 69, .1], [.86, 67, .1]] as const; tune(x, 'brass', m, .7); tune(x, 'glock', m.map(([t, n, d]) => [t, n + 12, d] as const), .28); for (const n of [60, 64, 67, 72, 76]) add(x, note('brass', n, .75, .85), .34, 1); add(x, note('glock', 96, 1), .3, 1); add(x, DRUM.crash!(.7, r).l, .5, 1); add(x, DRUM.taiko!(.8, r).l, .7, 1); for (let i = 0; i < 7; i++) add(x, DRUM.snare!(.4 + i * .06, r).l, .35, .62 + i * .055); return x; });
 S('questNew', 1, .56, r => { const x = B(1.35); air(x, 0, .32, .4, u => 2900 + 1500 * sin(u * 23), .8, u => sin(PI * u) * (.5 + .5 * sin(u * 55)), r); tune(x, 'marimba', [[.12, 67, .3], [.24, 72, .3], [.42, 79, .5]], .8); return tune(x, 'clarinet', [[.12, 67, .1], [.24, 72, .14], [.42, 79, .4]], .5); });

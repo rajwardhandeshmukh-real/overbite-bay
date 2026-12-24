@@ -50,27 +50,33 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   R              Reload
   1              Fishing rod
   2 to 7         Weapons
-  G              Wave
+  G              Dance
   Escape         Pause menu
   Ctrl Cmd F     Full screen
 
   Controller: left stick walk, right stick look, A jump, X pick up or talk,
-  right trigger use, left trigger aim, bumpers change weapon, B reload, Y wave,
+  right trigger use, left trigger aim, bumpers change weapon, B reload, Y dance,
   click the left stick to run, Start pause. (Those are Xbox button names.)
 
 THE JOB
   A ship carrying 40,000 dentures sank in the bay. The fish found them. You
   are the insurance company.
 
+  A new game starts with a short lesson that shows you every step below. The
+  pause menu can skip or repeat it, and "How to play" there explains the rest.
+
   1. Talk to Uncle Gums, the one with the big golden "!". Jobs come from
      people like that on every island.
   2. Hold left click to wind up, let go to cast into the sea. When it tugs,
      click. Hold to reel, and let go when the gauge nears the red.
-  3. The fish flies out and it bites. Hit it. Hitting it while it is still in
-     the air pays extra, and so do long throws and other tricks.
+  3. The fish flies out and it bites. Hit it until its eyes turn to crosses.
+     If it falls back in the water first, it comes out again for more. Hitting
+     it while it is still in the air pays extra, and so do other tricks.
   4. Carry or throw it onto the big scale by the shop to get paid.
   5. Spend it on rods, bait and weapons. The whole crew shares.
   6. When you are told to, ring the bell. Bring friends. Or a harpoon.
+
+  There are 26 achievements. The title screen and the pause menu list them.
 
 IF IT RUNS SLOWLY
   Settings, Picture, Quality: Low. By default the game also lowers the quality
