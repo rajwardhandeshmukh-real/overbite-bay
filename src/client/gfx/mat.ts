@@ -5,7 +5,7 @@ export const GLOWS = 12;
 /** Shared by every shader in the game. */
 export const U = {
   uTime: { value: 0 }, uWind: { value: new THREE.Vector3(1, .3, .5) }, uCol: { value: null as THREE.Texture | null }, uNrm: { value: null as THREE.Texture | null }, uWater: { value: null as THREE.Texture | null }, uH: { value: null as THREE.Texture | null }, uMask: { value: null as THREE.Texture | null },
-  uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uAmp: { value: .4 }, uTick: { value: 0 }, uSun: { value: new THREE.Vector3(.4, .8, .3) }, uSunC: { value: new THREE.Color('#fff') }, uCaus: { value: 1 }, uEye: { value: new THREE.Vector3() }, uAhead: { value: new THREE.Vector2(0, -1) }, uDetail: { value: 1 },
+  uGlow: { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -99, 0, 1)) }, uGlowC: { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) }, uPush: { value: Array.from({ length: 6 }, () => new THREE.Vector4(0, -99, 0, 0)) }, uAmp: { value: .4 }, uTick: { value: 0 }, uSun: { value: new THREE.Vector3(.4, .8, .3) }, uSunC: { value: new THREE.Color('#fff') }, uCaus: { value: 1 }, uEye: { value: new THREE.Vector3() }, /** Edge light on living things, and how much light skin gets back in the dark. */ uRim: { value: new THREE.Vector3(.2, .24, .3) }, uSkin: { value: 1 }, uAhead: { value: new THREE.Vector2(0, -1) }, uDetail: { value: 1 },
 };
 export function loadTiles(S: number) {
   const { col, nrm } = paintTiles(S), mk = (d: Uint8Array) => { const t = new THREE.DataArrayTexture(d as Uint8Array<ArrayBuffer>, S, S, LAYERS); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; t.onUpdate = () => { (t.image as { data: unknown }).data = null; }; return t; };
@@ -19,11 +19,11 @@ export const GLSL_BEND = `uniform vec4 uBend,uJaw,uLimb; uniform float uWave;
 vec2 rt(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(v.x*c-v.y*s,v.x*s+v.y*c); }
 vec3 bendP(vec3 p){ float part=floor(aSway+.5), L=uBend.z, fr=aSway-part; bool gone=uWave>0.&&uWave<.01; if(gone?fr<-.1:fr>.1) return vec3(0.); if(part==1.){ p.zy=rt(p.zy-uJaw.xy,-uJaw.z)+uJaw.xy; } else if(part==2.||part==3.){ float sd=part==2.?0.:3.1416; float h=max(0.,uLimb.z-p.y); p.z+=sin(uLimb.x+sd)*uLimb.y*h; p.y+=max(0.,cos(uLimb.x+sd))*uLimb.y*h*.35; } else if(part==4.||part==5.){ float sd=part==4.?1.:-1.; p.xy=rt(p.xy-vec2(sd*uJaw.w,0.),sd*uLimb.w)+vec2(sd*uJaw.w,0.); } else if(part==6.){ p.zy=rt(p.zy-uJaw.xy,uJaw.z)+uJaw.xy; }
  float z0=-L*.06, d=z0-p.z; vec3 q=p; float wv=sin(uBend.w+p.z*5.5/L)*.05*clamp(.35-p.z/L,0.,1.)*L; if(d>0.){ float k=clamp(uWave>0.?d/(L*.3):d/L,0.,1.); float ay=uBend.y*k, ax=uBend.x*k; q.z=z0-d*cos(ay*.6)*cos(ax*.6); q.x=p.x*cos(ay)-d*sin(ay*.6); q.y=p.y*cos(ax)-d*sin(ax*.6); } q.x+=wv*uWave; return q; }`;
-export interface MatOpt { bend?: boolean; own?: boolean; rough?: number; metal?: number; bump?: number; sway?: boolean; color?: string; side?: THREE.Side; fp?: boolean; emissive?: string; wet?: boolean }
+export interface MatOpt { bend?: boolean; own?: boolean; rough?: number; metal?: number; bump?: number; sway?: boolean; color?: string; side?: THREE.Side; fp?: boolean; emissive?: string; wet?: boolean; /** People and fish: gets the edge light. */ alive?: boolean }
 export type Mat = THREE.MeshStandardMaterial & { u: { uBend: { value: THREE.Vector4 }; uFlash: { value: THREE.Vector4 }; uFade: { value: number }; uJaw: { value: THREE.Vector4 }; uLimb: { value: THREE.Vector4 }; uWave: { value: number } } };
 export function surf(o: MatOpt = {}): Mat {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 1, metalness: o.metal ?? 0, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, emissive: o.emissive ?? '#000000' }) as Mat; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uFade: { value: 0 }, uJaw: { value: new THREE.Vector4() }, uLimb: { value: new THREE.Vector4() }, uWave: { value: 1 } };
-  const key = `surf${o.bend ? 'b' : ''}${o.sway ? 's' : ''}${o.fp ? 'f' : ''}${o.wet === false ? 'd' : ''}`, bump = { value: o.bump ?? 1 }; m.customProgramCacheKey = () => key;
+  const key = `surf${o.bend ? 'b' : ''}${o.sway ? 's' : ''}${o.fp ? 'f' : ''}${o.wet === false ? 'd' : ''}${o.alive ? 'a' : ''}`, bump = { value: o.bump ?? 1 }; m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.u, { uBump: bump });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -48,15 +48,15 @@ ${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`
 #ifdef USE_INSTANCING
  wn=normalize(mat3(modelMatrix)*(mat3(instanceMatrix)*objectNormal));
 #endif
- vGl=glowAt(vWP,wn); }`);
+ vGl=glowAt(vWP,wn); vGl/=1.+.34*max(vGl.r,vGl.g); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus; uniform vec4 uFlash; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS}`)
+precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus, uSkin; uniform vec3 uRim; uniform vec4 uFlash; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.);`)
       .replace('#include <normal_fragment_maps>', `normal=bumpN(normal,-vViewPosition,vT.xy,(tN.xy*2.-1.)*uBump);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance+=vGl*diffuseColor.rgb; if(abs(vT.z-${TX.skin}.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.115,.075); ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`);
+totalEmissiveRadiance+=vGl*diffuseColor.rgb; if(abs(vT.z-${TX.skin}.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.115,.075)*uSkin*(1.35-min(1.1,dot(diffuseColor.rgb,vec3(.4,.6,.2))*1.5)); ${o.alive ? 'totalEmissiveRadiance+=(diffuseColor.rgb*.75+.06)*uRim*pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.6)*(.45+.55*clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+.35,0.,1.));' : ''} ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`);
   }; return m;
 }
 /** Shadow versions of swaying or bending things must move the same way. */
