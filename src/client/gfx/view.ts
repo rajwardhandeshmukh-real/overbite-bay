@@ -7,6 +7,7 @@ import { bodyH, groundAt, type Level } from '../../shared/terrain.ts';
 import { BA } from '../../sim/bosses.ts';
 import type { GameClient, View } from '../../net/client.ts';
 import type { BossSnap, ESnap, Look, PSnap } from '../../net/protocol.ts';
+import { smallPrint } from '../lines.ts';
 import { bobber, projGeo } from './gear.ts';
 import { fishShape, FishBody } from './fish.ts';
 import { Beams, Marks, Particles, Pops, PT, Shadows } from './fx.ts';
@@ -87,7 +88,7 @@ export class WorldView {
   private locals(c: GameClient, V: View, dt: number) {
     let H0 = 2; const M = c.meta!, story = this.npcs.find(n => NPCS[n.i]!.role === 'story'); for (const n of this.npcs) { const s = n.p.st, d = Math.hypot(s.x - this.eye.x, s.z - this.eye.z); n.talk = Math.max(0, n.talk - dt); s.talk = n.talk; n.glare = Math.max(0, n.glare - dt); let to = n.y0, bd = 5.5; const who = n.glare > 0 ? V.players.find(p => p.id === n.by) : undefined; if (who) to = yawTo(who.x - s.x, who.z - s.z); else for (const p of V.players) { const e = p.flags & PF.away ? 99 : Math.hypot(p.x - s.x, p.z - s.z); if (e < bd) { bd = e; to = yawTo(p.x - s.x, p.z - s.z); } } s.yaw += wrapAngle(to - s.yaw) * (1 - Math.exp(-dt * (who ? 11 : 4))); n.p.root.visible = d < 75 && this.inView(s.x, s.y + 1, s.z, 2); n.p.mesh.castShadow = d < 26; if (n.p.root.visible) n.p.update(dt, n.p.st.scare > 0 || n.p.fr > .01 ? Math.min(d, 40) : d > 40 ? 99 : d);
       // whose face you can see, you know by name
-      const H = bodyH(n.i); if ((n.look -= dt) <= 0) { n.look = .25; n.sight = d < NAME && inSight(this.st.level!, this.eye, { x: s.x, y: s.y + H * .9, z: s.z }); } const call = n === story && M.phase === 'play' && M.quest < 99 && this.wants(c), tag = this.pin(n.tag, s.x, s.y + H + .34, s.z, d, n.sight && d < NAME); if (tag) { const j = d < JOB ? '' : 'none', m = call ? '' : 'none'; if (n.job.style.display !== j) n.job.style.display = j; if (n.mark.style.display !== m) n.mark.style.display = m; } if (n === story) { this.bang.visible = call && !tag; H0 = H; } }
+      const H = bodyH(n.i); if ((n.look -= dt) <= 0) { n.look = .25; n.sight = d < NAME && inSight(this.st.level!, this.eye, { x: s.x, y: s.y + H * .9, z: s.z }); } const call = n === story && M.phase === 'play' && M.quest < 99 && this.wants(c), tag = this.pin(n.tag, s.x, s.y + H + .34, s.z, d, n.sight && d < NAME); if (tag) { const j = d < JOB ? '' : 'none', m = call ? '' : 'none'; if (n.job.style.display !== j) n.job.style.display = j; const say = smallPrint(n.i, this.t); if (n.job.textContent !== say) n.job.textContent = say; if (n.mark.style.display !== m) n.mark.style.display = m; } if (n === story) { this.bang.visible = call && !tag; H0 = H; } }
     const B = this.bang; if (!story) B.visible = false; if (B.visible && story) { const s = story.p.st; B.position.set(s.x, s.y + H0 + .4 + Math.sin(this.t * 3) * .1, s.z); B.rotation.y = this.t * 1.8; B.scale.setScalar(1 + Math.sin(this.t * 6) * .04); }
   }
   /** Set by the app: is the story person waiting for us? */

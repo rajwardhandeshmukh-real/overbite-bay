@@ -68,7 +68,7 @@ THE JOB
   A new game starts with a short lesson that shows you every step below. The
   pause menu can skip or repeat it, and "How to play" there explains the rest.
 
-  1. Talk to Uncle Gums, the one with the big golden "!". Jobs come from
+  1. Talk to Mr. Gums, the one with the big golden "!". Jobs come from
      people like that on every island.
   2. Hold left click to wind up, let go to cast into the sea. When it tugs,
      click. Hold to reel, and let go when the gauge nears the red.

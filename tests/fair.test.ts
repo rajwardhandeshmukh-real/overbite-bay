@@ -8,10 +8,10 @@ const inSea = (w: any, name: string) => { const e: Ent = w.spawnFish(sp(name), 8
 const onBeach = (w: any, p: any) => { Object.assign(p.mv, { x: 14, z: 38, y: groundAt(w.level, 14, 38) + .05, vx: 0, vy: 0, vz: 0 }); };
 
 test('fish dealt with before the job was taken still count for it', () => {
-  const { r, w, d, p } = setup({ quest: Q('A firm letter'), step: 0 }); hit(w, w.spawnFish(sp('Nibblet'), 0, 3, 30)); assert.equal(d.run.step, 0); (d as any).talk(0, p); assert.equal(d.run.step, 1); assert.equal(d.run.count, 1); hit(w, w.spawnFish(sp('Nibblet'), 0, 3, 30)); assert.equal(d.run.step, 2); r.run(.1);
+  const { r, w, d, p } = setup({ quest: Q('A firm letter'), step: 0 }); hit(w, w.spawnFish(sp('Minor Claim'), 0, 3, 30)); assert.equal(d.run.step, 0); (d as any).talk(0, p); assert.equal(d.run.step, 1); assert.equal(d.run.count, 1); hit(w, w.spawnFish(sp('Minor Claim'), 0, 3, 30)); assert.equal(d.run.step, 2); r.run(.1);
 });
 test('fish dealt with while an earlier job was still open count for the next one', () => {
-  const { w, d, p } = setup({ quest: Q('Wet paperwork'), step: 1 }); for (let i = 0; i < 2; i++) hit(w, w.spawnFish(sp('Nibblet'), 0, 3, 30)); w.onCatch(0, false, 0, 1); assert.equal(d.run.step, 2); (d as any).talk(0, p); assert.equal(d.run.quest, Q('A firm letter')); (d as any).talk(0, p); assert.equal(d.run.step, 2, 'both were already dealt with');
+  const { w, d, p } = setup({ quest: Q('Wet paperwork'), step: 1 }); for (let i = 0; i < 2; i++) hit(w, w.spawnFish(sp('Minor Claim'), 0, 3, 30)); w.onCatch(0, false, 0, 1); assert.equal(d.run.step, 2); (d as any).talk(0, p); assert.equal(d.run.quest, Q('A firm letter')); (d as any).talk(0, p); assert.equal(d.run.step, 2, 'both were already dealt with');
 });
 test('one fish never counts for two jobs, and the giant has to be beaten after the job is given', () => {
   const { w, d, p } = setup({ quest: Q('Local wildlife') - 1, isle: 0, open: 2, step: 0 }); (d as any).goal('boss', 1); (d as any).talk(0, p); assert.equal(d.run.step, 1); assert.equal(d.run.count, 0); void w;
@@ -55,7 +55,7 @@ test('standing on a roof is not safe: it jumps up after you', () => {
 });
 test('a finished fish never stays where nobody can get it: roofs, the container, behind the counter', () => {
   const bad: string[] = [], out = (w: any, e: Ent, hut: any) => { const dx = e.x - hut.x, dz = e.z - hut.z, c = Math.cos(hut.yaw), n = Math.sin(hut.yaw), x = dx * c - dz * n, z = dx * n + dz * c; return e.y - groundAt(w.level, e.x, e.z) < 1.6 && !(Math.abs(x) < 2.7 && z > -2 && z < 1 && e.y < hut.y + 1.25); /* lying on the counter is fine */ };
-  for (const isle of [0, 1, 2]) for (const name of ['Nibblet', 'Sturgeon General']) { const { r, w, p } = setup({ isle, open: 3 }), hut = w.level.structs.find((o: any) => o.t === 'hut')!; Object.assign(p.mv, { x: hut.x + 12, z: hut.z + 9 }); p.mv.y = groundAt(w.level, p.mv.x, p.mv.z) + .05;
+  for (const isle of [0, 1, 2]) for (const name of ['Minor Claim', 'Sturgeon General']) { const { r, w, p } = setup({ isle, open: 3 }), hut = w.level.structs.find((o: any) => o.t === 'hut')!; Object.assign(p.mv, { x: hut.x + 12, z: hut.z + 9 }); p.mv.y = groundAt(w.level, p.mv.x, p.mv.z) + .05;
     const spots: [string, number, number, number][] = [['behind the counter', hut.x, hut.y + 1, hut.z]]; for (const s of w.level.structs) if (['hut', 'cabin', 'container', 'bigtooth', 'slots', 'fang', 'scale'].includes(s.t)) { let top = 0, x = s.x, z = s.z; for (const [a, b] of [[0, 0], [.3, 0], [0, .3], [0, -1.8]]) { const f = floorAt(w.level, s.x + a!, s.z + b!, .1, 99); if (f > top) { top = f; x = s.x + a!; z = s.z + b!; } } spots.push([s.t, x, top + .6, z]); }
     for (const [t, x, y, z] of spots) { const e = w.spawnFish(sp(name), x, y, z); hit(w, e); w.vel(e, 0, 0, 0, true); r.run(16); if (!w.ents.includes(e)) { if (t !== 'scale') bad.push(`${isle} ${t} ${name} vanished`); /* on the scale it was sold */ } else if (e.wet <= 0 && !out(w, e, hut)) bad.push(`${isle} ${t} ${name} left at ${(e.x - x).toFixed(1)},${(e.y - groundAt(w.level, e.x, e.z)).toFixed(1)},${(e.z - z).toFixed(1)}`); w.remove(e); } }
   assert.deepEqual(bad, []);

@@ -1,6 +1,7 @@
 // Renders all the music and effects in Node, writes 16-bit WAVs to .test/audio/, measures them and fails on problems.
 //   scripts/guard.sh run -- node tests/audio/render.mjs                     everything except the balance check
 //   scripts/guard.sh run -- node tests/audio/render.mjs --balance key,cove  every part on its own against the melody (slow, two tunes a run)
+//   scripts/guard.sh run -- node tests/audio/render.mjs --score             only checks the notes against the chords (seconds)
 //   ... --balance key,cove --write                                          and store the corrections in songs.ts
 import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs';
 import { CLIPS, renderClip } from '../../src/client/audio/sfx.ts';
@@ -44,6 +45,7 @@ for (const t of TUNES) { const s = score(t); let chord = 0, lean = 0, colour = 0
   for (const p of s.parts.values()) if (/bass|power|low|bone|organ|pad|choir|strings/i.test(p.name) && !p.lead) for (const n of p.notes) { if (n.m === 60 && p.notes.every(x => x.m === 60)) continue; for (let b = Math.floor(n.b) + 1; b < n.b + n.d - .55; b++) { const c = s.chordAt(b); if (b - n.b > .1 && !c.pcs.includes(n.m % 12) && n.m % 12 !== c.bass && [1, 6, 11].some(k => c.pcs.includes((n.m + k) % 12)) && [1, 11].some(k => (c.root - n.m % 12 + 12) % 12 === k)) held.push(`${p.name} ${n.m} over ${c.name} at beat ${b}`); } }
   if (held.length) fail(`${t}: notes hang over a chord change: ${held.slice(0, 4).join(', ')}`); if (!motif) fail(`${t} never plays the motif`); console.log(`${t.padEnd(8)} melody on strong beats: ${chord} chord notes, ${lean} leaning, ${colour} colour; motif x${motif}`); }
 
+if (args.includes('--score')) { console.log(bad.length ? bad.join('\n') : 'score ok'); process.exit(bad.length ? 1 : 0); } // only what is written, nothing rendered: a few seconds
 // ---- the music
 const table = [], show = (name, m, sec, ms) => { console.log(`${name.padEnd(12)} ${sec.toFixed(1)}s  ${ms ? 'rendered ' + (ms / 1000).toFixed(2) + 's' : ''.padEnd(14)} peak ${m.peak.toFixed(2)}  ${m.lufs.toFixed(1)} LUFS  crest ${m.crest.toFixed(1)}  silent ${m.quiet.toFixed(1)}%  seam ${m.seam.toFixed(4)} (usual ${m.usual.toFixed(4)})`); console.log(`             bands ${m.bands.map(f1).join('')}  centroid ${m.cen.join(' ')}`); };
 const check = (name, m, layer) => { if (m.nan) fail(`${name}: ${m.nan} bad samples`); if (m.peak > .95) fail(`${name}: peak ${m.peak.toFixed(2)}`); if (m.dc > .002) fail(`${name}: DC ${m.dc}`); if (m.seam > Math.max(m.usual * 1.1, .002)) fail(`${name}: loop seam ${m.seam.toFixed(4)} against ${m.usual.toFixed(4)}`); if (m.crest < 9) fail(`${name}: squashed flat`); if (layer) return; if (m.quiet > 3) fail(`${name}: ${m.quiet.toFixed(1)}% silent`); if (m.bands[6] > -9) fail(`${name}: harsh at 2-5 kHz (${m.bands[6].toFixed(1)} dB)`); if (m.bands[2] > -4) fail(`${name}: muddy at 120-250 Hz (${m.bands[2].toFixed(1)} dB)`); if (m.bands[7] < -26) fail(`${name}: dull on top (${m.bands[7].toFixed(1)} dB)`); };

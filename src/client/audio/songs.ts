@@ -13,7 +13,7 @@ interface PartOpt { pan?: number; rev?: number; dly?: number; heat?: boolean; la
 export interface Part extends PartOpt { name: string; inst: string; rel: number; notes: Note[] }
 
 const PC: Record<string, number> = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }, LEN: Record<string, number> = { w: 4, h: 2, q: 1, e: .5, s: .25, u: 2 / 3, t: 1 / 3 };
-const QUAL: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], '6': [0, 4, 7, 9], m6: [0, 3, 7, 9], '9': [0, 4, 7, 10, 2], add9: [0, 4, 7, 2], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], sus: [0, 5, 7], '7sus': [0, 5, 7, 10], '7b9': [0, 4, 7, 10, 1] };
+const QUAL: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], '6': [0, 4, 7, 9], m6: [0, 3, 7, 9], '9': [0, 4, 7, 10, 2], add9: [0, 4, 7, 2], m7b5: [0, 3, 6, 10], dim7: [0, 3, 6, 9], '7b5': [0, 4, 6, 10], madd9: [0, 3, 7, 2], sus: [0, 5, 7], '7sus': [0, 5, 7, 10], '7b9': [0, 4, 7, 10, 1] };
 const mod = (a: number, n = 12) => ((a % n) + n) % n;
 const near = (pc: number, lo: number) => lo + mod(pc - lo);
 
@@ -36,6 +36,14 @@ export class Score {
   chordAt(b: number) { let r = this.chords[0]!; for (const c of this.chords) if (c.b <= b + 1e-6) r = c; else break; return r; }
   part(name: string, inst: string, rel: number, o: PartOpt = {}) { this.parts.set(name, { name, inst, rel, notes: [], ...o }); return this; }
   private p(name: string) { const p = this.parts.get(name); if (!p) throw new Error(`${this.name}: no part ${name}`); return p; }
+
+  /** The same tune after dark: the sunny chords swapped one for one for gloomier ones, every note moved along with its chord, and whatever is in between bent into the minor scale. */
+  dusk(home: number, bpm: number, key: string, text: string) {
+    const old = this.chords; this.chords = []; this.ch(text); const now = this.chords; if (old.length !== now.length) throw new Error(`${this.name}: ${now.length} chords for ${old.length}`); this.bpm = bpm; this.key = key;
+    const tone = (i: number, p: number) => { const c = old[i], n = now[i]; if (!c || !n) return -1; const k = c.pcs.indexOf(p); return k >= 0 && k < n.pcs.length ? n.pcs[k]! : p === c.bass ? n.bass : -1; }, scale: Record<number, number> = { 4: 3, 9: 8, 11: 10 };
+    const move = (m: number, b: number) => { let i = 0; while (i + 1 < old.length && old[i + 1]!.b <= b + 1e-6) i++; const p = mod(m), r = mod(p - home); let to = tone(i, p); if (to < 0 && old[i + 1] && old[i + 1]!.b - b <= .5) to = tone(i + 1, p); if (to < 0) to = now[i]!.pcs.includes(p) ? p : mod(home + (scale[r] ?? r)); return m + mod(to - p + 6) - 6; };
+    for (const p of this.parts.values()) if (!DRUM[p.inst]) for (const n of p.notes) { if (n.from) n.from = move(n.from, n.b); n.m = move(n.m, n.b); } return this;
+  }
 
   /** Written-out music. */
   mel(name: string, bar: number, text: string, v = .72, up = 0) {
@@ -132,7 +140,7 @@ const STRIP: Record<string, Strip> = {
 /** Adds many percussion parts at once: name, level against the melody. */
 const kit = (s: Score, heat: boolean, o: Record<string, number>) => { for (const [k, rel] of Object.entries(o)) { const d = k.replace(/H$/, ''); s.part(k, d, rel, { heat }); } };
 
-// ================================================================== MILKTOOTH KEY: C major, lazy swing. A whistler who has nowhere to be.
+// ================================================================== CAVITY KEY: C minor, lazy swing. A whistler who has nowhere to be, outside a funeral home.
 function key(): Score {
   const s = new Score({ name: 'key', bpm: 104, key: 'C major', swing: .605, form: [['intro', 4], ['A', 8], ['B', 8], ['A2', 8], ['bridge', 4]], room: { sec: 1.3, gain: .42 }, echo: .75, lufs: -18, air: 2.5, wide: 1.45 });
   s.ch(`C | Am7 | Dm7 | G7 |
@@ -174,10 +182,14 @@ function key(): Score {
   for (const b of [A + 7, B + 7, C + 7, D + 3]) s.hit(b, 1, { boom: '9...8...9.......', clap: '....8...........', snare: '....7..56.677789', timbale: '........7.78..88', tamb: '3.6.3.6.........', conga: '..4.5.4.........' }); for (const b of [I, A, B, C, D]) s.hit(b, 1, { crash: '7...............' });
   s.comp('hbrass', I, 4, '......X......X..|................', 57, 76, 3, .7); s.comp('hbrass', A, 8, '................|......X..X......|................|..........X.X.X.', 57, 77, 3, .72); s.comp('hbrass', B, 6, '..X.........X...|......X..X......', 57, 77, 3, .72); s.comp('hbrass', B + 6, 1, 'O...............', 57, 77, 3, .7); s.comp('hbrass', C, 8, '......X..X......|......X.......X.', 57, 77, 3, .74); s.comp('hbrass', D, 4, 'X.....X.........|X.....X...X.X...', 57, 77, 3, .74);
   s.mel('hbone', A + 1, 're a2e c#3e e3e g3q e3q | rw | re g2e b2e d3e f3q d3q', .7).mel('hbone', A + 5, 're a2e c#3e e3e g3q e3q | rw | re c3e e3e g3e f3q d3q', .7).mel('hbone', C + 1, 're a2e c#3e e3e g3q e3q | rw | re g2e b2e d3e f3q d3q | rw | rh rq c3e eb3e | rw | d3e f#3e a3e f#3e g3e f3e d3e b2e', .74);
-  return s;
+  return s.dusk(0, 94, 'C minor', `Cm | Abmaj7 | Dm7b5 | G7 |
+    Cm | Abmaj7 | Dm7b5 | G7 | Cm | Abmaj7 | Dm7b5 G7 | Cm G7 |
+    Fm | Fm6 | Cm7 | Abmaj7 | D7b5 | D7b5 | G7sus | G7 |
+    Cm | Abmaj7 | Dm7b5 | G7 | Cm Cm7 | Fm F#dim7 | Cm/G Abmaj7 | D7b5 G7 |
+    Abmaj7 | D7b9 | Ab6 | G7`);
 }
 
-// ================================================================== CANINE COVE: G major waltz. Low sun, wet boots, somebody's accordion.
+// ================================================================== CANINE COVE: G minor waltz. No sun, wet boots, somebody's accordion. Nobody's accordionist.
 function cove(): Score {
   const s = new Score({ name: 'cove', bpm: 132, beats: 3, key: 'G major', form: [['intro', 4], ['A', 16], ['B', 8], ['A2', 16], ['bridge', 8]], room: { sec: 2.3, size: 1.15, gain: .5, damp: .42 }, echo: 1, echoGain: .4, lufs: -18, air: 2, wide: 1.5 });
   s.ch(`G | Em7 | Cmaj7 | D7 |
@@ -207,7 +219,11 @@ function cove(): Score {
   s.bass('hbass', 0, 52, '1e 1e 5e 1e 8e 5e | 1e 1e 5e 8e 5e 3e | 1e 1e 5e 1e 8e 5e | 1e 1e 5e 8e 5e ae', 31, .74); s.strum('hstrum', 0, 52, 'D.duDu|D.xuDu', GTR, .64); s.arp('fiddle', 0, 52, '012321|210123|012321|321210', 62, 81, 4, .62, .42);
   for (const [b, n] of [[0, 4], [A, 15], [B, 7], [C, 15], [D, 7]] as const) s.hit(b, n, { taiko: '9.....7.....|9.....7...6.', tomLo: '6.3.5.6.3.5.', tomMid: '..4...4..45.', clap: '....7...7...', tambH: '5.3.6.3.6.3.', rim: '..5..5..5..5', snare: '....6...6.3.' }); for (const b of [A + 15, B + 7, C + 15, D + 7]) s.hit(b, 1, { taiko: '9.....8.8.8.', tomMid: '6.66....7.77', tomLo: '....7.77....', snare: '4.5.6.6.7788' }); for (const b of [0, A, A + 8, B, C, C + 8, D]) s.hit(b, 1, { crash: '7...........' });
   s.mel('hbone', A + 6, 'a2q. c3e e3q | d3q f#3q a3q', .7).mel('hbone', A + 14, 'g2q. b2e d3q | d3q c3q a2q', .7).mel('hbone', B, 'e3h. | d3h. | c3h. | b2q d3q g3q | a2h. | b2h. | c3q a2q f#2q | b2q d#3q f#3q', .66).mel('hbone', C + 6, 'a2q. c3e e3q | d3q f#3q a3q', .74).mel('hbone', C + 12, 'c3h e3q | eb3h c3q | d3q g3q b3q | a3q f#3q d3q', .74).mel('hbone', D, 'eb3h. | d3h. | c3h eb3q | g2q b2q d3q | a2h. | c3h. | d3h. | d3q c3q a2q', .66);
-  return s;
+  return s.dusk(7, 120, 'G minor', `Gm | Ebmaj7 | Cm7 | D7 |
+    Gm | Gm/F | Eb | Eb/D | Cm | Gm/Bb | Am7b5 | D7 | Gm | Bb7/F | Eb | A7b5 | Cm | D7 | Gm | D7 |
+    Eb | Bbmaj7 | Cm | Gm | Am7b5 | Eb/G | Fm7 | Bb7 |
+    Gm | Gm/F | Eb | Eb/D | Cm | Gm/Bb | Am7b5 | D7 | Gm | Bb7/F | Eb | A7b5 | Cm | Cm6 | Gm/D | D7 |
+    Eb | Bb/D | Cm7 | Gm | Am7b5 | Cm6 | D7sus | D7`);
 }
 
 // ================================================================== WISDOM ROCK: E minor, straight eighths. A guitar in sunglasses, at night, on a volcano.
@@ -242,7 +258,7 @@ function rock(): Score {
   return s;
 }
 
-// ================================================================== MENU: D major. The brochure version of the bay.
+// ================================================================== MENU: D minor. The brochure version of the bay, after the lawyers had read it.
 function menu(): Score {
   const s = new Score({ name: 'menu', bpm: 100, key: 'D major', swing: .54, form: [['intro', 4], ['A', 8], ['B', 8], ['A2', 8], ['tag', 4]], room: { sec: 2.1, size: 1.1, gain: .5, damp: .38 }, echo: .75, lufs: -17.6, air: 2.5, wide: 1.25 });
   s.ch(`Dadd9 | Bm7 | Gmaj7 | A7sus |
@@ -264,7 +280,11 @@ function menu(): Score {
   s.mel('steel', B + 1, 're c#5e e5e a5e g5e e5e c#5q | rw | re f#4e a4e d5e c#5e a4e f#4q | rw | rw | rw | rq e5e g5e c#6e a5e e5q', .56); s.mel('steel', C + 1, 'rh rq e5e c#5e | rw | rq g5e f#5e d5e b4e g4q | rw | rq b4e d5e g5q e5q | rw | re a4e d5e f#5e a5q f#5e d5e', .6);
   s.mel('glock', C, 'rh a6q rq | rw | rh f#6q rq | rw | rh a6q rq | rw | rw | d7q rh.', .5); s.bass('bass', 0, 4, '1h. 5q', 28, .66); s.bass('bass', A, 8, '1q. 5e -q 5q | 1q. 5e -q 5e ae', 28, .64); s.bass('bass', B, 8, '1q. 1e 5q 8q | 1q. 5e 8q ae re', 28, .68); s.bass('bass', C, 8, '1q. 5e 8q 5q | 1q. 5e 8e 5e 3e ae', 28, .72); s.bass('bass', D, 4, '1q. 5e -h', 28, .7);
   s.hit(0, 4, { swish: '4.......4.......', teeth: '................|................|................|............3.44' }); s.hit(A, 8, { thump: '6.......5..3....', brush: '....4.......4...', shaker: '..3...4...3...4.' }); s.hit(A + 7, 1, { brush: '....4...4.4.5.55' }); s.hit(B, 8, { thump: '7.....4.6.......', brush: '....5.......5..3', shaker: '3.5.3.5.3.5.3.5.', bongoHi: '..4...4...4..44.', bongoLo: '......5.......5.', block: '5.....4.....5...|....4...5.......' }); s.hit(B + 7, 1, { brush: '....5.5.5.6.6677' }); s.hit(C, 8, { thump: '8.....5.7..4....', brush: '....6.......6..4', shaker: '425242524252425.', bongoHi: '..4.5.4...4.5.54', bongoLo: '......5...5.....', block: '5.....4.....5...|....4...5.......' }); s.hit(C, 1, { crash: '5...............' }); s.hit(D, 4, { thump: '6...............', swish: '4.......4.......', shaker: '..3...4...3...4.' });
-  return s;
+  return s.dusk(2, 88, 'D minor', `Dmadd9 | Bbmaj7 | Gm7 | A7sus |
+    Dm | A/C# | Bbmaj7 | Gm7 | Dm/F | Em7b5 | Gm6 | A7sus A7 |
+    Gm | A/G | Fmaj7 | Bbmaj7 | Em7b5 | Fmaj7 | Gm Gm6 | A7sus A7 |
+    Dm | A/C# | Bbmaj7 | Gm | Dm/F | Em7b5 | Gm6 A7 | Dm |
+    Bbadd9 | C | Dm | A7sus`);
 }
 
 // ================================================================== RITA: A minor and up a third. A brass band chasing a crab round a car park.
