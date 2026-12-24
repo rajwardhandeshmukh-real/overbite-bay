@@ -15,7 +15,7 @@ function left(t: number, stop: number, slow: number): number {
 }
 /** Where each reel is, in pictures. It only ever runs forwards and stops on the picture the host drew. */
 export class Reels {
-  at: number[] = [2, 2, 2]; /** Pictures a second. */ speed = [0, 0, 0]; private want = [2, 2, 2]; private S = [0, 0, 0]; private slow = [9, 9, 9]; private v = [0, 0, 0]; t = 99;
+  at: number[] = [2, 2, 2]; /** Pictures a second. */ speed = [0, 0, 0]; /** Teeth of the ratchet that went past in this picture: which reel, and how fast it was going (1 is full speed). */ ticks: { reel: number; v: number }[] = []; private want = [2, 2, 2]; private S = [0, 0, 0]; private slow = [9, 9, 9]; private v = [0, 0, 0]; t = 99;
   spin(r: readonly number[]) {
     this.t = 0; this.S = stops(r); this.want = [...r]; this.slow = [9, 9, tense(r) ? this.S[1]! : 9]; this.at = this.at.map(p => ((p % 5) + 5) % 5);
     /* the speed is trimmed so that a whole number of turns ends on the right picture */
@@ -24,8 +24,8 @@ export class Reels {
   }
   /** Returns the reels that stopped just now. */
   update(dt: number): number[] {
-    const was = this.t, t = this.t = was + dt, hit: number[] = []; if (was > 9) { this.speed.fill(0); return hit; }
-    for (let i = 0; i < 3; i++) { const S = this.S[i]!, old = this.at[i]!; if (was < S && t >= S) hit.push(i); const u = t - S; this.at[i] = u < 0 ? this.want[i]! - this.v[i]! * left(t, S, this.slow[i]!) : this.want[i]! + .11 * Math.exp(-u * 13) * Math.sin(u * 34); this.speed[i] = u < 0 ? (this.at[i]! - old) / Math.max(dt, 1e-4) : 0; }
+    const was = this.t, t = this.t = was + dt, hit: number[] = []; this.ticks.length = 0; if (was > 9) { this.speed.fill(0); return hit; }
+    for (let i = 0; i < 3; i++) { const S = this.S[i]!, old = this.at[i]!; if (was < S && t >= S) hit.push(i); const u = t - S; this.at[i] = u < 0 ? this.want[i]! - this.v[i]! * left(t, S, this.slow[i]!) : this.want[i]! + .11 * Math.exp(-u * 13) * Math.sin(u * 34); this.speed[i] = u < 0 ? (this.at[i]! - old) / Math.max(dt, 1e-4) : 0; if (was < S && Math.floor(this.at[i]!) > Math.floor(old)) this.ticks.push({ reel: i, v: Math.min(1.4, Math.max(.02, (this.at[i]! - old) / Math.max(dt, 1e-4) / PACE)) }); }
     return hit;
   }
 }

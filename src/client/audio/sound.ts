@@ -1,8 +1,12 @@
 // Plays everything: two aligned music layers per island, a bank of effects placed in the world, held loops, and gibberish for the locals.
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
+import type { Move } from '../gfx/choreo.ts';
+import type { Foley } from '../gfx/motion.ts';
+import { BEATS, type BeatName } from '../../shared/reload.ts';
+import { MECH } from './mech.ts';
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
-import { readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
+import { payout, readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Tread } from '../steps.ts';
 import type { Ask, Reply } from './jobs.ts';
 
@@ -174,7 +178,7 @@ export class Sound {
       case FX.flare: return [{ n: 'flare', g: own ? .85 : .9, far: 2.6 }];
       case FX.shred: return [{ n: 'shred', g: own ? .85 : .95, far: 3.2, duck: .18, hold: .2 }];
       case FX.harpoon: return [{ n: 'harpoon', g: own ? .85 : .95, far: 5, duck: .22, hold: .25 }];
-      case FX.reload: return [{ n: 'reload.' + z(b, 5), g: own ? .8 : .45, far: .7 }];
+      case FX.reload: return own ? [] /* heard step by step, from your own hands: see gear() */ : MECH(b, BEATS[z(c, BEATS.length - 1)]!, false).map(m => ({ n: m.n, g: .45 * m.g, r: m.r, t: m.t, far: .7 }));
       case FX.dry: return [{ n: 'dry', g: own ? .8 : .35, far: .6 }];
       case FX.boom: { const k = z(a, 3); return [{ n: 'boom.' + k, far: 2.4 + k * 1.3, all: k > 1 ? .22 : 0, duck: .25 + .1 * k, hold: .25 + .2 * k }]; }
       case FX.fizz: return [{ n: 'fizz', g: .85 }];
@@ -193,7 +197,7 @@ export class Sound {
       case FX.sizzle: return [{ n: 'sizzle', g: .8 }];
       case FX.cooked: return [{ n: 'cooked', far: 3, all: .2 }];
       case FX.burnt: return [{ n: 'burnt', far: 1.6 }];
-      case FX.spin: { const r = readReels(a), at = stops(r), l: Lay[] = [{ n: 'spin', g: .95, exact: true, duck: .7, hold: spinEnd(r) }]; at.forEach((t, i) => l.push({ n: 'stop', t, r: 2 ** (i * 2 / 12), exact: true, far: 1.3 })); if (tense(r)) l.push({ n: 'tense', t: at[1], exact: true, duck: .45, hold: at[2] }); return l; }
+      case FX.spin: { const r = readReels(a), at = stops(r), l: Lay[] = [{ n: 'spin', g: .95, exact: true, duck: .7, hold: spinEnd(r) }]; const won = payout(r); at.forEach((t, i) => { l.push({ n: 'stop', t, r: 1 + i * .06, exact: true, far: 1.3 }); if (i < 2 || won) l.push({ n: 'chime', t, r: 2 ** ([0, 4, r[0] === r[1] && r[1] === r[2] ? 12 : 7][i]! / 12), g: .8, exact: true, far: 1.3 }); else l.push({ n: 'clank', t, g: .8, exact: true, far: 1.1 }); }); if (tense(r)) l.push({ n: 'tense', t: at[1], exact: true, duck: .45, hold: at[2] }); return l; }
       case FX.win: return tier(c) > 1 ? [{ n: 'win.1', far: 3, all: .3, duck: .35, hold: 3, exact: true }] : [{ n: 'win.0', far: 1.6 }];
       case FX.lose: return [{ n: 'lose', g: .9 }];
       case FX.scare: return [{ n: 'yelp.' + z(b, 4), g: .9, r: .72 + .3 * (NPCS[z(a, NPCS.length - 1)]!.voice), far: 1.5 }];
@@ -229,7 +233,13 @@ export class Sound {
     if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
   /** Turning something over in your hands. */
-  handle(n: 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap', wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.2.0', .5, 1.2] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
+  handle(n: Foley, wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.2.0', .5, 1.2], draw: ['slide.back', .6, 1], home: ['slide.home', .6, 1.05], tap: ['tap', .8, 1], line: ['line', .9, 1] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
+  /** One step of a reload in your own hands, on the picture that shows it. */
+  gear(ev: BeatName | Move, id: number) { for (const m of MECH(id, ev, true)) this.shot(m.n, .8 * m.g, m.r * rnd(.975, 1.025), .06, 20000, 1, m.t ?? 0); }
+  /** One tooth of a slot machine's ratchet: the faster the reel, the higher and lighter. */
+  notch(v: number, side: number, far: number) { this.shot('notch', (.3 + .38 * (1 - Math.min(1, v))) / (1 + far * far * .06), .82 + .34 * v, side, 20000 / (1 + far / 8), 0); }
+  /** A noise at a place, for things only this computer knows about. */
+  at(n: string, x: number, y: number, z: number, g = 1, r = 1, far = 1) { const dx = x - this.ear.x, dz = z - this.ear.z, d = Math.hypot(dx, y - this.ear.y, dz), side = (dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / Math.max(1.5, d); this.shot(n, g / (1 + d / (7 * far)), r, side * .85, 21000 / (1 + d / (22 * far)), d < 14 ? 1 : 2); }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
   /** One footfall, or one swimming stroke. How loud, how high and how bright was decided by whoever moved the foot. */
   tread(t: Tread) {

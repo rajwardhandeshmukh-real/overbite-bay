@@ -45,14 +45,14 @@ export function air(s: { fragmentShader: string }): void {
   s.fragmentShader = s.fragmentShader.replace('void main() {', `${GLSL_HAZE}\n${GLSL_FAR}\nvoid main() {`).replace('#include <lights_fragment_begin>', L).replace('#include <fog_fragment>', '#ifdef USE_FOG\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+hazeC(vWP),hazeA(vWP,fogNear,fogFar));\n#endif');
 }
 export interface MatOpt { bend?: boolean; own?: boolean; rough?: number; metal?: number; bump?: number; sway?: boolean; color?: string; side?: THREE.Side; fp?: boolean; emissive?: string; wet?: boolean; /** People and fish: gets the edge light. */ alive?: boolean; /** Fresh out of the sea: a sharp highlight from the sun. */ wetskin?: boolean }
-export type Mat = THREE.MeshStandardMaterial & { u: { uBend: { value: THREE.Vector4 }; uFlash: { value: THREE.Vector4 }; uFade: { value: number }; uJaw: { value: THREE.Vector4 }; uLimb: { value: THREE.Vector4 }; uWave: { value: number }; /** Colour and strength of a glow around the edge, for things worth money. */ uAura: { value: THREE.Vector4 } } };
+export type Mat = THREE.MeshStandardMaterial & { u: { uBend: { value: THREE.Vector4 }; uFlash: { value: THREE.Vector4 }; uFade: { value: number }; /** Your own hands only: how high the water stands here. */ uDip: { value: number }; uJaw: { value: THREE.Vector4 }; uLimb: { value: THREE.Vector4 }; uWave: { value: number }; /** Colour and strength of a glow around the edge, for things worth money. */ uAura: { value: THREE.Vector4 } } };
 export function surf(o: MatOpt = {}): Mat {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 1, metalness: o.metal ?? 0, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, emissive: o.emissive ?? '#000000' }) as Mat; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uFade: { value: 0 }, uJaw: { value: new THREE.Vector4() }, uLimb: { value: new THREE.Vector4() }, uWave: { value: 1 }, uAura: { value: new THREE.Vector4(0, 0, 0, 0) } };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: o.rough ?? 1, metalness: o.metal ?? 0, color: o.color ?? '#ffffff', side: o.side ?? THREE.FrontSide, emissive: o.emissive ?? '#000000' }) as Mat; m.u = { uBend: { value: new THREE.Vector4(0, 0, 1, 0) }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uFade: { value: 0 }, uJaw: { value: new THREE.Vector4() }, uLimb: { value: new THREE.Vector4() }, uWave: { value: 1 }, uAura: { value: new THREE.Vector4(0, 0, 0, 0) }, uDip: { value: -99 } };
   const key = `surf${o.bend ? 'b' : ''}${o.sway ? 's' : ''}${o.fp ? 'f' : ''}${o.wet === false ? 'd' : ''}${o.alive ? 'a' : ''}${o.wetskin ? 'w' : ''}`, bump = { value: o.bump ?? 1 }; m.customProgramCacheKey = () => key;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, m.u, { uBump: bump });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 aT; attribute float aSway; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; uniform float uTime; uniform vec3 uWind; ${GLSL_GLOW}
+attribute vec3 aT; attribute float aSway; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; uniform float uTime; uniform vec3 uWind; ${o.fp ? 'uniform float uDip;' : ''} ${GLSL_GLOW}
 ${o.bend ? GLSL_BEND : ''}`)
       .replace('#include <begin_vertex>', `vec3 transformed=${o.bend ? 'bendP(position)' : 'position'}; vT=aT;
 ${o.sway ? `{ vec3 ip=vec3(0.);
@@ -60,7 +60,8 @@ ${o.sway ? `{ vec3 ip=vec3(0.);
  ip=vec3(instanceMatrix[3]);
 #endif
  float ph=uTime*1.5+ip.x*.21+ip.z*.17; float g=.55+.45*sin(uTime*.37+ip.x*.05+ip.z*.03); vec3 sw=vec3(uWind.x,0.,uWind.y)*(sin(ph)*.35+.55+sin(ph*2.7+position.x*2.)*.12)*g*uWind.z; float a=aSway; transformed+=sw*a*a*.16; transformed.y+=sin(ph*3.1+position.x*3.+position.z*2.)*.035*a*uWind.z; }` : ''}`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
+      .replace('#include <project_vertex>', `${o.fp ? '{ vec3 wq=(modelMatrix*vec4(transformed,1.)).xyz; float dk=smoothstep(0.,-.1,wq.y-uDip); transformed.x+=sin(uTime*3.1+wq.x*17.+wq.z*23.)*.0065*dk; transformed.y+=(sin(uTime*2.6+wq.z*19.)*.0045+.012)*dk; }' : ''}
+#include <project_vertex>
 ${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`).replace('#include <fog_vertex>', `#include <fog_vertex>
 { vec4 wp=vec4(transformed,1.);
 #ifdef USE_SKINNING
@@ -75,9 +76,9 @@ ${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`
 #endif
  vGl=glowAt(vWP,wn); vGl/=1.+.34*max(vGl.r,vGl.g); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus, uSkin; uniform vec3 uRim,uSunC; uniform vec4 uFlash,uAura; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS} ${GLSL_GLOW} ${GLSL_EYE}`)
+precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus, uSkin; uniform vec3 uRim,uSunC; uniform vec4 uFlash,uAura; ${o.fp ? 'uniform float uDip;' : ''} varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS} ${GLSL_GLOW} ${GLSL_EYE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); float eyeR=0., cornea=0.; vec3 eP0=dFdx(vViewPosition), eP1=dFdy(vViewPosition); vec2 eU0=dFdx(vT.xy), eU1=dFdy(vT.xy); if(vT.z>19.5){ tC=vec4(.5,.5,.5,1.); tN=vec4(.5,.5,1.,1.); eyeR=.2; if(vT.z<20.5){ eyeR=.05; cornea=1.; diffuseColor.rgb=iris(diffuseColor.rgb,vT.xy,normalize(vNormal),normalize(vViewPosition),-eP0,-eP1,eU0,eU1); } } { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'}`)
+vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); float eyeR=0., cornea=0.; vec3 eP0=dFdx(vViewPosition), eP1=dFdy(vViewPosition); vec2 eU0=dFdx(vT.xy), eU1=dFdy(vT.xy); if(vT.z>19.5){ tC=vec4(.5,.5,.5,1.); tN=vec4(.5,.5,1.,1.); eyeR=.2; if(vT.z<20.5){ eyeR=.05; cornea=1.; diffuseColor.rgb=iris(diffuseColor.rgb,vT.xy,normalize(vNormal),normalize(vViewPosition),-eP0,-eP1,eU0,eU1); } } { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'} ${o.fp ? '{ float dy=vWP.y-uDip, dp=smoothstep(.012,-.05,dy); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.34,.66,.72)+vec3(.0,.028,.034),dp*.85); diffuseColor.rgb+=vec3(.5,.6,.62)*smoothstep(.02,.0,abs(dy-.004))*.5; }' : ''}`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.); if(eyeR>0.) roughnessFactor=eyeR;`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(eyeR>0.) metalnessFactor=0.;')
       .replace('#include <normal_fragment_maps>', `normal=bumpN(normal,-vViewPosition,vT.xy,(tN.xy*2.-1.)*uBump);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>

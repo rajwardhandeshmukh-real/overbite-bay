@@ -62,6 +62,7 @@ export class Molar {
   /** The ball on the lever, in the world. */
   ball(o: THREE.Vector3) { return this.lever.localToWorld(o.set(0, .64, 0)); }
   end(pay: number) { this.act.end(pay); }
+  get ticks() { return this.act.reels.ticks; }
   private paint() {
     const a = this.neon.geometry.getAttribute('color') as THREE.BufferAttribute, d = a.array as Float32Array, A = this.act; let r = 0, g = 0, b = 0; for (const o of this.lamps) { const c = lampAt(A.mood, A.t, o.l); for (let i = o.a * 3; i < o.b * 3; i += 3) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } r += c[0]; g += c[1]; b += c[2]; }
     a.needsUpdate = true; const k = 2.1 / this.lamps.length; this.light.c = [r * k, g * k, b * k];
