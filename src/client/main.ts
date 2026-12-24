@@ -6,7 +6,7 @@ import { clamp, yawTo, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt, matAt } from '../shared/terrain.ts';
 import { Lesson } from './lesson.ts';
 import { Awards } from '../shared/awards.ts';
-import { cleanSave, newSave, type SaveData } from '../shared/save.ts';
+import { cleanSave, gearOnJoin, newSave, type SaveData } from '../shared/save.ts';
 import { initPhysics } from '../sim/world.ts';
 import { GameHost } from '../net/host.ts';
 import { GameClient, type EndReason, type View } from '../net/client.ts';
@@ -42,7 +42,7 @@ const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); private loaded = false; thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
-  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; awards = new Awards(() => this.save, a => { this.hud.award(a); void this.store(); }); private v1 = new THREE.Vector3();
+  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; lastGear: { room: string; rod: number; lure: number } | null = null; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; awards = new Awards(() => this.save, a => { this.hud.award(a); void this.store(); }); private v1 = new THREE.Vector3();
 
   async boot() {
     $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.loaded = true; this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
@@ -83,7 +83,7 @@ class App implements Game {
     c.onFx = l => { if (this.client === c) for (const f of l) this.effect(f); }; c.onMeta = (m, first) => { if (this.client === c) this.meta(m, first); }; c.onEnd = (r, v) => { if (this.client === c) this.ended(r, v); };
     c.onCatch = (sp, g, by, size) => { const e = this.save.guide[sp]!, had = e.c > 0; if (by !== c.id && had) return; e.c++; if (g) e.g++; e.best = Math.max(e.best, size); this.awards.check(); if (!had) { const n = this.save.guide.filter(x => x.c).length, hat = HATS.find(x => x.need === n); this.hud.toast(`New in the fish file: ${SPECIES[sp]!.name}`, 'good', 3600); if (hat) this.hud.toast(`Hat unlocked: ${hat.name}`, 'gold', 4200); this.snd.ui('quest'); } void this.store(); };
     c.onSay = (npc, lines, kind) => { if (this.client !== c) return; if (kind === 3) { this.menus.shopNpc = npc; this.over('shop'); this.snd.ui('open'); } else if (kind === 4) { this.over('boat'); this.snd.ui('open'); } else { this.hud.say(npc, lines, kind); this.mute = ACT; } }; c.onTrick = (by, n) => { if (by === c.id) { this.save.tricks += n; void this.store(); } };
-    c.onWin = () => { this.save.wins++; void this.store(); setTimeout(() => { if (this.client === c) this.over('victory'); }, 7500); }; c.onWelcome = () => c.say({ t: 'equip', rod: this.save.gear.rod, lure: this.save.gear.lure }); if (c.id >= 0) c.onWelcome(); if (c.meta) c.onMeta(c.meta, true);
+    c.onWin = () => { this.save.wins++; void this.store(); setTimeout(() => { if (this.client === c) this.over('victory'); }, 7500); }; c.onWelcome = () => c.say({ t: 'equip', ...gearOnJoin(this.isHost, this.menus.lastCode, this.save.gear, this.lastGear) }); if (c.id >= 0) c.onWelcome(); if (c.meta) c.onMeta(c.meta, true);
   }
   /** Open a menu on top of the running game. */
   private over(s: 'shop' | 'boat' | 'victory' | 'pause' | 'room') { this.ctl.setPlaying(false); this.menus.show(s); }
@@ -99,7 +99,7 @@ class App implements Game {
   join(code: string) {
     const mine = ++this.joinTry, gone = () => mine !== this.joinTry, step = (s: string) => { this.menus.joinStep = s; if (this.menus.screen === 'joining') this.menus.refresh(); }; this.teardown(); this.isHost = false; this.menus.lastCode = code; this.menus.joinStep = 'Finding the meeting point'; this.menus.show('joining');
     joinRoom(code, this.turn(), s => { if (!gone()) step(s === 'server' ? 'Finding the meeting point' : s === 'room' ? 'Knocking on the door' : 'Connecting the two computers'); }, gone).then(async l => [l, await roomToken(this.save.token, code)] as const).then(([l, tok]) => { if (gone()) { l.close(); return; } this.sessionTok = tok; this.begin(l, false); l.start(); },
-      (why: NetProblem) => { if (gone()) return; if (this.retries > 0 && (why === 'noroom' || why === 'offline')) { this.retries--; setTimeout(() => { if (!gone()) this.join(code); }, 2500); return; } this.retries = 0; if (this.phase !== 'title') this.toTitle(); this.menus.message(...PROBLEMS[why], code); });
+      (why: NetProblem) => { if (gone()) return; if (this.retries > 0 && (why === 'noroom' || why === 'offline')) { this.retries--; setTimeout(() => { if (!gone()) this.join(code); }, 2500); return; } this.retries = 0; const was = this.phase === 'lost'; if (this.phase !== 'title') this.toTitle(); this.menus.message(...PROBLEMS[was && why === 'noroom' ? 'lost' : why], code); });
   }
   cancelJoin() { this.joinTry++; this.retries = 0; this.teardown(); if (this.phase !== 'title') this.toTitle(); }
   private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { this.hud.reset(); this.wv.reset(); this.snd.quiet(); this.snd.hush(); } }
@@ -120,9 +120,9 @@ class App implements Game {
 
   // ---- things the host tells us
   private meta(m: Meta, first: boolean) {
-    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id, first);
+    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } if (!this.isHost && me && !first) this.lastGear = { room: this.menus.lastCode, rod: me.rod, lure: me.lure }; this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id, first);
     if (m.isle !== this.isle) {
-      this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
+      this.isle = m.isle; this.phase = 'play'; this.retries = 0; if (this.menus.screen === 'shop' || this.menus.screen === 'boat') this.resume(); const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
       this.last = performance.now();
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }

@@ -89,7 +89,7 @@ export class World {
   }
   /** A fish is two bodies on a ball joint, so it bends, flops and hangs like one. Nose along +z. */
   spawnFish(sp: number, x: number, y: number, z: number, size = 1, gilded = false): Ent {
-    const s = SPECIES[sp]!, len = s.len * size, r = s.r * size, e = this.mk(EK.fish, sp, x, y, z, r), n = this.active.length, m = s.mass * size * size, front = Math.max(.02, len * .3 - r * .3), back = Math.max(.02, len * .2 - r * .2), RZ = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
+    size = Math.round(size * 64) / 64; /* as fine as it is sent, so the price over it is the price paid */ const s = SPECIES[sp]!, len = s.len * size, r = s.r * size, e = this.mk(EK.fish, sp, x, y, z, r), n = this.active.length, m = s.mass * size * size, front = Math.max(.02, len * .3 - r * .3), back = Math.max(.02, len * .2 - r * .2), RZ = { x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 };
     e.size = size; e.half = Math.max(0, len / 2 - r); e.mass = m; e.max = e.hp = s.hp * (.55 + size * .45) * (1 + .22 * (n - 1)) * (gilded ? 1.6 : 1); if (gilded) e.flags |= EF.gilded;
     const bd = () => RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setAngularDamping(1.4).setLinearDamping(.05); e.body = this.phys.createRigidBody(bd().setCcdEnabled(true));
     e.col = this.phys.createCollider((s.ai === AI.clam || s.ai === AI.bounce ? RAPIER.ColliderDesc.ball(r) : RAPIER.ColliderDesc.capsule(front, r).setRotation(RZ).setTranslation(0, 0, len * .14)).setMass(m * .72).setFriction(s.ai === AI.bounce ? .3 : .55).setRestitution(s.ai === AI.bounce ? .92 : .22).setCollisionGroups(GR_DYN), e.body);
@@ -102,7 +102,7 @@ export class World {
   vel(e: Ent, vx: number, vy: number, vz: number, set = false) { for (const b of [e.body, e.tail]) if (b) { const v = b.linvel(); b.setLinvel(set ? { x: vx, y: vy, z: vz } : { x: v.x + vx, y: v.y + vy, z: v.z + vz }, true); } if (set) { e.vx = vx; e.vy = vy; e.vz = vz; } else { e.vx += vx; e.vy += vy; e.vz += vz; } }
   spinUp(e: Ent, k: number) { const a = () => this.rng.range(-k, k); e.body?.setAngvel({ x: a(), y: a(), z: a() }, true); e.tail?.setAngvel({ x: a(), y: a(), z: a() }, true); }
   /** Knock a loose thing about; light things fly, heavy things nudge. */
-  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
+  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); const v = Math.hypot(e.vx, e.vy, e.vz), m = 40 / v; if (m < 1) this.vel(e, e.vx * m, e.vy * m, e.vz * m, true); /* several bombs at once */ this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
   dead(e: Ent) { return (e.flags & EF.dead) !== 0; } species(e: Ent) { return SPECIES[e.sub]!; }
   /** Resting on something. A long fish on uneven ground may touch it only with its nose or tail, so then the physics is asked. */
   onFloor(e: Ent, extra = .16) {
@@ -229,6 +229,7 @@ export class World {
     for (const e of [...this.ents]) {
       e.age += DT; if (e.body) { const t = e.body.translation(), v = e.body.linvel(); e.x = t.x; e.y = t.y; e.z = t.z; e.vx = v.x; e.vy = v.y; e.vz = v.z; e.q = e.body.rotation(); if (e.tail) { const f = qrot(e.tail.rotation(), { x: 0, y: 0, z: 1 }), iq = { x: -e.q.x, y: -e.q.y, z: -e.q.z, w: e.q.w }, l = qrot(iq, f); e.by = Math.atan2(l.x, Math.max(.05, l.z)); e.bx = Math.atan2(l.y, Math.max(.05, Math.hypot(l.x, l.z))); } }
       if (!Number.isFinite(e.x + e.y + e.z)) { this.remove(e); continue; } if (e.y < -14 || Math.hypot(e.x, e.z) > 110) { if (e.home) this.sendHome(e); this.remove(e); continue; }
+      if (e.kind !== EK.proj && e.body && !(e.flags & EF.held)) { const g = groundAt(this.level, e.x, e.z), up = g - e.y; if (up > .05) { for (const b of [e.body, e.tail]) if (b) { const t = b.translation(); b.setTranslation({ x: t.x, y: t.y + up + e.r + .05, z: t.z }, true); } this.vel(e, e.vx, Math.max(0, e.vy), e.vz, true); e.y += up + e.r + .05; } } /* nothing may sink into the ground */
       const i = this.tick % HIST; e.hist[i * 3] = e.x; e.hist[i * 3 + 1] = e.y; e.hist[i * 3 + 2] = e.z; e.quiet = Math.max(0, e.quiet - DT);
       if (e.kind === EK.proj) { this.projTick(e); continue; } const floor = this.onFloor(e, .12); if (floor && e.air > .35 && e.quiet <= 0) this.fx(FX.land, e.x, e.y - e.r, e.z, e.mass > 40 ? 3 : e.mass > 12 ? 2 : 1, e.kind === EK.fish ? 1 : 0); e.air = floor || e.wet > 0 || e.flags & EF.held ? 0 : e.air + DT; this.float(e);
       if (!(e.flags & EF.held && e.kind === EK.prop && e.sub === PROP.steak) && (e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }

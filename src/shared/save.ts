@@ -8,6 +8,8 @@ export interface SaveData { v: 2; look: Look; token: string; run: RunSave | null
 export const newRun = (): RunSave => ({ coins: 0, isle: 0, open: 1, quest: 0, step: 0, count: 0, rods: RODS.map(r => r.price === 0), lures: LURES.map(r => r.price === 0), weapons: WEAPONS.map(w => w.price === 0), levels: WEAPONS.map(() => 0), dentures: ISLES.map(() => 0), beaten: ISLES.map(() => 0), earned: 0, early: { q: -1, n: 0 } });
 export const newLook = (): Look => ({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 });
 export const newSave = (token: string): SaveData => ({ v: 2, look: newLook(), token, run: null, guide: SPECIES.map(() => ({ c: 0, g: 0, best: 0 })), gear: { rod: 0, lure: 0 }, tricks: 0, wins: 0, hints: [], awards: [], tally: { ...TALLY } });
+/** What a player holds on arriving: what the host has saved, or what a guest was using in this same room a moment ago. */
+export const gearOnJoin = (host: boolean, room: string, own: SaveData['gear'], last: { room: string; rod: number; lure: number } | null): SaveData['gear'] => !host && last?.room === room ? { rod: last.rod, lure: last.lure } : own;
 const I = (v: unknown, lo: number, hi: number, d: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
 const flags = (v: unknown, base: boolean[]) => base.map((b, i) => b || (Array.isArray(v) && v[i] === true));
 const ints = (v: unknown, n: number, hi: number) => Array.from({ length: n }, (_, i) => I(Array.isArray(v) ? v[i] : 0, 0, hi, 0));

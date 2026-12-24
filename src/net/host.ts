@@ -53,7 +53,7 @@ export class GameHost {
   }
   private message(c: Conn, p: Player, m: ClientMsg) {
     switch (m.t) {
-      case 'look': p.look = this.named(m.look, p.id); this.d.dirty = true; break; case 'buy': this.d.buy(p, m.kind, m.id); break; case 'equip': this.d.equip(p, m.rod, m.lure); break;
+      case 'look': p.look = this.named(m.look, p.id); this.d.dirty = true; break; case 'buy': this.d.buy(p, m.kind, m.id, m.lvl); break; case 'equip': this.d.equip(p, m.rod, m.lure); break;
       case 'travel': this.d.travel(m.to); break; case 'ping': this.send(c, { t: 'pong', n: m.n }); break; default: break;
     }
   }

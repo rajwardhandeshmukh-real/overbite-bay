@@ -132,10 +132,10 @@ const look = { name: str(16), skin: int(0, SKINS.length - 1), shirt: int(0, SHIR
 export interface Look { name: string; skin: number; shirt: number; tie: number; hat: number }
 export type ClientMsg =
   | { t: 'hello'; proto: number; ver: string; token: string; look: Look }
-  | { t: 'look'; look: Look } | { t: 'buy'; kind: 'rod' | 'lure' | 'weapon' | 'upgrade'; id: number } | { t: 'equip'; rod: number; lure: number }
+  | { t: 'look'; look: Look } | { t: 'buy'; kind: 'rod' | 'lure' | 'weapon' | 'upgrade'; id: number; /** The upgrade level the button was showing. */ lvl: number } | { t: 'equip'; rod: number; lure: number }
   | { t: 'travel'; to: number } | { t: 'ping'; n: number };
 const CLIENT: Record<string, Check> = {
-  look: obj({ t: one('look'), look: obj(look) }), buy: obj({ t: one('buy'), kind: one('rod', 'lure', 'weapon', 'upgrade'), id: int(0, 11) }),
+  look: obj({ t: one('look'), look: obj(look) }), buy: obj({ t: one('buy'), kind: one('rod', 'lure', 'weapon', 'upgrade'), id: int(0, 11), lvl: int(0, 9) }),
   equip: obj({ t: one('equip'), rod: int(0, RODS.length - 1), lure: int(0, LURES.length - 1) }), travel: obj({ t: one('travel'), to: int(0, ISLES.length - 1) }), ping: obj({ t: one('ping'), n: int(0, 2 ** 31) }),
 };
 // The greeting must stay readable by every version of the game, so extra fields are allowed here.
@@ -173,7 +173,7 @@ export type HostMsg =
   | { t: 'fx'; l: number[][] } | { t: 'bye'; reason: 'closed' | 'kicked' } | { t: 'pong'; n: number } | { t: 'catch'; sp: number; g: boolean; by: number; size: number } | { t: 'say'; npc: number; lines: string[]; kind: number } | { t: 'win' } | { t: 'trick'; by: number; n: number };
 const big = 1e9;
 /** How strong an effect may be. A host sends these numbers, and some of them decide how many sparks fly, so they are never trusted. null = nonsense, skip it. */
-const STRONG: Record<number, number> = { [FX.land]: 4, [FX.splash]: 3, [FX.slam]: 4, [FX.shock]: 60, [FX.hurt]: 200, [FX.bossHit]: 1000, [FX.boom]: 4, [FX.fire]: 10, [FX.denture]: 8 };
+const STRONG: Record<number, number> = { [FX.land]: 4, [FX.splash]: 3, [FX.slam]: 4, [FX.shock]: 60, [FX.hurt]: 200, [FX.bossHit]: 5000, [FX.boom]: 4, [FX.fire]: 10, [FX.denture]: 8 };
 export function tame(f: number[]): number[] | null { const m = STRONG[f[0]!]; if ((f[0] === FX.kill || f[0] === FX.launch) && !SPECIES[f[4]!]) return null; return m === undefined ? f : f.map((v, i) => i === 4 || i === 5 ? clamp(v, -m, m) : v); }
 const HOST: Record<string, Check> = {
   welcome: obj({ t: one('welcome'), id: int(0, MAX_PLAYERS - 1), proto: int(0, 1e6), ver: str(20) }),
@@ -187,6 +187,6 @@ const HOST: Record<string, Check> = {
 export function decodeHostMsg(b: Uint8Array): HostMsg | null {
   const v = parse(b); if (!v) return null;
   if (v.t === 'reject') return one('version', 'full', 'locked', 'kicked', 'bad')(v.reason) && str(20)(v.ver) ? { t: 'reject', reason: v.reason as RejectReason, ver: v.ver as string } : null;
-  const c = Object.hasOwn(HOST, v.t as string) ? HOST[v.t as string] : undefined; if (!c || !c(v)) return null; const m = v as unknown as HostMsg; if (m.t === 'say' && !m.lines.length && m.kind < 3) return null; if (m.t === 'fx') m.l = m.l.map(tame).filter(f => f !== null); return m;
+  const c = Object.hasOwn(HOST, v.t as string) ? HOST[v.t as string] : undefined; if (!c || !c(v)) return null; const m = v as unknown as HostMsg; if (m.t === 'say' && (!m.lines.length && m.kind < 3 || m.kind === 3 && m.npc < 0)) return null; if (m.t === 'fx') m.l = m.l.map(tame).filter(f => f !== null); return m;
 }
 export const encodeMsg = (m: ClientMsg | HostMsg): Uint8Array => new TextEncoder().encode(JSON.stringify(m));
