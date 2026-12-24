@@ -47,6 +47,7 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   Left click     Cast, reel in, swing, shoot, throw (hold for more power)
   Right click    Aim
   R              Reload
+  F or I         Look over whatever you are holding
   1              Fishing rod
   2 to 7         Weapons
   G              Dance
@@ -55,7 +56,8 @@ CONTROLS (all of these can be changed in Settings, under Keys)
 
   Controller: left stick walk, right stick look, A jump, X pick up or talk,
   right trigger use, left trigger aim, bumpers change weapon, B reload, Y dance,
-  click the left stick to run, Start pause. (Those are Xbox button names.)
+  click the left stick to run, click the right stick to look over what you hold,
+  Start pause. (Those are Xbox button names.)
 
 THE JOB
   A ship carrying 40,000 dentures sank in the bay. The fish found them. You
@@ -70,12 +72,13 @@ THE JOB
      click. Hold to reel, and let go when the gauge nears the red.
   3. The fish flies out and it bites. Hit it until its eyes turn to crosses.
      If it falls back in the water first, it comes out again for more.
-     Finishing it while it is still in the air pays extra, and so do other tricks.
+     How you finish it decides the price: 27 kill bonuses, such as Headshot, 360
+     and Fly fishing, multiply each other. "How to play" lists them all.
   4. Carry or throw it onto the big scale by the shop to get paid.
   5. Spend it on rods, bait and weapons. The whole crew shares.
   6. When you are told to, ring the bell. Bring friends. Or a harpoon.
 
-  There are 26 achievements. The title screen and the pause menu list them.
+  There are 27 achievements. The title screen and the pause menu list them.
 
 IF IT RUNS SLOWLY
   Settings, Picture, Quality: Low. By default the game also lowers the quality

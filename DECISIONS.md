@@ -26,6 +26,21 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - The slot machine uses game money only, and pays back a little less than it takes.
 - E acts on the thing under the crosshair, or failing that one you only just miss, so a ball at someone's feet does not stop you talking to them.
 
+## Kill bonuses, weight, neon (2.3.0)
+- The request was a brief that asks for the exact look and systems of *How to Fish*. The same answer as before: that game belongs to its makers, so the ideas in the brief (kill bonuses that multiply, hands with weight, a loud slot machine, dark islands with neon) were built into Overbite Bay with its own art, words, sounds and names.
+- All 23 bonuses in the brief are in, with its multipliers. Four of our own stayed: slam dunk, home run, own goal and team lift. They all multiply, without a limit. That can make one kill worth a great deal, and that is the point.
+- Long shot starts at 30 m, not at 50 to 100. The islands are about 100 m across and most fights happen near the water, so nobody would ever have seen it.
+- Dogfight, Aerial and Fly fishing may all light up for the same kill, because the brief's own example stacks them.
+- The multiplier travels with the fish, so whoever carries it to the scale gets paid the same.
+- Hands: springs, not canned animations. Steps you hear and the sway you see come from the same clock.
+- The inspect key is F, and I works too as long as it is not used for something else. On a controller it is the right stick. Only you see it, so a friend may see you standing still.
+- The slot machine keeps the odds it had (it returns about 90%), and its pay table is now printed on the front. It pays game money only, which cannot be bought. The pause before the third reel happens only when the first two really match. It never pretends you nearly won.
+- Nothing flashes as a whole more than three times a second, for the sake of people with photosensitive epilepsy.
+- Neon is allowed in four places: the slot machine, kill bonuses, flashes from weapons, and gold-toothed fish. Everything else stays washed out, or none of it would stand out.
+- Shadows: the sharp ones follow you for about 30 m. Beyond that the island's own shadows take over. They are drawn once when you arrive, so they cost nothing afterwards, and things that move have no shadow that far away.
+- Contact shadows (ambient occlusion) stay on High only. They are the most expensive effect, and Low and Medium are for small laptops.
+- The pixel look is for the screen furniture only: numbers, frames, crosshair and the little weapon pictures. Sentences keep the normal letters, because they have to be read.
+
 ## Less like a game for small children (2.2.0)
 - The request: more humour, goofy people with two white circles and a black dot for eyes, paler colours, a darker tone, name tags, and everyone taller.
 - "More humorous" was read as funnier for grown-ups, not sillier. The jokes are deadpan and a bit morbid: insurance, paperwork, bad management and death certificates. No crude or sexual jokes, no real people or brands.

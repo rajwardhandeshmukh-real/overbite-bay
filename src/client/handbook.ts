@@ -1,4 +1,4 @@
-// How to play, in six short pages. Key names go in braces and show whatever the player has set them to.
+// How to play, in seven short pages. Key names go in braces and show whatever the player has set them to.
 import type { Pin } from '../shared/awards.ts';
 export interface Row { icon: { key?: string; fish?: number; weapon?: number; rod?: number; lure?: number; pin?: Pin }; title: string; text: string }
 export interface Page { id: string; name: string; rows: Row[]; /** Followed by the whole list of kill bonuses. */ bonuses?: boolean }
@@ -14,12 +14,13 @@ export const PAGES: readonly Page[] = [
     { icon: { weapon: 1 }, title: 'Guns', text: 'Press {use} to fire, hold {aim} to aim and press {reload} to reload. The shop sells and upgrades them, and asks nothing. That is the worrying part.' },
     { icon: { weapon: 5 }, title: 'Fizz Bomb', text: 'Hold {use} and let go to throw it further. It also works under water, and it refills by itself. Nobody has looked into how.' },
     { icon: { fish: 6 }, title: 'They do not give up', text: 'A landed fish fights until it is belly up or you are flat on your back. Falling into the sea does not end it. It lives there.' },
+    { icon: { key: 'inspect' }, title: 'Look it over', text: 'Press {inspect} to turn over whatever you are holding. A fish in your arms also shows its weight, its badges and what the scale will pay.' },
   ] },
   { id: 'pay', name: 'Getting paid', rows: [
     { icon: { pin: 'scale' }, title: 'The big scale', text: 'Pick up a finished fish with {grab}, carry it to the big yellow scale and put it on top. Hold {use} and let go to throw it instead.' },
     { icon: { pin: 'star' }, title: 'Tricks', text: 'How you finish a fish decides what it is worth. Throw it onto the scale from five steps away for a little more. See "Kill bonuses".' },
     { icon: { pin: 'tooth' }, title: 'Gold teeth', text: 'Gold-toothed fish shine, and they are worth six times more. Better bait finds more of them. Nobody asks whose teeth they were.' },
-    { icon: { pin: 'slot' }, title: 'The slot machine', text: 'Three of a kind pays well. Over time the machine wins. It has a bigger house than you.' },
+    { icon: { pin: 'slot' }, title: 'The slot machine', text: 'Three of a kind pays well, and the rest is printed on the front. Over time the machine wins. It has a bigger house than you.' },
   ] },
   { id: 'bonus', name: 'Kill bonuses', bonuses: true, rows: [
     { icon: { pin: 'star' }, title: 'One kill, many badges', text: 'Everything that was special about the shot that finished a fish lights up beside the crosshair, and multiplies its price.' },
