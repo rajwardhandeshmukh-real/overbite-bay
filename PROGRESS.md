@@ -7,6 +7,8 @@ To carry on:
 - To run an unpackaged build, unzip the cached `electron-v45.8.2-darwin-arm64.zip` from `.cache/electron` into `.tools/dev` with `ditto -xk`.
 - `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`. Run `scripts/guard.sh check` after each.
 - Hit boxes: `src/shared/reach.ts` holds the shape of every loose thing and the rule for reaching. `tests/reach.test.ts` checks them, and the hands.
+- What is solid is in `src/shared/shapes.ts`, used by both the drawing and the physics. `tests/shapes.test.ts` and `tests/solid.test.ts` check it.
+- `tests/app/lesson.mjs` plays the whole first lesson and job two with real keys.
 - `DESIGN.md` says what the game is, `DECISIONS.md` why it is that way, `MORNING_REPORT.md` what was tested.
 
 Next: play it with people on two networks, run it on a Windows PC, listen to the music by ear, then tune prices.

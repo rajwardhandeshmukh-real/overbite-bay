@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { rig, sp } from './rig.ts'; import { AI, EF, EK, FX, QUESTS, SPECIES } from '../src/shared/content.ts'; import { groundAt } from '../src/shared/terrain.ts'; import type { Ent } from '../src/sim/world.ts';
+import { rig, sp } from './rig.ts'; import { AI, EF, EK, FX, QUESTS, SPECIES } from '../src/shared/content.ts'; import { groundAt } from '../src/shared/terrain.ts'; import { floorAt } from '../src/shared/move.ts'; import type { Ent } from '../src/sim/world.ts';
 const Q = (t: string) => QUESTS.findIndex(q => q.title === t);
 const setup = (run = {}, players = 1) => { const r = rig(players, 5, { bots: false, run }); r.run(.3); const w = r.host.w; for (const e of [...w.ents]) w.remove(e); return { r, w, d: r.host.d, p: w.players[0]! }; };
 const hit = (w: any, e: Ent, by = 0) => w.damage(e, 9999, by, { x: 0, y: 1, z: 0 }, 0);
@@ -39,4 +39,17 @@ test('it goes home once everybody is down', () => {
 });
 test('a dead fish in the sea is still yours: it floats back, it does not vanish', () => {
   const { r, w, p } = setup(); onBeach(w, p); const e = inSea(w, 'Barrelcuda'); hit(w, e); r.run(20); assert.ok(w.ents.includes(e)); void AI; void EK; void FX;
+});
+test('a fish shut in behind something solid jumps out at you, every kind', () => {
+  const bad: string[] = [], at = (s: any, x: number, z: number) => { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return { x: s.x + x * c + z * n, z: s.z - x * n + z * c }; };
+  for (const isle of [0, 2]) for (const [place, fx, fz, px, pz] of [['wreck', 0, 1.5, 5.4, 1.5], ['wreck', 0, -3, -5, -3], ['wreck', -.5, 0, 9, -4], ['hut', 0, -1, .5, 6.5], ['hut', 0, -1, .5, -5.5]] as const) for (const [n, s] of SPECIES.entries()) {
+    if (place === 'hut' && s.name === 'Great White Collar') continue; /* too big to get in over the counter, so it can never be in there */
+    const { r, w, p } = setup({ isle, open: 3 }), S = w.level.structs.find((o: any) => o.t === place)!, f = at(S, fx, fz), q = at(S, px, pz), y = Math.max(.3, groundAt(w.level, q.x, q.z)); Object.assign(p.mv, { x: q.x, z: q.z, y: y + .05, vx: 0, vy: 0, vz: 0 });
+    const e = w.spawnFish(n, f.x, S.y + (place === 'hut' ? .5 + s.r * 1.3 : 2.2), f.z); e.fish!.dazed = .5; const sees = () => { const o = { x: p.mv.x, y: p.mv.y + 1.4, z: p.mv.z }, d = { x: e.x - o.x, y: e.y + .1 - o.y, z: e.z - o.z }, l = Math.hypot(d.x, d.y, d.z); return l < 14 && w.ray(o, { x: d.x / l, y: d.y / l, z: d.z / l }, l).t > l - e.r - .15; };
+    let seen = 0, i = 0; for (; i < 20 * 60 && seen < 30; i++) { Object.assign(p.mv, { x: q.x, z: q.z, vx: 0, vz: 0 }); p.hp = 100; p.downT = 0; r.run(1 / 60); if (!w.ents.includes(e)) break; seen = sees() ? seen + 1 : 0; } if (seen < 30 && w.ents.includes(e)) bad.push(`${isle} ${place} to ${px},${pz} ${s.name} at ${(e.x - S.x).toFixed(1)},${(e.y - S.y).toFixed(1)},${(e.z - S.z).toFixed(1)}`);
+  }
+  assert.deepEqual(bad, []);
+});
+test('standing on a roof is not safe: it jumps up after you', () => {
+  const bad: string[] = []; for (const [n, s] of SPECIES.entries()) { if (s.ai === AI.spit || s.ai === AI.fly) continue; const { r, w, p } = setup({ isle: 0, open: 3 }), S = w.level.structs.find((o: any) => o.t === 'container')!, top = floorAt(w.level, S.x, S.z, .2, 9); Object.assign(p.mv, { x: S.x, z: S.z, y: top + .02, vx: 0, vy: 0, vz: 0 }); const e = w.spawnFish(n, S.x + 4.5, groundAt(w.level, S.x + 4.5, S.z + 1) + .6, S.z + 1); e.fish!.dazed = .3; let up = false; for (let i = 0; i < 14 * 60 && !up; i++) { Object.assign(p.mv, { x: S.x, z: S.z, vx: 0, vz: 0 }); p.hp = 100; p.downT = 0; r.run(1 / 60); if (!w.ents.includes(e)) break; up = Math.hypot(e.x - p.mv.x, e.z - p.mv.z) < 3.4 && e.y > top - .1; } if (!up && w.ents.includes(e)) bad.push(s.name); } assert.deepEqual(bad, []);
 });

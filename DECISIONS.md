@@ -26,6 +26,23 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - The slot machine uses game money only, and pays back a little less than it takes.
 - E acts on the thing under the crosshair, or failing that one you only just miss, so a ball at someone's feet does not stop you talking to them.
 
+## A fight goes on to the end (2.1.0)
+- A live fish that falls in the sea is only wet. It swims at anyone in the water, and jumps back out if nobody is. It leaves only when everyone is down or far away. You can finish it off in the water too.
+- Jobs that ask for finished fish also count the ones finished shortly before the job was taken. "A firm letter" looked stuck because its two fish had already been dealt with.
+- A finished fish cannot be mistaken for a live one: belly up, crosses for eyes and a price over it. A counter in the middle of the screen says "1 of 2" each time one counts.
+
+## Solid things (2.1.0)
+- Everything that looks solid is solid, from one list in `src/shared/shapes.ts` that the pictures and the physics both use: parasol, wreck ribs, buildings, pier posts, boat, islanders.
+- Islanders cannot be hurt. They cover their faces and shout, and bullets, flares, harpoons and thrown things bounce off them.
+- The dinghy is a new model with a closed bow and a floor. The sea is cut away inside the hull, so waves never show in it.
+
+## Explaining the game (2.1.0)
+- A new game opens with an eleven-step lesson. Every step waits for you to do the thing, and it can be skipped or repeated from the pause menu.
+- The first time something new happens (a live fish in the sea, a gold tooth, an empty magazine) a card explains it once.
+- "How to play" has six pages, and shows the keys you have chosen, not the usual ones.
+- 26 achievements, kept in the save. A new game does not clear them.
+- Only one notice shows at a time, and the name of a new island goes first.
+
 ## Reach and hit boxes (2.0.1)
 - You could lift a beach ball from 3.3 m away and while looking right past it. Now your arm is 1.9 m from the eyes to the near side of the thing, you have to look at it (15 cm of help), and nothing solid may be in between.
 - The host, the prompt on screen and the shots all use the same shapes, in `src/shared/reach.ts`, so the prompt says what E really does.
@@ -45,7 +62,10 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Numbers sent by a host are limited before they reach the screen, so a cheating host cannot freeze a friend's game.
 - Removing a player also works while they are away, and keeps them out of that room.
 
+- 2.1.0 only plays with 2.1.0. What is solid, and what people do when shot at, has changed.
+
 ## Memory and speed
+- The sound effects may take 26 MB instead of 25. The new sounds were trimmed first; shortening the birds and the sea to save the last 0.6 MB would have made them repeat sooner.
 - The page asks the browser engine to tidy up after each island is loaded. That lowered memory in play from about 164 MB of script data to 94 MB.
 - If the graphics driver resets, the game repaints its textures and carries on.
 - My own programs stayed capped at 1.5 GB. Two full copies of this bigger game do not fit under that, so online play was tested with one full copy and one no-graphics robot player, over the real internet connection.

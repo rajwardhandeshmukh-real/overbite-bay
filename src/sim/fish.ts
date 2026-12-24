@@ -1,22 +1,26 @@
 // What a fish does once it is on land and annoyed. One small brain per species.
-import { AI, DT, EF, EK, FX, PROJ, SPECIES } from '../shared/content.ts';
-import { clamp, lookDir, qrot, wrapAngle, yawTo, type Rng } from '../shared/math.ts';
+import { AI, DT, EF, EK, FX, GRAV, PROJ, SPECIES } from '../shared/content.ts';
+import { clamp, lookDir, qrot, wrapAngle, yawTo, type Rng, type V3 } from '../shared/math.ts';
 import { blocked, floorAt, P_RADIUS } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
 import { launchTo, type Ent, type Player, type World } from './world.ts';
 
 /** mode 0 = flopping about, not dangerous, small ones can be picked up. Other modes depend on the species. */
-export interface FishState { mode: number; t: number; dazed: number; cool: number; yaw: number; angry: number; n: number; loot: number; side: number; hop: number; sea: number; lost: number }
-export const newFish = (r: Rng): FishState => ({ mode: 0, t: 0, dazed: .8, cool: r.range(.4, 1.2), yaw: r.range(-3, 3), angry: 0, n: 0, loot: 0, side: r.next() < .5 ? -1 : 1, hop: r.range(.1, .4), sea: 0, lost: 0 });
+export interface FishState { mode: number; t: number; dazed: number; cool: number; yaw: number; angry: number; n: number; loot: number; side: number; hop: number; sea: number; lost: number; /** Seconds without a way to you, seconds in one spot, and that spot. */ shut: number; still: number; sx: number; sz: number; /** The last jump hit something: get some room first. */ cramped: boolean; leap: { t: number; T: number; up: number; vx: number; vy: number; vz: number } | null }
+export const newFish = (r: Rng): FishState => ({ mode: 0, t: 0, dazed: .8, cool: r.range(.4, 1.2), yaw: r.range(-3, 3), angry: 0, n: 0, loot: 0, side: r.next() < .5 ? -1 : 1, hop: r.range(.1, .4), sea: 0, lost: 0, shut: 0, still: 0, sx: 0, sz: 0, cramped: false, leap: null });
 /** How far a fish will come after you, and how long it looks for you before it gives up and goes home. */
-const CHASE = 60, GIVE_UP = 20;
+const CHASE = 60, GIVE_UP = 20, SHUT = 2.4;
 
 export function fishThink(w: World, e: Ent): void {
   const F = e.fish!, s = SPECIES[e.sub]!, floor = w.onFloor(e, .2), held = (e.flags & EF.held) !== 0; F.t += DT; F.cool -= DT; F.angry = Math.max(0, F.angry - DT);
   const foe = w.nearest(e.x, e.z, CHASE); F.lost = foe ? 0 : F.lost + DT; if (e.wet > .3 && !held) { inSea(w, e, F, foe); return; } F.sea = 0;
   if (held) { F.hop -= DT; if (F.hop <= 0) { F.hop = .18; const k = 6; e.tail?.setAngvel({ x: w.rng.range(-k, k), y: w.rng.range(-k * 2, k * 2), z: 0 }, true); } return; }
+  if (F.leap) { const J = F.leap; J.t += DT; if (F.dazed > 0 || J.t > J.T || J.t > J.T * .8 && floor) { F.leap = null; F.dazed = Math.max(F.dazed, .35); F.cramped = Math.hypot(e.x - F.sx, e.z - F.sz) < Math.hypot(J.vx, J.vz) * (J.T - J.up) * .4; } else { const k = J.t < J.up ? 0 : 1; w.heavy(e); w.vel(e, J.vx * k, J.vy - GRAV * J.t, J.vz * k, true); w.face(e, yawTo(J.vx, J.vz), 9, clamp((J.vy - GRAV * J.t) * .12, -1.1, 1.1)); return; } }
   if (F.dazed > 0) { F.dazed -= DT; F.mode = 0; flop(w, e, F, floor, .55); return; }
   const p = foe; if (!p) { F.mode = 0; w.heavy(e); toSea(w, e, F, floor, s.speed); return; }
+  if (Math.floor(F.t * 5) !== Math.floor((F.t - DT) * 5)) {
+    if (sees(w, e, p.mv) && !(p.mv.ground && p.mv.y > e.y + 1.5 && Math.hypot(p.mv.x - e.x, p.mv.z - e.z) < 7)) F.shut = F.still = 0; else { if (!F.shut || Math.hypot(e.x - F.sx, e.z - F.sz) > 2.5) { F.sx = e.x; F.sz = e.z; F.still = 0; } F.shut += .2; F.still += .2; if ((F.still > SHUT || F.shut > 6 && !F.loot) && (floor || s.ai === AI.fly || F.still > 3.4)) { F.still = SHUT - .3; F.shut = 5.8; F.sx = e.x; F.sz = e.z; if (F.cramped || !leap(w, e, F, p)) room(w, e, F); return; } }
+  }
   const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), ax = qrot(e.q, { x: 0, y: 0, z: 1 }), near = clamp(dx * ax.x + dz * ax.z, -e.half, e.half), gap = Math.hypot(dx - ax.x * near, dz - ax.z * near) - e.r - P_RADIUS, touch = gap < .12 && p.mv.y < e.y + e.r + .3 && p.mv.y + 1.7 > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
   e.flags &= ~(EF.angry | EF.shock);
   switch (s.ai) {
@@ -68,6 +72,22 @@ function inSea(w: World, e: Ent, F: FishState, p: Player | null) {
 function around(w: World, e: Ent, F: FishState, yaw: number) {
   const L = w.level, r = e.r * .7, reach = e.r + e.half + .9, free = (a: number) => { const f = lookDir(a, 0); for (let d = .5; d <= reach; d += .3) if (blocked(L, e.x + f.x * d, e.y + .1, e.z + f.z * d, r)) return false; return true; };
   if (free(yaw)) return yaw; for (let k = 0; k < 2; k++) { for (const o of [.45, .9, 1.35, 1.8, 2.3]) if (free(yaw + o * F.side)) return yaw + o * F.side; F.side = -F.side; } return yaw + Math.PI;
+}
+const sees = (w: World, o: V3, m: V3) => { const x = m.x - o.x, y = m.y + 1.2 - (o.y + .1), z = m.z - o.z, l = Math.hypot(x, y, z) || 1; return w.ray({ x: o.x, y: o.y + .1, z: o.z }, { x: x / l, y: y / l, z: z / l }, l).t > l - .3; };
+/** A hop towards wherever there is most space. */
+function room(w: World, e: Ent, F: FishState) {
+  let b = 0, bd = -1; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + F.t, f = lookDir(a, 0), t = w.ray({ x: e.x, y: e.y + .15, z: e.z }, f, 5).t + w.rng.next() * .8; if (t > bd) { bd = t; b = a; } } const f = lookDir(b, 0), v = clamp(bd * 1.3, 1.5, 4.5); F.cramped = false; w.heavy(e); w.vel(e, f.x * v, 4.2, f.z * v, true); F.dazed = .55; F.still = SHUT - .3;
+}
+/** Shut in behind something, or you are up where it cannot reach: finds a jump that touches nothing on the way (straight up first, if it has to) and ends in view of you, or at least nearer. */
+function leap(w: World, e: Ent, F: FishState, p: Player): boolean {
+  const L = w.level, G = GRAV, dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), y0 = e.y + .1, R = e.r * 1.05; let bs = 1e9; const J = { t: 0, T: 0, up: 0, vx: 0, vy: 0, vz: 0 };
+  for (const a of [0, .4, -.4, .8, -.8, 1.3, -1.3, 1.9, -1.9, 2.5, -2.5, Math.PI]) for (const r of [clamp(d - 1.6, 2.2, 13), 8, 5, 3]) {
+    const f = lookDir(want + a, 0), x = e.x + f.x * r, z = e.z + f.z * r, g = floorAt(L, x, z, .2, p.mv.y + 1) + e.r + .1; if (g < .5) continue; const s = (sees(w, { x, y: g + .1, z }, p.mv) ? 0 : w.ray({ x, y: g, z }, { x: 0, y: 1, z: 0 }, 9).t < 9 ? 50 : 20) + Math.hypot(p.mv.x - x, p.mv.z - z) + Math.abs(p.mv.y + .4 - g) * 2 + Math.abs(a); if (s >= bs) continue; let ok = false;
+    for (const h of [.7, 1.4, 2.4, 4, 6.5]) { if (ok) break; const vy = Math.sqrt(2 * G * (Math.max(y0, g) + h - y0)), T = vy / G + Math.sqrt(2 * (Math.max(y0, g) + h - g) / G);
+      for (const k of [0, .4, .8]) { const up = vy / G * k, vx = (x - e.x) / (T - up), vz = (z - e.z) / (T - up), sx = f.z * R, sz = -f.x * R; let q = { x: e.x, y: y0, z: e.z }; ok = true;
+        for (let i = 1; i <= 10 && ok; i++) { const t = T * i / 10, m = Math.max(0, t - up), n = { x: e.x + vx * m, y: y0 + vy * t - G * t * t / 2, z: e.z + vz * m }, l = Math.hypot(n.x - q.x, n.y - q.y, n.z - q.z) || 1, u = { x: (n.x - q.x) / l, y: (n.y - q.y) / l, z: (n.z - q.z) / l }; for (const [ox, oy, oz] of [[0, 0, 0], [0, -R, 0], [0, R, 0], [sx, 0, sz], [-sx, 0, -sz]] as const) if (ok && !(oy < 0 && (i === 1 || i === 10)) && w.ray({ x: q.x + ox, y: q.y + oy, z: q.z + oz }, u, l).t < l - .02) ok = false; q = n; }
+        if (ok) { Object.assign(J, { T, up, vx, vy, vz }); bs = s; break; } } } }
+  if (bs > 1e8) return false; F.leap = J; F.mode = 0; e.air = .1; w.fx(FX.bounce, e.x, e.y, e.z, 1); return true;
 }
 const heading = (e: Ent) => { const f = qrot(e.q, { x: 0, y: 0, z: 1 }); return yawTo(f.x, f.z); };
 /** Thrash: alternating kicks through nose and tail, which the joint turns into a real flop. */

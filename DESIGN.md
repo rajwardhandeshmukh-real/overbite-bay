@@ -15,7 +15,10 @@ Bay Mutual Insurance sends its four worst claims adjusters (shirt, tie, snorkel 
 **Islands.** Milktooth Key (bright tropical day), Canine Cove (pine forest, golden evening, mist), Wisdom Rock (black volcanic, night, lava).
 **Giants.** Rent-Free Rita (hermit crab in a shipping container), The Long Goodbye (eel), The Chairman (colossal angler with gold dentures).
 **15 fish**, each with its own behaviour and a gold-toothed variant. **6 weapons**, **4 rods**, **3 lures**. Grill, slot machine (game coins only),
-hidden denture crates, quests, field guide, hats.
+hidden denture crates, quests, field guide, hats, 26 achievements.
+
+**The game explains itself.** Eleven-step first lesson done with your own hands, one-time cards for anything new, a "how" line on every job,
+a counter when something counts, prices over finished fish, six "How to play" pages with your own keys.
 
 **Technical targets.** 60 fps on integrated graphics, < 200 draw calls, < 250k triangles, < 60 active bodies, < 800 MB.
 Host is authoritative; clients predict themselves; shots are checked against what the shooter saw (lag compensation).
