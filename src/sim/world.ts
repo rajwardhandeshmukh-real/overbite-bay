@@ -3,7 +3,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, W, WEAPONS } from '../shared/content.ts';
 import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
-import { EYE, floorAt, lookSpot, newMove, P_HEIGHT, P_RADIUS, spotWins, stepMove, type Input, type MoveState } from '../shared/move.ts';
+import { aimed, atGrill, canHold, nearestOn, PROPS, touch } from '../shared/reach.ts';
+import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
 import { fishThink, newFish, type FishState } from './fish.ts';
 import { weaponTick } from './weapons.ts';
@@ -24,11 +25,7 @@ export interface Shoal { sp: number; x: number; z: number; dir: number; t: numbe
 
 const G = { stat: 1, player: 2, dyn: 4, held: 8 }, groups = (m: number, f: number) => (m << 16) | f;
 const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), RAY_STATIC = groups(0xffff, G.stat);
-export const MAX_FISH = 12, HIST = 32, REACH = 3.1;
-const PROPS: Record<number, { r: number; h: number; m: number; hp: number; box?: boolean; ball?: boolean; bounce: number }> = {
-  [PROP.crate]: { r: .42, h: .42, m: 9, hp: 60, box: true, bounce: .1 }, [PROP.barrel]: { r: .36, h: .5, m: 12, hp: 22, bounce: .15 }, [PROP.ball]: { r: .42, h: .42, m: 1.2, hp: 999, ball: true, bounce: .86 }, [PROP.cooler]: { r: .42, h: .27, m: 7, hp: 999, box: true, bounce: .15 },
-  [PROP.steak]: { r: .2, h: .07, m: 1.5, hp: 999, bounce: .1 }, [PROP.burnt]: { r: .2, h: .07, m: 1, hp: 999, bounce: .1 }, [PROP.chair]: { r: .36, h: .42, m: 4, hp: 999, box: true, bounce: .2 }, [PROP.tooth]: { r: .3, h: .3, m: 6, hp: 999, box: true, bounce: .4 },
-};
+export const MAX_FISH = 12, HIST = 32;
 let ready: Promise<void> | null = null; export const initPhysics = () => ready ??= RAPIER.init();
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -81,9 +78,10 @@ export class World {
   }
   remove(e: Ent) { for (const id of e.carriers) { const p = this.players.find(q => q.id === id); if (p && p.carry === e.id) p.carry = 0; } if (e.tail) this.phys.removeRigidBody(e.tail); if (e.body) this.phys.removeRigidBody(e.body); e.body = e.tail = null; e.col = null; this.ents = this.ents.filter(o => o !== e); }
   spawnProp(type: number, x: number, y: number, z: number, home = false): Ent {
-    const d = PROPS[type]!, e = this.mk(EK.prop, type, x, y, z, Math.max(d.r, d.h)); e.hp = e.max = d.hp; e.mass = d.m; e.half = 0;
+    const d = PROPS[type]!, e = this.mk(EK.prop, type, x, y, z, Math.max(d.hx, d.hy)); e.hp = e.max = d.hp; e.mass = d.m; e.half = 0;
     e.body = this.phys.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x, y, z).setRotation(qyaw(this.rng.range(0, 6.28))).setAngularDamping(.7).setLinearDamping(type === PROP.ball ? .25 : .05).setCcdEnabled(type === PROP.ball));
-    const c = d.ball ? RAPIER.ColliderDesc.ball(d.r) : d.box ? RAPIER.ColliderDesc.cuboid(d.r, d.h, type === PROP.cooler ? .28 : d.r) : RAPIER.ColliderDesc.cylinder(d.h, d.r); e.col = this.phys.createCollider(c.setMass(d.m).setFriction(.7).setRestitution(d.bounce).setCollisionGroups(GR_DYN), e.body); if (home) e.home = { x, y, z }; return e;
+    const [main, ...more] = d.parts ?? []; for (const [px, py, pz, a, b, c] of more) this.phys.createCollider(RAPIER.ColliderDesc.cuboid(a, b, c).setTranslation(px, py, pz).setDensity(0).setFriction(.7).setRestitution(d.bounce).setCollisionGroups(GR_DYN), e.body);
+    const c = main ? RAPIER.ColliderDesc.cuboid(main[3], main[4], main[5]).setTranslation(main[0], main[1], main[2]) : d.k === 'ball' ? RAPIER.ColliderDesc.ball(d.hx) : d.k === 'box' ? RAPIER.ColliderDesc.cuboid(d.hx, d.hy, d.hz) : RAPIER.ColliderDesc.cylinder(d.hy, d.hx); e.col = this.phys.createCollider(c.setMass(d.m).setFriction(.7).setRestitution(d.bounce).setCollisionGroups(GR_DYN), e.body); if (home) e.home = { x, y, z }; return e;
   }
   /** A fish is two bodies on a ball joint, so it bends, flops and hangs like one. Nose along +z. */
   spawnFish(sp: number, x: number, y: number, z: number, size = 1, gilded = false): Ent {
@@ -107,11 +105,10 @@ export class World {
   /** Where a thing was `lag` ticks ago, which is where the shooter saw it. */
   past(e: Ent, lag: number): V3 { if (lag <= 0) return e; const i = ((this.tick - clamp(Math.round(lag), 0, HIST - 2)) % HIST + HIST) % HIST; return { x: e.hist[i * 3]!, y: e.hist[i * 3 + 1]!, z: e.hist[i * 3 + 2]! }; }
   /** First fish or prop along a ray. */
-  rayEnts(o: V3, d: V3, max: number, lag: number, skip: Ent[] = [], pad = .07): { e: Ent; t: number } | null {
+  rayEnts(o: V3, d: V3, max: number, lag: number, skip: Ent[] = [], pad = .04): { e: Ent; t: number } | null {
     let best: { e: Ent; t: number } | null = null;
     for (const e of this.ents) {
-      if (e.kind === EK.proj || skip.includes(e) || e.flags & EF.held) continue; const c = this.past(e, lag), f = e.half > 0 ? qrot(e.q, { x: 0, y: 0, z: 1 }) : { x: 0, y: 0, z: 0 }, R = e.r + pad;
-      for (let k = e.half > 0 ? -1 : 0; k <= 1; k += e.half > 0 ? .5 : 2) { const px = c.x + f.x * e.half * k - o.x, py = c.y + f.y * e.half * k - o.y, pz = c.z + f.z * e.half * k - o.z, t = px * d.x + py * d.y + pz * d.z; if (t < 0 || t > max) continue; const q = px * px + py * py + pz * pz - t * t; if (q < R * R) { const th = Math.max(0, t - Math.sqrt(R * R - q)); if (!best || th < best.t) best = { e, t: th }; } }
+      if (e.kind === EK.proj || skip.includes(e) || e.flags & EF.held) continue; const t = touch(o, d, e, this.past(e, lag), pad); if (t !== null && t <= max && (!best || t < best.t)) best = { e, t };
     } return best;
   }
 
@@ -140,10 +137,10 @@ export class World {
   }
 
   // ------------------------------------------------------------ carrying
-  canGrab(e: Ent) { return (e.kind === EK.prop || (e.kind === EK.fish && (this.dead(e) || SPECIES[e.sub]!.ai === AI.flop))) && !(e.flags & EF.held && e.mass < 26); }
-  /** How squarely a player looks at a thing: 1 is dead on. */
-  private gaze(p: Player, e: V3) { const o = this.eye(p), d = lookDir(p.yaw, p.pitch), x = e.x - o.x, y = e.y - o.y, z = e.z - o.z; return (x * d.x + y * d.y + z * d.z) / Math.max(.2, Math.hypot(x, y, z)); }
-  grabTarget(p: Player): Ent | null { const o = this.eye(p), d = lookDir(p.yaw, p.pitch); let b: Ent | null = null, bs = -1; for (const e of this.ents) { if (!this.canGrab(e)) continue; const dx = e.x - o.x, dy = e.y - o.y, dz = e.z - o.z, l = Math.hypot(dx, dy, dz); if (l > REACH + e.r + e.half * .6) continue; const dot = (dx * d.x + dy * d.y + dz * d.z) / Math.max(.2, l), s = dot - l * .09 + (e.kind === EK.fish ? .06 : 0); if ((dot > .72 || l < 1.5 && dot > .3) && s > bs) { bs = s; b = e; } } return b; }
+  canGrab(e: Ent) { return canHold(e); }
+  private aim(p: Player) { return aimed(this.level, p.mv, p.yaw, p.pitch, this.ents, e => this.past(e, p.lag)); }
+  /** What a player would pick up right now. */
+  grabTarget(p: Player): Ent | null { return this.aim(p)?.e ?? null; }
   grab(p: Player, e: Ent) { if (p.carry || !e.body) return; if (e.thrown && e.thrown.by !== p.id && e.air > .2 && !e.styles.includes(STYLE.team)) { e.styles.push(STYLE.team); e.mult += STYLES[STYLE.team]!.mul; this.fx(FX.style, e.x, e.y + .5, e.z, STYLE.team, p.id); } e.carriers.push(p.id); e.flags |= EF.held; e.thrown = null; e.cook = 0; p.carry = e.id; p.charge = 0; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_HELD); this.fx(FX.grab, e.x, e.y, e.z, p.id, e.mass); }
   drop(p: Player) { const e = this.find(p.carry); p.carry = 0; p.charge = 0; if (!e) return; e.carriers = e.carriers.filter(i => i !== p.id); if (!e.carriers.length) { e.flags &= ~EF.held; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(GR_DYN); } }
   toss(p: Player, power: number) {
@@ -160,7 +157,7 @@ export class World {
   }
   /** Beside the grill, letting go of a fish lays it on the grill. */
   private ontoGrill(p: Player, e: Ent): boolean {
-    const g = this.level.structs.find(o => o.t === 'grill'); if (!g || Math.hypot(p.mv.x - g.x, p.mv.z - g.z) > 2.9 || e.mass > 26 || !(e.kind === EK.fish && this.dead(e) || e.kind === EK.prop && e.sub === PROP.steak)) return false;
+    const g = this.level.structs.find(o => o.t === 'grill'); if (!g || !atGrill(this.level, p.mv) || e.mass > 26 || !(e.kind === EK.fish && this.dead(e) || e.kind === EK.prop && e.sub === PROP.steak)) return false;
     this.drop(p); const n = this.ents.filter(o => o !== e && Math.hypot(o.x - g.x, o.z - g.z) < 1.1 && o.y > g.y + .8 && o.y < g.y + 1.7).length, k = [0, -.55, .55][n % 3]!, x = g.x + Math.cos(g.yaw) * k, z = g.z - Math.sin(g.yaw) * k, y = g.y + 1.06 + e.r, q = qyaw(g.yaw); e.thrown = null;
     for (const b of [e.body, e.tail]) if (b) { b.setTranslation({ x, y, z }, true); b.setRotation(q, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); } e.x = x; e.y = y; e.z = z; this.fx(FX.sizzle, x, y, z); return true;
   }
@@ -190,8 +187,7 @@ export class World {
   }
   private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
   interact(p: Player) {
-    if (this.players.some(q => q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const e = this.grabTarget(p), t = lookSpot(this.level, p.mv, p.yaw, p.pitch); if (e && !spotWins(t, this.gaze(p, e))) { this.grab(p, e); if (p.fishing.st) resetFishing(p); return; }
-    if (t) this.onUse(t.id, p);
+    if (this.players.some(q => q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const t = this.aim(p); if (t?.e) { this.grab(p, t.e); if (p.fishing.st) resetFishing(p); } else if (t) this.onUse(t.spot!.id, p);
   }
   private playersTick() {
     for (const p of this.players) {
@@ -220,7 +216,7 @@ export class World {
       if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); } }
       else if (e.home && e.sub !== PROP.barrel && !e.carriers.length && e.wet > 25) { this.sendHome(e); this.remove(e); }
       // things thrown hard enough hurt
-      if (!(e.flags & EF.held) && e.thrown && this.tick - e.thrown.t < 150 && Math.hypot(e.vx, e.vy, e.vz) > 7) for (const o of this.ents) if (o !== e && o.kind === EK.fish && !this.dead(o) && Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z) < o.r + e.r + o.half * .5 + .15) { const sp = Math.hypot(e.vx, e.vy, e.vz); this.damage(o, sp * Math.sqrt(e.mass) * .7, e.thrown.by, { x: e.vx / sp, y: .5, z: e.vz / sp }, 6, { styles: [STYLE.bank] }); this.fx(FX.bonk, o.x, o.y, o.z, e.thrown.by, 1); e.thrown.t = -999; break; }
+      if (!(e.flags & EF.held) && e.thrown && this.tick - e.thrown.t < 150 && Math.hypot(e.vx, e.vy, e.vz) > 7) for (const o of this.ents) if (o !== e && o.kind === EK.fish && !this.dead(o) && dist(nearestOn(o, o, e), e) < o.r + e.r + .15) { const sp = Math.hypot(e.vx, e.vy, e.vz); this.damage(o, sp * Math.sqrt(e.mass) * .7, e.thrown.by, { x: e.vx / sp, y: .5, z: e.vz / sp }, 6, { styles: [STYLE.bank] }); this.fx(FX.bonk, o.x, o.y, o.z, e.thrown.by, 1); e.thrown.t = -999; break; }
     }
     this.scaleTick(); this.grillTick();
   }

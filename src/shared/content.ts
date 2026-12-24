@@ -1,5 +1,5 @@
 // Every name, number and line of dialogue in the game. Plain data, shared by host and clients.
-export const GAME = 'Overbite Bay', GAME_VERSION = '2.0.0', PROTOCOL = 20;
+export const GAME = 'Overbite Bay', GAME_VERSION = '2.0.1', PROTOCOL = 21;
 export const MAX_PLAYERS = 4, TICK = 60, DT = 1 / TICK, GRAV = 18, SEA = 0;
 
 export const BT = { jump: 1, sprint: 2, grab: 4, use: 8, aim: 16, emote: 32, reload: 64 } as const;
@@ -59,7 +59,7 @@ export const W = { case: 0, flare: 1, staple: 2, shred: 3, harpoon: 4, fizz: 5 }
 export interface Weapon { name: string; price: number; isle: number; dmg: number; rate: number; mag: number; reload: number; range: number; kick: number; auto: boolean; blurb: string; how: string }
 /** rate = seconds between shots. mag 0 = never reloads. */
 export const WEAPONS: readonly Weapon[] = [
-  { name: 'Briefcase', price: 0, isle: 0, dmg: 16, rate: .42, mag: 0, reload: 0, range: 2.7, kick: 7, auto: true, blurb: 'Leather, brass corners, one sandwich.', how: 'Click to swing. Hold right click, then swing, for a home run.' },
+  { name: 'Briefcase', price: 0, isle: 0, dmg: 20, rate: .42, mag: 0, reload: 0, range: 2, kick: 7, auto: true, blurb: 'Leather, brass corners, one sandwich.', how: 'Click to swing. Hold right click, then swing, for a home run.' },
   { name: 'Flare Pistol', price: 60, isle: 0, dmg: 26, rate: .5, mag: 4, reload: 1.3, range: 90, kick: 5, auto: false, blurb: 'For emergencies. Everything is an emergency.', how: 'Sets fish on fire. Flares drop as they fly, so aim high.' },
   { name: 'Staple Gun', price: 220, isle: 0, dmg: 8, rate: .085, mag: 36, reload: 1.5, range: 60, kick: 1.1, auto: true, blurb: 'Attaches regret to fish at 700 rounds a minute.', how: 'Hold to spray. Short bursts keep it steady.' },
   { name: 'Paper Shredder', price: 700, isle: 1, dmg: 13, rate: .85, mag: 5, reload: 1.9, range: 26, kick: 13, auto: false, blurb: 'Loaded with last year\'s reports.', how: 'Nine pieces a blast. Point it at the floor to jump higher.' },

@@ -1,10 +1,9 @@
 // Everything drawn over the game while you play.
 import * as THREE from 'three';
-import { AI, DENTURES, EF, EK, FS, ISLES, NPCS, PCOLORS, PF, PROP, QUESTS, SPECIES, WEAPONS, type Quest } from '../shared/content.ts';
-import { clamp, dist, lookDir, type V3 } from '../shared/math.ts';
-import { EYE, lookSpot, spotWins } from '../shared/move.ts';
+import { DENTURES, EF, EK, FS, ISLES, NPCS, PCOLORS, PF, PROP, QUESTS, SPECIES, WEAPONS, type Quest } from '../shared/content.ts';
+import { clamp, dist, type V3 } from '../shared/math.ts';
 import { fishPrice } from '../sim/director.ts';
-import { REACH } from '../sim/world.ts';
+import { aimed, atGrill, onGrill } from '../shared/reach.ts';
 import type { GameClient, View } from '../net/client.ts';
 import type { ESnap, Meta, PSnap } from '../net/protocol.ts';
 import { h, key, money, svg, TOOTH, type Kid } from './dom.ts';
@@ -15,7 +14,7 @@ import type { Thumbs } from './thumbs.ts';
 import type { Sound } from './audio/sound.ts';
 import type { SaveData } from '../shared/save.ts';
 
-export interface HudHost { s: Settings; save: SaveData; snd: Sound; thumbs: Thumbs; wv: WorldView; client: GameClient | null; ctl: { padUsed: boolean; slot: number }; store(): void }
+export interface HudHost { s: Settings; save: SaveData; snd: Sound; thumbs: Thumbs; wv: WorldView; client: GameClient | null; ctl: { padUsed: boolean; slot: number; yaw: number; pitch: number }; store(): void }
 interface Aim { text: Kid[]; ent?: ESnap }
 const v = new THREE.Vector3(), PROPS = ['crate', 'barrel', 'beach ball', 'cool box', 'grilled fish', 'burnt fish', 'chair', 'gold tooth'];
 /** What the crew should do next, and where. */
@@ -88,12 +87,11 @@ export class Hud implements Voice {
   private wet(c: GameClient) { const s = c.snaps[c.snaps.length - 1]; if (!s) return false; return s.shoals.some(o => Math.hypot(o.x - c.me.x, o.z - c.me.z) < 26); }
   /** The same choice the host makes when you press grab, so the label never lies. */
   private look(c: GameClient, V: View, me: PSnap): Aim | null {
-    const L = c.level!, G = () => key(this.k('grab')), U = () => key(this.k('use')), o = { x: me.x, y: me.y + EYE, z: me.z }, yaw = me.yaw, d = lookDir(yaw, me.pitch); for (const p of V.players) if (p.id !== me.id && p.flags & PF.fallen && !(p.flags & PF.away) && dist(p, me) < 2.6) return { text: ['Hold ', G(), ` to pull ${c.meta!.players.find(q => q.id === p.id)?.name ?? 'them'} up`] };
-    if (me.held) { const e = V.ents.find(q => q.id === me.held); if (!e) return null; const steak = e.kind === EK.prop && e.sub === PROP.steak, fish = e.kind === EK.fish, gr = L.spots.find(s => s.id === 'grill'), sc = L.spots.find(s => s.id === 'scale'); if (steak) return { text: [U(), ' eat it'] }; if (fish && e.flags & EF.dead && gr && Math.hypot(gr.x - me.x, gr.z - me.z) < gr.r + 1 && SPECIES[e.sub]!.mass <= 26) return { text: [G(), ' put it on the grill'] }; if (sc && fish && e.flags & EF.dead && Math.hypot(sc.x - me.x, sc.z - me.z) < 8) { if (Math.hypot(e.x - sc.x, e.z - sc.z) < 1.6) return { text: [G(), ' drop it on the scale'] }; return { text: ['Hold ', U(), ' and let go to throw it on the scale'] }; } return { text: ['Hold ', U(), ' and let go to throw  ', G(), ' put down'] }; }
-    let b: ESnap | null = null, bs = -1; for (const e of V.ents) { if (e.kind === EK.proj || e.flags & EF.held && SPECIES[e.sub] && (e.kind !== EK.fish || SPECIES[e.sub]!.mass < 26)) continue; const S = e.kind === EK.fish ? SPECIES[e.sub]! : null; if (S && !(e.flags & EF.dead) && S.ai !== AI.flop) continue; const r = S ? S.r * e.size : .4, half = S ? Math.max(0, S.len * e.size / 2 - r) : 0, x = e.x - o.x, y = e.y - o.y, z = e.z - o.z, l = Math.hypot(x, y, z); if (l > REACH + r + half * .6) continue; const dot = (x * d.x + y * d.y + z * d.z) / Math.max(.2, l), s = dot - l * .09 + (S ? .06 : 0); if ((dot > .72 || l < 1.5 && dot > .3) && s > bs) { bs = s; b = e; } }
-    const T = lookSpot(L, me, yaw, me.pitch); if (b) { const x = b.x - o.x, y = b.y - o.y, z = b.z - o.z; if (spotWins(T, (x * d.x + y * d.y + z * d.z) / Math.max(.2, Math.hypot(x, y, z)))) b = null; }
+    const L = c.level!, G = () => key(this.k('grab')), U = () => key(this.k('use')); for (const p of V.players) if (p.id !== me.id && p.flags & PF.fallen && !(p.flags & PF.away) && dist(p, me) < 2.6) return { text: ['Hold ', G(), ` to pull ${c.meta!.players.find(q => q.id === p.id)?.name ?? 'them'} up`] };
+    if (me.held) { const e = V.ents.find(q => q.id === me.held); if (!e) return null; const steak = e.kind === EK.prop && e.sub === PROP.steak, fish = e.kind === EK.fish, sc = L.spots.find(s => s.id === 'scale'); if (steak) return { text: [U(), ' eat it'] }; if (fish && e.flags & EF.dead && atGrill(L, me) && SPECIES[e.sub]!.mass * e.size * e.size <= 26) return { text: [G(), ' put it on the grill'] }; if (sc && fish && e.flags & EF.dead && Math.hypot(sc.x - me.x, sc.z - me.z) < 8) { if (Math.hypot(e.x - sc.x, e.z - sc.z) < 1.6) return { text: [G(), ' drop it on the scale'] }; return { text: ['Hold ', U(), ' and let go to throw it on the scale'] }; } return { text: ['Hold ', U(), ' and let go to throw  ', G(), ' put down'] }; }
+    const A = aimed(L, me, this.g.ctl.yaw, this.g.ctl.pitch, V.ents), /* where you look now, not where the host last saw you look */ b = A?.e ?? null, T = A?.spot;
     if (b) { if (b.kind === EK.prop) return { ent: b, text: [G(), ` pick up the ${PROPS[b.sub] ?? 'thing'}`] }; const S = SPECIES[b.sub]!, g = (b.flags & EF.gilded) !== 0; if (!(b.flags & EF.dead)) return { ent: b, text: [G(), ` grab the live ${S.name}`] }; return { ent: b, text: [G(), ` ${g ? 'gold-toothed ' : ''}${S.name} `, h('em', '', null, money(fishPrice(b.sub, b.size, g, 1)))] }; }
-    if (!T || T.id === 'scale') return null; if (T.npc >= 0) return { text: [G(), ` talk to ${NPCS[T.npc]!.name}`] };
+    if (!T) return null; if (T.id === 'grill' && onGrill(L, V.ents)) return { text: [G(), ' take the grilled fish'] }; if (T.npc >= 0) return { text: [G(), ` talk to ${NPCS[T.npc]!.name}`] };
     return { text: [G(), T.id === 'shop' ? ' open the shop' : T.id === 'grill' ? ' grill: bring a fish here' : T.id === 'slots' ? ` pull the lever, ${money([20, 100, 400][c.meta!.isle]!)}` : T.id === 'bell' ? ' ring the bell' : ' take the boat'] };
   }
   /** Where the current job is, as a floating marker that sticks to the edge of the screen. */

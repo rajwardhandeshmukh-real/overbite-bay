@@ -3,9 +3,9 @@
 import { DENTURES, NPCS, PROP } from './content.ts';
 import { clamp, fbm, lerp, noise, Rng, smooth, smoothstep, type V3 } from './math.ts';
 
-export interface Prim { k: 'box' | 'cyl'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; mat: number }
+export interface Prim { k: 'box' | 'cyl'; x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number; mat: number; thin?: boolean }
 export interface Struct { t: string; x: number; y: number; z: number; yaw: number; s: number }
-export interface Spot { id: string; x: number; y: number; z: number; r: number; label: string }
+export interface Spot { id: string; x: number; y: number; z: number; r: number; label: string; box?: { x: number; y: number; z: number; hx: number; hy: number; hz: number; yaw: number } }
 export interface Tree { t: number; x: number; y: number; z: number; yaw: number; s: number }
 export interface Level {
   isle: number; h: Float32Array; solids: Prim[]; cells: Prim[][]; structs: Struct[]; spots: Spot[]; trees: Tree[]; rocks: Tree[]; props: { t: number; x: number; y: number; z: number }[];
@@ -57,7 +57,7 @@ export const STRUCTS: Record<string, Part[]> = {
   slots: [['box', 0, 1.05, 0, .55, 1.05, .45, 5]],
   bell: [['box', -.9, 1.3, 0, .11, 1.3, .11, 2], ['box', .9, 1.3, 0, .11, 1.3, .11, 2], ['box', 0, 2.65, 0, 1.15, .1, .13, 2]],
   parasol: [['cyl', 0, 1.3, 0, .06, 1.3, 0, 5], ['cyl', 0, .72, 0, .75, .05, 0, 2]],
-  tent: [['box', 0, .8, 0, 1.3, .8, 1.5, 1]],
+  tent: [['box', 0, .25, 0, 1.2, .25, 1.6, 1], ['box', 0, .75, 0, .8, .25, 1.6, 1], ['box', 0, 1.25, 0, .4, .25, 1.6, 1]],
   cabin: [['box', 0, .2, 0, 3.2, .2, 2.6, 2], ['box', 0, 1.7, -.3, 3, 1.5, 2.1, 2], ['box', 0, 3.6, -.2, 2.2, .5, 1.6, 2]],
   tower: [['box', -1.3, 2.6, -1.3, .13, 2.6, .13, 2], ['box', 1.3, 2.6, -1.3, .13, 2.6, .13, 2], ['box', -1.3, 2.6, 1.3, .13, 2.6, .13, 2], ['box', 1.3, 2.6, 1.3, .13, 2.6, .13, 2], ['box', 0, 5.2, 0, 1.8, .12, 1.8, 2], ['box', 0, 5.75, -1.75, 1.8, .45, .06, 2], ['box', -1.75, 5.75, 0, .06, .45, 1.8, 2], ['box', 1.75, 5.75, 0, .06, .45, 1.8, 2], ...Array.from({ length: 12 }, (_, i): Part => ['box', 0, .22 + i * .44, 6.8 - i * .42, .6, .06, .24, 2])],
   log: [['cyl', 0, .3, 0, .3, .3, 0, 2], ['box', 0, .3, 0, 1.6, .3, .3, 2]],
@@ -73,6 +73,16 @@ export const STRUCTS: Record<string, Part[]> = {
   boat: [['box', 0, .25, 0, 1.05, .35, 2.2, 2]],
   stone: [['box', 0, .9, 0, .5, 1.1, .32, 3]],
 };
+/** The part of each building you look at to use it: how far forward, how high, then half sizes. */
+const USE: Record<string, [number, number, number, number, number]> = { shop: [.7, 1.45, 2.6, 1.25, 1], grill: [0, .75, 1.12, .8, .62], slots: [0, 1.1, .62, 1.1, .52], bell: [0, 1.35, 1.15, 1.45, .3], boat: [0, 1.5, 1.3, 1.8, 2.5] };
+/** Trunks lean and rocks taper, so each is a stack of posts: sideways, forwards, bottom, top, radius. */
+const TRUNKS: [number, number, number, number, number][][] = [
+  [[.03, .06, -.6, 1.3, .19], [.14, .13, 1.3, 2.5, .17], [.28, .13, 2.5, 3.8, .15]], [[0, 0, -.6, 3.8, .28]], [[0, 0, -.6, 3.8, .28]], [[.13, .01, -.6, .75, .18], [.29, .03, .75, 1.5, .16], [.55, .09, 1.5, 2.4, .13]],
+];
+const ROCKS: [number, number, number, number, number][][] = [
+  [[.05, .05, -.5, .4, .9], [-.05, .04, .4, .65, .66], [.05, .1, .65, .8, .38]], [[.07, .05, -.5, .44, 1.02], [.1, -.06, .44, .68, .74], [.17, -.18, .68, .78, .42]], [[-.08, -.05, -.5, .44, .9], [-.17, -.03, .44, .7, .68], [-.42, -.16, .7, .95, .38]],
+];
+const stack = (L: Level, parts: [number, number, number, number, number][], t: Tree, mat: number) => { const c = Math.cos(t.yaw), q = Math.sin(t.yaw); for (const [x, z, a, b, r] of parts) L.solids.push({ k: 'cyl', x: t.x + (x * c + z * q) * t.s, y: t.y + (a + b) / 2 * t.s, z: t.z + (-x * q + z * c) * t.s, hx: r * t.s, hy: (b - a) / 2 * t.s, hz: r * t.s, yaw: 0, mat, thin: mat === 2 }); };
 const LABEL: Record<string, string> = { shop: 'Shop with ', scale: '', grill: 'Grill', slots: 'Pull the lever', bell: 'Ring the bell', boat: 'Take the boat' };
 
 interface Plan { pads: [number, number, number, number, number][]; paths: number[][][]; structs: [string, number, number, number, number?][]; pier: [number, number, number, number]; spots: [string, number, number, number][]; npc: [number, number, number][]; arena: [number, number, number]; spawn: [number, number]; trees: number; rocks: number; dent: [number, number][]; props: [number, number, number][] }
@@ -114,6 +124,7 @@ export function buildLevel(isle: number): Level {
   for (const [t, x, z, yaw, s] of P.structs) add(t, x, z, yaw, s ?? 1);
   { const [px, pz, a, len] = P.pier, dx = Math.sin(a), dz = Math.cos(a), top = 1.45; L.structs.push({ t: 'pier', x: px, y: top, z: pz, yaw: a, s: len }); L.solids.push({ k: 'box', x: px + dx * len / 2, y: top - .12, z: pz + dz * len / 2, hx: 1.6, hy: .12, hz: len / 2, yaw: a, mat: 2 }); const ex = px + dx * (len - 2.2), ez = pz + dz * (len - 2.2); L.solids.push({ k: 'box', x: ex, y: top - .12, z: ez, hx: 3.4, hy: .12, hz: 2.2, yaw: a, mat: 2 }); L.structs.push({ t: 'boat', x: ex + Math.cos(a) * 5.2, y: 0, z: ez - Math.sin(a) * 5.2, yaw: a + .12, s: 1 }); }
   for (const [id, x, z, r] of P.spots) L.spots.push({ id, x, y: id === 'boat' ? 1.45 : g(x, z), z, r, label: LABEL[id] ?? '' });
+  for (const s of L.spots) { const u = USE[s.id], b = L.structs.find(o => o.t === (s.id === 'shop' ? 'hut' : s.id)); if (u && b) s.box = { x: b.x + Math.sin(b.yaw) * u[0], y: b.y + u[1], z: b.z + Math.cos(b.yaw) * u[0], hx: u[2], hy: u[3], hz: u[4], yaw: b.yaw }; }
   const mine = NPCS.map((n, i) => ({ n, i })).filter(q => q.n.isle === isle); mine.forEach((q, k) => { const [x, z, yaw] = P.npc[k]!; L.npcs.push({ i: q.i, x, y: g(x, z) + (q.n.role === 'shop' ? .3 : 0), z, yaw }); const s = L.spots.find(o => o.id === q.n.role); if (s) s.label = q.n.role === 'shop' ? `Shop with ${q.n.name}` : `${q.n.name}'s scale`; });
   for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + .8, x = P.spawn[0] + Math.cos(a) * 1.3, z = P.spawn[1] + Math.sin(a) * 1.3; L.spawns.push({ x, y: g(x, z), z }); }
   // ---- trees and rocks, kept off paths, buildings and the arena
@@ -122,12 +133,12 @@ export function buildLevel(isle: number): Level {
   for (let k = 0, tries = 0; k < P.trees && tries < 5000; tries++) {
     const a = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 56, x = Math.cos(a) * r, z = Math.sin(a) * r, y = g(x, z), dens = noise(x * .06, z * .06, 21 + isle);
     if (y < [1, 1.7, 1.8][isle]! || y > [7, 14, 12][isle]! || steep(x, z) > .75 || dens < (isle === 1 ? -.55 : -.2) || !clear(x, z, .5) || L.trees.some(t => Math.hypot(t.x - x, t.z - z) < (isle === 1 ? 2.5 : 3.1))) continue;
-    const s = rng.range(.78, 1.25); L.trees.push({ t: isle === 0 ? 0 : isle === 1 ? (rng.next() < .8 ? 1 : 2) : 3, x, y, z, yaw: rng.range(0, 6.28), s }); const tr = [.2, .28, .17][isle]! * s; L.solids.push({ k: 'cyl', x, y: y + 1.6, z, hx: tr, hy: 2.2, hz: tr, yaw: 0, mat: 2 }); k++;
+    const s = rng.range(.78, 1.25); L.trees.push({ t: isle === 0 ? 0 : isle === 1 ? (rng.next() < .8 ? 1 : 2) : 3, x, y, z, yaw: rng.range(0, 6.28), s }); const t = L.trees[L.trees.length - 1]!; stack(L, TRUNKS[t.t]!, t, 2); k++;
   }
   for (let k = 0, tries = 0; k < P.rocks && tries < 5000; tries++) {
     const a = rng.range(0, 6.283), r = Math.sqrt(rng.next()) * 64, x = Math.cos(a) * r, z = Math.sin(a) * r, y = g(x, z), s = Math.pow(rng.next(), 2) * 1.5 + .3;
     if (y < -3 || !clear(x, z, s) || L.trees.some(t => Math.hypot(t.x - x, t.z - z) < s + .6) || L.rocks.some(t => Math.hypot(t.x - x, t.z - z) < s + t.s)) continue;
-    L.rocks.push({ t: rng.int(3), x, y, z, yaw: rng.range(0, 6.28), s }); if (s > .42) L.solids.push({ k: 'cyl', x, y: y + s * .1, z, hx: s * .86, hy: s * .62, hz: s * .86, yaw: 0, mat: 3 }); k++;
+    L.rocks.push({ t: rng.int(3), x, y, z, yaw: rng.range(0, 6.28), s }); const o = L.rocks[L.rocks.length - 1]!; if (s > .42) stack(L, ROCKS[o.t]!, o, 3); k++;
   }
   for (const [x, z] of P.dent.slice(0, DENTURES)) L.dentures.push({ x, y: Math.max(g(x, z), z > 60 ? 1.45 : -9), z });
   for (const [t, x, z] of P.props) L.props.push({ t, x, y: g(x, z), z });

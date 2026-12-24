@@ -1,6 +1,7 @@
 // Cast, wait, tug, tension. The host runs all of it; clients only see the numbers.
 import { DT, EF, EK, FS, FX, GILD_CHANCE, LURES, RODS, SPECIES } from '../shared/content.ts';
-import { clamp, distXZ, lookDir } from '../shared/math.ts';
+import { clamp, dist, distXZ, lookDir } from '../shared/math.ts';
+import { nearestOn } from '../shared/reach.ts';
 import { blocked } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
 import { launchTo, type Player, type Shoal, type World } from './world.ts';
@@ -17,7 +18,7 @@ export function fishingTick(w: World, p: Player, use: boolean, down: boolean, up
       if (up || !use) { const d = lookDir(p.yaw, clamp(p.pitch + .2, -1.2, 1.25)), sp = (8 + 18 * p.charge) * Math.sqrt(rod.cast); Object.assign(f, { st: FS.fly, t: 0, x: eye.x + d.x * .9, y: eye.y + .35, z: eye.z + d.z * .9, vx: d.x * sp, vy: d.y * sp + 2, vz: d.z * sp }); w.fx(FX.cast, eye.x, eye.y, eye.z, p.id, p.charge); p.charge = 0; } break;
     case FS.fly: {
       f.vy -= 15 * DT; f.x += f.vx * DT; f.y += f.vy * DT; f.z += f.vz * DT; p.using = true; const g = groundAt(w.level, f.x, f.z), sea = w.sea(f.x, f.z);
-      const snag = w.ents.find(e => e.kind !== EK.proj && !(e.flags & EF.held) && Math.hypot(e.x - f.x, e.y - f.y, e.z - f.z) < e.r + e.half * .7 + .35); // hook something loose and yank it over
+      const mid = { x: f.x - f.vx * DT / 2, y: f.y - f.vy * DT / 2, z: f.z - f.vz * DT / 2 }, snag = w.ents.find(e => e.kind !== EK.proj && !(e.flags & EF.held) && [f, mid].some(h => dist(nearestOn(e, e, h), h) < e.r + .25)); // hook something loose and yank it over
       if (snag) { const dx = p.mv.x - snag.x, dz = p.mv.z - snag.z, d = Math.hypot(dx, dz) || 1, T = clamp(d / 13, .45, 1.5), k = clamp(1.2 - snag.mass / 120, .35, 1); w.vel(snag, dx / T * k * .9, 9 * T * k + 1, dz / T * k * .9, true); w.spinUp(snag, 5); w.fx(FX.hooked, snag.x, snag.y, snag.z, p.id, -1); resetFishing(p); break; }
       if (f.y <= sea && g < -.75) { f.y = sea; f.st = FS.wait; f.t = 0; f.dist0 = distXZ(p.mv, f); f.wait = w.rng.range(3.2, 6.5) * lure.wait; w.fx(FX.hookIn, f.x, f.y, f.z, p.id); } else if (f.t > .06 && blocked(w.level, f.x, f.y, f.z, .05) || f.t > 6) { w.fx(FX.impact, f.x, f.y, f.z, -1, 0); resetFishing(p); } break;
     }
