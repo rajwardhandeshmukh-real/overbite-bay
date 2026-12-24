@@ -3,6 +3,7 @@
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
 import { readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
+import type { Tread } from '../steps.ts';
 import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
@@ -28,7 +29,7 @@ export class Sound {
   private bank = new Map<string, AudioBuffer[]>(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
   private tunes = new Map<Tune, Loaded>(); private want: Tune | null = null; private deck: Deck | null = null; private leaving: Deck[] = [];
   private job: { tune: Tune; heat: boolean; stop: () => void } | null = null; private banking = false; private tries = 0; private failed = new Set<string>();
-  private reelAt = 0; private beatAt = 0; private step = 1; private set = { m: -1, s: -1, u: -1, h: -1, f: -1 }; private talk: { left: number; at: number; n: number; voice: number; out: GainNode; src: AudioBufferSourceNode[] } | null = null; private duckEnd = 0;
+  private reelAt = 0; private beatAt = 0; private set = { m: -1, s: -1, u: -1, h: -1, f: -1 }; private talk: { left: number; at: number; n: number; voice: number; out: GainNode; src: AudioBufferSourceNode[] } | null = null; private duckEnd = 0;
 
   // ------------------------------------------------------------------ starting up
   /** Fills the bank. Needs no sound card, so it can run while the title screen is still waiting for a click. */
@@ -230,9 +231,12 @@ export class Sound {
   /** Turning something over in your hands. */
   handle(n: 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap', wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.2.0', .5, 1.2] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
-  foot(surface: number, run: boolean) { this.step = -this.step; this.shot(`foot.${clamp(Math.round(surface) || 0, 0, 4)}.${run ? 1 : 0}`, rnd(.8, 1), rnd(.93, 1.08), this.step * .13); }
+  /** One footfall, or one swimming stroke. How loud, how high and how bright was decided by whoever moved the foot. */
+  tread(t: Tread) {
+    const pan = t.side * (t.part === 'stroke' ? .3 : .13), s = clamp(Math.round(t.surf) || 0, 0, 4); if (t.part === 'stroke') { this.shot('swim', t.loud, t.pitch, pan, t.cut); return; }
+    this.shot(`foot.${s}.${t.part === 'toe' ? 'toe' : 'heel'}`, t.loud, t.pitch, pan, t.cut); if (t.part === 'land') this.shot('foot.land', t.loud, t.pitch, 0, t.cut); if (t.wet > .25 && s !== 4 && t.part !== 'toe') this.shot('foot.4.toe', t.loud * t.wet * .45, t.pitch, pan, t.cut * .7);
+  }
   jump() { this.shot('jump', .8, rnd(.95, 1.06)); }
-  swim() { this.step = -this.step; this.shot('swim', rnd(.7, .9), rnd(.92, 1.08), this.step * .22); }
 
   // ------------------------------------------------------------------ held sounds
   /** Call every frame with how loud and how fast; zero lets it go. */

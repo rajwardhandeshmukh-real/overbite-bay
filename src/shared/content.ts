@@ -1,9 +1,9 @@
 // Every name, number and line of dialogue in the game. Plain data, shared by host and clients.
-export const GAME = 'Overbite Bay', GAME_VERSION = '2.3.0', PROTOCOL = 24;
+export const GAME = 'Overbite Bay', GAME_VERSION = '2.4.0', PROTOCOL = 25;
 export const MAX_PLAYERS = 4, TICK = 60, DT = 1 / TICK, GRAV = 18, SEA = 0;
 
 export const BT = { jump: 1, sprint: 2, grab: 4, use: 8, aim: 16, emote: 32, reload: 64 } as const;
-export const PF = { fallen: 1, aiming: 2, using: 4, sprint: 8, ground: 16, swim: 32, reload: 64, emote: 128, burning: 256, away: 512, shocked: 1024, buff: 2048 } as const;
+export const PF = { fallen: 1, aiming: 2, using: 4, sprint: 8, ground: 16, swim: 32, reload: 64, emote: 128, burning: 256, away: 512, shocked: 1024, buff: 2048, /** In deep water, or not yet out of it: both hands are for swimming. */ wet: 4096 } as const;
 export const EK = { fish: 1, prop: 2, proj: 3 } as const;
 export const EF = { held: 1, dead: 2, gilded: 4, shock: 8, burning: 16, angry: 32, puffed: 64, wet: 128 } as const;
 export const FS = { none: 0, charge: 1, fly: 2, wait: 3, bite: 4, fight: 5 } as const;

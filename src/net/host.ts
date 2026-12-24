@@ -76,7 +76,7 @@ export class GameHost {
     for (const c of this.conns) {
       const p = c.player; if (!p || (!c.local && !net) || !c.link.ready()) continue;
       shared ??= { tick: w.tick, players: w.players.map(q => w.playerSnap(q)), ents: w.ents.map(e => w.entSnap(e)), shoals: w.shoalSnaps(), boss: w.boss?.snap() ?? null };
-      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, ammo: p.ammo, reload: p.reloadT > 0 ? 1 - p.reloadT / (WEAPONS[p.slot - 1]?.reload || 1) : 0, fizz: p.fizzT / WEAPONS[W.fizz]!.reload } }), false);
+      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, ammo: p.ammo, seated: p.seated, ready: p.ready, reload: p.reloadT, from: p.from, fizz: p.fizzT / WEAPONS[W.fizz]!.reload } }), false);
     }
   }
 }

@@ -131,8 +131,11 @@ export function buildLevel(isle: number): Level {
 }
 const cell = (v: number) => clamp(Math.floor((v + HALF) / 8), 0, 19);
 export const near = (L: Level, x: number, z: number): Prim[] => L.cells[cell(z) * 20 + cell(x)]!;
-/** What is underfoot, for footsteps and dust. */
-export function matAt(L: Level, x: number, z: number, y: number): number { for (const p of near(L, x, z)) if (Math.abs(p.y + p.hy - y) < .2 && Math.hypot(p.x - x, p.z - z) < Math.hypot(p.hx, p.hz) + .1) return p.mat; if (y < .12) return MAT.water; return soil(L, x, z); }
+/** Straight down from the sole of a foot: what it stands on, and how wet that is. `t` is the clock of the waves. */
+export function underfoot(L: Level, x: number, z: number, y: number, t = 0): { surf: number; wet: number } {
+  const g = groundAt(L, x, z); let top = g, mat = -1; for (const p of near(L, x, z)) { const h = p.y + p.hy; if (p.who !== undefined || h > y + .35 || h <= top) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw), X = x - p.x, Z = z - p.z; if (p.k === 'cyl' ? Math.hypot(X, Z) < p.hx + .04 : Math.abs(c * X - n * Z) < p.hx + .04 && Math.abs(n * X + c * Z) < p.hz + .04) { top = h; mat = p.mat; } }
+  if (waveAt(L.isle, x, z, t, g) - top > .04) return { surf: MAT.water, wet: 1 }; const surf = mat < 0 ? soil(L, x, z) : mat === MAT.metal ? MAT.rock : mat; return { surf, wet: clamp((1.15 - top) / .75, 0, 1) };
+}
 const soil = (L: Level, x: number, z: number): number => L.isle === 0 ? grassy(L, x, z) > .5 ? 1 : 0 : L.isle === 1 ? 1 : 3;
 /** What a bullet or a swing that stopped here ran into. */
 export function stuffAt(L: Level, x: number, y: number, z: number): number { for (const p of near(L, x, z)) { if (p.who !== undefined || Math.abs(y - p.y) > p.hy + .08) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw), X = x - p.x, Z = z - p.z; if (p.k === 'cyl' ? Math.hypot(X, Z) < p.hx + .08 : Math.abs(c * X - n * Z) < p.hx + .08 && Math.abs(n * X + c * Z) < p.hz + .08) return p.mat; } return soil(L, x, z); }

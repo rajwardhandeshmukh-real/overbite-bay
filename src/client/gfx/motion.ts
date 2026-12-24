@@ -13,7 +13,7 @@ export class Spring {
 /** An eight lying on its side. One lap is two footsteps. */
 export const eight = (ph: number): [number, number] => [Math.sin(ph), Math.sin(ph * 2) * .5];
 /** Walking distance into steps. Pictures and footstep sounds both follow this one clock. */
-export class Gait { ph = Math.PI / 2; /** True on the frame a foot lands: the bottom of the eight. */ walk(d: number, fast: boolean): boolean { const n = (p: number) => Math.floor((p - Math.PI * .75) / Math.PI), a = n(this.ph); this.ph += d / (fast ? 2.5 : 1.9) * Math.PI; const fell = n(this.ph) > a; if (this.ph > TAU * 50) this.ph -= TAU * 50; return fell; } }
+export class Gait { ph = Math.PI / 2; /** True on the frame a foot lands: the bottom of the eight. */ walk(d: number, fast: boolean | number): boolean { const n = (p: number) => Math.floor((p - Math.PI * .75) / Math.PI), a = n(this.ph); this.ph += d / (1.9 + .6 * Number(fast)) * Math.PI; const fell = n(this.ph) > a; if (this.ph > TAU * 50) this.ph -= TAU * 50; return fell; } }
 
 export interface Moving { /** Where in the walk. */ ph: number; /** 0 standing, 1 walking, 1.5 running. */ pace: number; ground: boolean; vy: number; /** How fast you look round, to the left and up, radians a second. */ turn: number; tilt: number; /** Speed to the right. */ side: number; /** 1 while aiming. */ steady: number }
 /** Per item: how far back, how much up and how much roll one shot gives it. */

@@ -7,7 +7,8 @@ import { aimed, atGrill, canHold, headAt, nearestOn, PROPS, touch } from '../sha
 import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
 import { fishThink, newFish, type FishState } from './fish.ts';
-import { weaponTick } from './weapons.ts';
+import { reloadTick, stopReload, weaponTick } from './weapons.ts';
+import type { Plan, Works } from '../shared/reload.ts';
 import { toMask, worth } from '../shared/tricks.ts';
 import { badges, type Blow, type Shot } from './tricks.ts';
 import { fishingTick, resetFishing, type Fishing } from './fishing.ts';
@@ -20,7 +21,7 @@ export interface Ent {
 }
 export interface Player {
   id: number; look: Look; online: boolean; mv: MoveState; queue: Input[]; lastSeq: number; budget: number; silent: number; prev: number; yaw: number; pitch: number; slot: number; rod: number; lure: number; lag: number;
-  hp: number; hurtT: number; downT: number; reviveT: number; carry: number; charge: number; cd: number; ammo: number[]; reloadT: number; fizzT: number; heat: number; using: boolean; aiming: boolean; emote: number; burn: number; shock: number; buff: number; spin: number; spinT: number; /** Ticks: a full turn counts until then, when you began to aim, your last kill, and how many in a row. */ spunT: number; aimT: number; sighted: boolean; runT: number; run: number;
+  hp: number; hurtT: number; downT: number; reviveT: number; carry: number; charge: number; cd: number; ammo: number[]; /** Is the magazine in, and is the gun shut with one in the chamber? */ seated: boolean[]; ready: boolean[]; /** Seconds into a reload, 0 without one. What is still to do, and how the gun was when it began. */ reloadT: number; plan: Plan | null; from: Works; fizzT: number; heat: number; using: boolean; aiming: boolean; emote: number; burn: number; shock: number; buff: number; spin: number; spinT: number; /** Ticks: a full turn counts until then, when you began to aim, your last kill, and how many in a row. */ spunT: number; aimT: number; sighted: boolean; runT: number; run: number;
   fishing: Fishing; body: RAPIER.RigidBody; stats: { caught: number; kills: number; best: number; downs: number; earned: number }; hitT: number;
 }
 export interface Shoal { sp: number; x: number; z: number; dir: number; t: number; claimed: number }
@@ -54,7 +55,7 @@ export class World {
   // ------------------------------------------------------------ players
   addPlayer(id: number, look: Look): Player {
     const body = this.phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, 3, 0)); this.phys.createCollider(RAPIER.ColliderDesc.capsule(P_HEIGHT / 2 - P_RADIUS, P_RADIUS).setCollisionGroups(GR_PLAYER).setFriction(.2), body);
-    const p: Player = { id, look, online: true, mv: newMove(0, 0, 0), queue: [], lastSeq: 0, budget: 0, silent: 0, prev: 0, yaw: 0, pitch: 0, slot: 0, rod: 0, lure: 0, lag: 0, hp: 100, hurtT: 0, downT: 0, reviveT: 0, carry: 0, charge: 0, cd: 0, ammo: WEAPONS.map(w => w.mag), reloadT: 0, fizzT: 0, heat: 0, using: false, aiming: false, emote: 0, burn: 0, shock: 0, buff: 0, spin: 0, spinT: 0, spunT: -1, aimT: -999, sighted: false, runT: -999, run: 0, fishing: { st: 0 } as Fishing, body, stats: { caught: 0, kills: 0, best: 0, downs: 0, earned: 0 }, hitT: 0 };
+    const p: Player = { id, look, online: true, mv: newMove(0, 0, 0), queue: [], lastSeq: 0, budget: 0, silent: 0, prev: 0, yaw: 0, pitch: 0, slot: 0, rod: 0, lure: 0, lag: 0, hp: 100, hurtT: 0, downT: 0, reviveT: 0, carry: 0, charge: 0, cd: 0, ammo: WEAPONS.map(w => w.mag), seated: WEAPONS.map(() => true), ready: WEAPONS.map(() => true), reloadT: 0, plan: null, from: { rounds: 0, seated: true, ready: true }, fizzT: 0, heat: 0, using: false, aiming: false, emote: 0, burn: 0, shock: 0, buff: 0, spin: 0, spinT: 0, spunT: -1, aimT: -999, sighted: false, runT: -999, run: 0, fishing: { st: 0 } as Fishing, body, stats: { caught: 0, kills: 0, best: 0, downs: 0, earned: 0 }, hitT: 0 };
     resetFishing(p); this.players.push(p); this.players.sort((a, b) => a.id - b.id); this.place(p); return p;
   }
   removePlayer(id: number) { const p = this.players.find(q => q.id === id); if (!p) return; this.drop(p); this.phys.removeRigidBody(p.body); this.players = this.players.filter(q => q !== p); }
@@ -206,17 +207,29 @@ export class World {
     const L = this.level, down = i.buttons & ~p.prev, up = p.prev & ~i.buttons; p.prev = i.buttons; p.lag = clamp((this.tick - i.vt) & 0xffff, 0, 0x7fff) > 60 ? 0 : (this.tick - i.vt) & 0xffff; const dy = wrapAngle(i.yaw - p.yaw); p.spin = p.spinT > 0 && Math.sign(dy || p.spin) === Math.sign(p.spin || dy) ? p.spin + dy : Math.abs(dy) > .01 ? dy : p.spin * .9; p.spinT = Math.abs(dy) > .012 ? .35 : p.spinT - DT; if (p.spinT <= 0) p.spin = 0; if (Math.abs(p.spin) > TRICK.spin) p.spunT = this.tick + TRICK.spun * TICK;
     p.yaw = i.yaw; p.pitch = i.pitch; p.using = p.aiming = false; const M = p.mv; M.mul = p.buff > 0 ? 1.12 : 1; if (p.shock > 0) M.mul *= .25; const wasAir = !M.ground && !M.swim, vy = M.vy, wasSwim = M.swim;
     if (p.downT > 0) { stepMove(M, { ...i, buttons: 0, mx: 0, mz: 0 }, L); return; }
-    const slot = i.slot === 0 || (i.slot <= WEAPONS.length && this.owned[i.slot - 1]) ? i.slot : p.slot; if (slot !== p.slot && !p.carry) { p.slot = slot; p.charge = 0; p.cd = Math.max(p.cd, .16); p.reloadT = 0; if (p.fishing.st !== FS.fight) resetFishing(p); }
-    if (M.swim && p.slot === 0 && p.fishing.st) resetFishing(p);
+    if (M.wet) { this.afloat(p, down, i.buttons); this.move(p, i, wasAir, vy, wasSwim); return; }
+    const slot = i.slot === 0 || (i.slot <= WEAPONS.length && this.owned[i.slot - 1]) ? i.slot : p.slot; if (slot !== p.slot && !p.carry) { p.slot = slot; p.charge = 0; p.cd = Math.max(p.cd, .16); stopReload(p); if (p.fishing.st !== FS.fight) resetFishing(p); }
     if (down & BT.emote) { p.emote = 1.4; this.fx(FX.wave, M.x, M.y + 1.6, M.z, p.id); }
     if (p.carry) { this.carryTick(p); const e = this.find(p.carry); if (e) { if (e.kind === EK.prop && e.sub === PROP.steak && down & BT.use) { this.fx(FX.eat, M.x, M.y + 1.2, M.z, p.id); this.remove(e); p.hp = 100; p.buff = 90; p.cd = .4; this.onCook(p.id); } else { if (i.buttons & BT.use) p.charge = Math.min(1, p.charge + DT / .7); if (up & BT.use && p.charge > 0) { this.toss(p, p.charge); p.charge = 0; p.cd = .3; } else if (down & BT.grab && !this.ontoGrill(p, e)) this.drop(p); } } }
     else {
       if (down & BT.grab) this.interact(p); else if (i.buttons & BT.grab) this.helpUp(p);
       if (p.slot === 0) fishingTick(this, p, (i.buttons & BT.use) !== 0, (down & BT.use) !== 0, (up & BT.use) !== 0); else { if (p.fishing.st) resetFishing(p); weaponTick(this, p, i.buttons, down, up); }
     }
-    stepMove(M, i, L); if (this.boss) bossSolid(this.boss, M); if (M.swim && !wasSwim && wasAir && vy < -3) this.fx(FX.splash, M.x, 0, M.z, vy < -9 ? 2 : 1); if (M.ground && wasAir && vy < -19) this.hurt(p, (-vy - 18) * 3.2);
+    this.move(p, i, wasAir, vy, wasSwim);
+  }
+  private move(p: Player, i: Input, wasAir: boolean, vy: number, wasSwim: boolean) {
+    const L = this.level, M = p.mv; stepMove(M, i, L); if (this.boss) bossSolid(this.boss, M); if (M.swim && !wasSwim && wasAir && vy < -3) this.fx(FX.splash, M.x, 0, M.z, vy < -9 ? 2 : 1); if (M.ground && wasAir && vy < -19) this.hurt(p, (-vy - 18) * 3.2);
     for (const l of L.lava) if (Math.hypot(M.x - l.x, M.z - l.z) < l.r && M.y < l.y + .45) { if (this.hurt(p, 16, 0, 10, 0)) p.burn = 2; }
   }
+  /** Swimming takes both hands. What you carried floats off, what you held is put away and stays the same until you are ashore, and the only thing left to do with your hands is to push. */
+  private afloat(p: Player, down: number, buttons: number) {
+    if (p.carry) this.drop(p); p.charge = 0; p.sighted = false; stopReload(p); if (p.fishing.st) resetFishing(p); if (down & BT.emote) { p.emote = 1.4; this.fx(FX.wave, p.mv.x, p.mv.y + 1.6, p.mv.z, p.id); }
+    if (down & BT.grab) { const t = this.aim(p); if (t?.e) this.push(p, t.e); else if (!t) { const f = this.close(p); if (f) this.push(p, f); else this.interact(p); } else this.interact(p); } else if (buttons & BT.grab) this.helpUp(p);
+  }
+  /** A live fish within a kick of you, in front. */
+  private close(p: Player): Ent | null { const d = lookDir(p.yaw, 0); let b: Ent | null = null, bd = 1.7; for (const e of this.ents) if (e.kind === EK.fish && !this.dead(e) && e.body) { const c = nearestOn(e, e, p.mv), x = c.x - p.mv.x, z = c.z - p.mv.z, l = Math.hypot(x, z) - e.r; if (l < bd && Math.abs(e.y - p.mv.y - 1) < 2 && (x * d.x + z * d.z) / (Math.hypot(x, z) || 1) > .4) { bd = l; b = e; } } return b; }
+  /** A two-handed shove. It does no harm, but whatever it was has to start again. */
+  private push(p: Player, e: Ent) { if (!e.body || p.cd > 0) return; p.cd = .45; const d = lookDir(p.yaw, 0), v = clamp(9.5 - e.mass * .05, 3.5, 9); this.vel(e, d.x * v, 1.6, d.z * v, true); if (e.fish && !this.dead(e)) { e.fish.leap = null; e.fish.sea = 0; e.fish.cool = Math.max(e.fish.cool, 1.4); this.solid(e, 'all'); } else e.owner = p.id; this.fx(FX.splash, e.x, 0, e.z, 1); }
   private helpUp(p: Player) { for (const q of this.players) if (q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6) { q.reviveT += DT; q.downT += DT; if (q.reviveT > 1.6) this.revive(q, p.id); return; } }
   interact(p: Player) {
     if (this.players.some(q => q !== p && q.online && q.downT > 0 && dist(q.mv, p.mv) < 2.6)) return; const t = this.aim(p); if (t?.e) { this.grab(p, t.e); if (p.fishing.st) resetFishing(p); } else if (t) this.onUse(t.spot!.id, p);
@@ -226,7 +239,7 @@ export class World {
       if (!p.online) continue; p.budget = Math.min(14, p.budget + 1); let n = p.queue.length > 5 ? 3 : p.queue.length > 2 ? 2 : 1; p.silent = p.queue.length ? 0 : p.silent + 1;
       while (n-- > 0 && p.queue.length && p.budget >= 1) { const i = p.queue.shift()!; p.budget--; p.lastSeq = i.seq; this.playerStep(p, i); } if (p.silent > 12) stepMove(p.mv, { seq: 0, buttons: 0, mx: 0, mz: 0, yaw: p.yaw, pitch: 0, slot: 0, vt: 0 }, this.level);
       if (Math.abs(p.mv.t - this.time) > .25) p.mv.t = this.time; p.cd = Math.max(0, p.cd - DT); p.hurtT = Math.max(0, p.hurtT - DT); p.emote = Math.max(0, p.emote - DT); p.heat = Math.max(0, p.heat - DT * 2.2); p.buff = Math.max(0, p.buff - DT); p.shock = Math.max(0, p.shock - DT); p.hitT = Math.max(0, p.hitT - DT);
-      if (p.reloadT > 0 && (p.reloadT -= DT) <= 0) { p.reloadT = 0; p.ammo[p.slot - 1] = WEAPONS[p.slot - 1]?.mag ?? 0; } if (p.ammo[W.fizz]! < WEAPONS[W.fizz]!.mag && (p.fizzT += DT) >= WEAPONS[W.fizz]!.reload) { p.fizzT = 0; p.ammo[W.fizz]!++; }
+      reloadTick(this, p); if (p.ammo[W.fizz]! < WEAPONS[W.fizz]!.mag && (p.fizzT += DT) >= WEAPONS[W.fizz]!.reload) { p.fizzT = 0; p.ammo[W.fizz]!++; }
       if (p.burn > 0) { p.burn -= DT; if (p.mv.swim) p.burn = 0; p.hp -= 6 * DT; if (p.hp <= 0) { p.hp = .1; p.hurtT = 0; this.hurt(p, 2); } } if (p.hitT <= 0 && p.hp < 100 && p.downT <= 0) p.hp = Math.min(100, p.hp + 9 * DT);
       if (p.downT > 0 && (p.downT -= DT) <= 0) { this.place(p); this.fx(FX.respawn, p.mv.x, p.mv.y, p.mv.z, p.id); } p.body.setNextKinematicTranslation({ x: p.mv.x, y: p.mv.y + (p.downT > 0 ? -2 : P_HEIGHT / 2), z: p.mv.z });
     }
@@ -303,7 +316,7 @@ export class World {
 
   // ------------------------------------------------------------ what everyone gets told
   playerSnap(p: Player): PSnap {
-    const f = p.fishing, M = p.mv, F = PF; return { id: p.id, flags: (p.downT > 0 ? F.fallen : 0) | (p.aiming ? F.aiming : 0) | (p.using ? F.using : 0) | (p.prev & BT.sprint && Math.hypot(M.vx, M.vz) > 5.5 ? F.sprint : 0) | (M.ground ? F.ground : 0) | (M.swim ? F.swim : 0) | (p.reloadT > 0 ? F.reload : 0) | (p.emote > 0 ? F.emote : 0) | (p.burn > 0 ? F.burning : 0) | (p.online ? 0 : F.away) | (p.shock > 0 ? F.shocked : 0) | (p.buff > 0 ? F.buff : 0), x: M.x, y: M.y, z: M.z, yaw: p.yaw, pitch: p.pitch, item: p.slot, hp: p.hp / 100, charge: p.charge, fs: f.st, hx: f.x, hy: f.y, hz: f.z, held: p.carry, tension: f.tension, prog: f.st === FS.fight ? clamp(1 - f.dist / f.dist0, 0, 1) : p.downT > 0 ? clamp(p.reviveT / 1.6, 0, 1) : 0 };
+    const f = p.fishing, M = p.mv, F = PF; return { id: p.id, flags: (p.downT > 0 ? F.fallen : 0) | (p.aiming ? F.aiming : 0) | (p.using ? F.using : 0) | (p.prev & BT.sprint && Math.hypot(M.vx, M.vz) > 5.5 ? F.sprint : 0) | (M.ground ? F.ground : 0) | (M.swim ? F.swim : 0) | (M.wet ? F.wet : 0) | (p.reloadT > 0 ? F.reload : 0) | (p.emote > 0 ? F.emote : 0) | (p.burn > 0 ? F.burning : 0) | (p.online ? 0 : F.away) | (p.shock > 0 ? F.shocked : 0) | (p.buff > 0 ? F.buff : 0), x: M.x, y: M.y, z: M.z, yaw: p.yaw, pitch: p.pitch, item: p.slot, hp: p.hp / 100, charge: p.charge, fs: f.st, hx: f.x, hy: f.y, hz: f.z, held: p.carry, tension: f.tension, prog: f.st === FS.fight ? clamp(1 - f.dist / f.dist0, 0, 1) : p.downT > 0 ? clamp(p.reviveT / 1.6, 0, 1) : 0 };
   }
   entSnap(e: Ent): ESnap { return { id: e.id, kind: e.kind, sub: e.sub, flags: e.flags | (e.wet > 0 ? EF.wet : 0), size: e.size, hp: e.max > 0 ? clamp(e.hp / e.max, 0, 1) : 0, bx: e.bx, by: e.by, x: e.x, y: e.y, z: e.z, q: e.q }; }
 }

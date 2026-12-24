@@ -7,10 +7,10 @@ import { EDGE, groundAt, near, slopeAt, waveAt, type Level, type Prim } from './
 /** mz is -1 for forward, +1 for back. `vt` is the moment (host tick, low 16 bits) the player was looking at. */
 export interface Input { seq: number; buttons: number; mx: number; mz: number; yaw: number; pitch: number; slot: number; vt: number }
 export interface MoveState {
-  x: number; y: number; z: number; vx: number; vy: number; vz: number; ground: boolean; swim: boolean; held: number;
+  x: number; y: number; z: number; vx: number; vy: number; vz: number; ground: boolean; swim: boolean; /** Swimming, or not yet standing on something with the water below your waist. Nothing can be held. */ wet: boolean; held: number;
   coyote: number; jumpBuf: number; stumble: number; mul: number; air: number; t: number;
 }
-export const newMove = (x: number, y: number, z: number): MoveState => ({ x, y, z, vx: 0, vy: 0, vz: 0, ground: false, swim: false, held: 0, coyote: 0, jumpBuf: 0, stumble: 0, mul: 1, air: 0, t: 0 });
+export const newMove = (x: number, y: number, z: number): MoveState => ({ x, y, z, vx: 0, vy: 0, vz: 0, ground: false, swim: false, wet: false, held: 0, coyote: 0, jumpBuf: 0, stumble: 0, mul: 1, air: 0, t: 0 });
 export const P_RADIUS = .35, P_HEIGHT = 1.98, EYE = 1.82, STEP = .48;
 const WALK = 5, RUN = 8, JUMP = 7, STEEP = 1.15;
 
@@ -59,5 +59,5 @@ export function stepMove(m: MoveState, inp: Input, L: Level): void {
   const oldY = m.y; m.y += m.vy * dt; const g1 = groundAt(L, m.x, m.z);
   if (m.vy > 0) { for (const p of near(L, m.x, m.z)) { const bot = p.y - p.hy; if (bot >= oldY + P_HEIGHT - .06 && bot < m.y + P_HEIGHT && pushOut(p, m.x, m.z, P_RADIUS * .8)) { m.y = bot - P_HEIGHT; m.vy = 0; } } if (m.y < g1) m.y = g1; m.ground = false; }
   else { const f = floorAt(L, m.x, m.z, P_RADIUS * .7, oldY + (m.ground || m.swim ? STEP : .14)); if (m.y <= f || (m.ground && m.y - f < .42 && m.vy > -4)) { m.y = f; m.vy = 0; m.ground = true; } else m.ground = false; }
-  m.air = m.ground || m.swim ? 0 : m.air + dt;
+  m.air = m.ground || m.swim ? 0 : m.air + dt; if (m.swim) m.wet = true; else if (m.wet && m.ground && waveAt(L.isle, m.x, m.z, m.t, g1) - m.y < .95) m.wet = false;
 }

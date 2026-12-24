@@ -66,15 +66,21 @@ S('ui.tip', 1, .4, r => { const x = B(.7); air(x, 0, .16, .45, u => 1400 + 2600 
 S('ui.award', 1, .62, r => { const x = B(2.2); thud(x, 0, 90, .7, .1, r); modes(x, .01, 620, METAL, .3, r); tune(x, 'brass', [[.12, 67, .13], [.26, 71, .13], [.4, 74, .13], [.54, 79, .55]], .55); tune(x, 'glock', [[.12, 79, .2], [.26, 83, .2], [.4, 86, .2], [.54, 91, .8], [.68, 95, .7], [.82, 98, .7]], .4); for (const n of [67, 71, 74]) add(x, note('brass', n, .55, .7), .24, .54); add(x, DRUM.crash!(.45, r).l, .35, .54); return x; });
 S('ui.quest', 1, .5, r => { const x = B(1.3); air(x, 0, .3, .35, u => 2600 + 1800 * sin(u * 20), .8, u => sin(PI * u) * (.5 + .5 * sin(u * 60)), r); return tune(x, 'glock', [[.06, 79, .3], [.16, 84, .3], [.26, 83, .3], [.36, 86, .6]], .7); });
 
-// feet: heel, then the ground answering
-const step = (kind: number, run: boolean): Make => r => { const v = run ? 1 : .72, x = B(run ? .22 : .2), h = run ? .035 : .055;
-  if (kind === 0) { air(x, 0, .1, .8 * v, u => 1700 - 900 * u, .7, u => bell(u, .15, .3), r); air(x, h, .13, .7 * v, u => 2600 - 1300 * u, .6, u => bell(u, .3, .3) * (.7 + .3 * sin(u * 70)), r); thud(x, 0, 78, .35 * v, .07, r); }
-  else if (kind === 1) { thud(x, 0, 92, .4 * v, .07, r); for (let i = 0; i < 9; i++) click(x, r.r(0, .12), r.r(2600, 5600), .28 * v * r.r(.3, 1), r, .008); air(x, .01, .14, .45 * v, u => 3600 - 1500 * u, .7, u => bell(u, .2, .3), r); }
-  else if (kind === 2) { modes(x, 0, 168 * r.r(.92, 1.08), BOX, .9 * v, r); click(x, 0, 1400, .5 * v, r); modes(x, h, 236 * r.r(.92, 1.08), BOX, .5 * v, r); }
-  else if (kind === 3) { modes(x, 0, 720 * r.r(.88, 1.12), STONE, .5 * v, r); click(x, 0, 2700, .6 * v, r, .008); thud(x, 0, 105, .4 * v, .05, r); for (let i = 0; i < 5; i++) click(x, h + r.r(0, .08), r.r(3000, 6000), .16 * v, r, .005); }
-  else { air(x, 0, .16, .7 * v, u => 1300 + 1500 * sin(PI * u), .6, u => sin(PI * u) ** 1.3, r); water(x, .02, .12, 9, 500, 2200, .4 * v, r); thud(x, 0, 90, .25 * v, .06, r); }
+// Feet, in two halves: the heel coming down, and the toe leaving the ground. Six of each for every kind of ground, because you hear nothing else as often.
+const heel = (kind: number): Make => (r, k) => { const x = B(.17), odd = (k % 3 - 1) * .06;
+  if (kind === 0) { thud(x, 0, 74 * (1 + odd), .75, .055, r); air(x, 0, .06, .7, u => 1500 - 800 * u, .7, u => bell(u, .06, .3), r); for (let i = 0; i < 14; i++) click(x, r.r(.004, .075), r.r(1300, 3400), .11 * r.r(.3, 1), r, .003); }
+  else if (kind === 1) { thud(x, 0, 88 * (1 + odd), .7, .06, r); air(x, 0, .07, .34, u => 2100 - 900 * u, .8, u => bell(u, .08, .3), r); for (let i = 0; i < 6; i++) click(x, r.r(0, .06), r.r(2200, 4800), .24 * r.r(.3, 1), r, .006); }
+  else if (kind === 2) { modes(x, 0, 158 * (1 + odd) * r.r(.96, 1.04), BOX, 1, r); modes(x, .001, 430 * r.r(.9, 1.1), WOOD, .35, r); click(x, 0, 1300, .55, r, .006); if (k === 4) { const o = floor(.03 * SR); let p = 0; for (let i = 0; i < SR * .11; i++) { const u = i / (SR * .11); p += (310 + 120 * u + 26 * sin(u * 34)) / SR; x[o + i]! += (p % 1 * 2 - 1) * .055 * sin(PI * u) ** 2; } } /* one plank in six complains */ }
+  else if (kind === 3) { modes(x, 0, 690 * (1 + odd) * r.r(.94, 1.06), STONE, .55, r); click(x, 0, 2500, .6, r, .006); thud(x, 0, 112, .5, .04, r); modes(x, .009 * r.r(.7, 1.4), 1130, STONE, .2, r); }
+  else { thud(x, 0, 96, .35, .05, r); air(x, 0, .1, .85, u => 900 + 1700 * sin(PI * u), .6, u => bell(u, .1, .3), r); water(x, .012, .1, 9, 480, 1900, .36, r); }
   return x; };
-['sand', 'grass', 'wood', 'rock', 'water'].forEach((n, k) => { S(`foot.${k}.0`, 4, .16, step(k, false)); S(`foot.${k}.1`, 4, .23, step(k, true)); void n; });
+const toe = (kind: number): Make => (r, k) => { const d = .13 + (k % 3) * .014, x = B(d + .05), grit = (n: number, lo: number, hi: number, a: number) => { for (let i = 0; i < n; i++) click(x, d * (.1 + .8 * r.next()), r.r(lo, hi), a * r.r(.25, 1), r, .003); };
+  if (kind === 0) { air(x, 0, d, .8, u => 2500 - 1200 * u, .6, u => sin(PI * u ** .7) * (.75 + .25 * sin(u * 60 + k)), r); grit(16, 1800, 5200, .1); } else if (kind === 1) { air(x, 0, d, .7, u => 4200 - 1700 * u, .7, u => sin(PI * u ** .8) * (.7 + .3 * sin(u * 44 + k * 2)), r); grit(7, 2800, 5600, .22); }
+  else if (kind === 2) { air(x, 0, d, .55, u => 1500 + 500 * u, .8, u => sin(PI * u ** .8), r); modes(x, d * .7, 262 * r.r(.93, 1.07), BOX, .3, r); grit(5, 1500, 3300, .14); } else if (kind === 3) { air(x, 0, d * .9, .45, u => 3300 - 700 * u, .7, u => sin(PI * u) * (.6 + .4 * sin(u * 90 + k)), r); grit(11, 2400, 6000, .24); }
+  else { air(x, 0, d, .5, u => 1300 + 1500 * u, .6, u => sin(PI * u) ** 1.4, r); water(x, .01, d, 10, 700, 2600, .5, r); }
+  return x; };
+for (let k = 0; k < 5; k++) { S(`foot.${k}.heel`, 6, .25, heel(k)); S(`foot.${k}.toe`, 6, .2, toe(k)); }
+S('foot.land', 3, .4, r => { const x = B(.24); thud(x, 0, 62 * r.r(.94, 1.06), 1, .1, r); thud(x, .021 * r.r(.7, 1.4), 71, .7, .08, r); air(x, .01, .12, .3, u => 900 - 400 * u, .7, u => bell(u, .1, .3), r); return x; });
 S('jump', 3, .34, r => { const x = B(.26); air(x, 0, .14, .6, u => 700 + 1700 * u, 1, u => sin(PI * u), r); glide(x, 190 * r.r(.95, 1.06), 390, .06, .4, .17, .01, .012); return x; });
 S('swim', 3, .4, r => { const x = B(.62); air(x, 0, .5, .9, u => 380 + 900 * sin(PI * u), .8, u => sin(PI * u) ** 1.6, r); water(x, .08, .4, 16, 320, 1500, .4, r); return x; });
 

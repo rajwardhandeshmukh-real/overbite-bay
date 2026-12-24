@@ -3,7 +3,7 @@ import { Pace, tooSlow } from './pace.ts';
 import * as THREE from 'three';
 import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, W } from '../shared/content.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
-import { buildLevel, groundAt, matAt } from '../shared/terrain.ts';
+import { buildLevel, groundAt } from '../shared/terrain.ts';
 import { Lesson } from './lesson.ts';
 import { Awards } from '../shared/awards.ts';
 import { cleanSave, gearOnJoin, newSave, type SaveData } from '../shared/save.ts';
@@ -43,7 +43,7 @@ const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); private loaded = false; thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];
-  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; lastGear: { room: string; rod: number; lure: number } | null = null; stepD = 0; ground = true; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; awards = new Awards(() => this.save, a => { this.hud.award(a); void this.store(); }); private v1 = new THREE.Vector3();
+  last = 0; acc = 0; time = 0; lastRaf = 0; phase = 'title'; joinTry = 0; retries = 0; lastGear: { room: string; rod: number; lure: number } | null = null; bot: Bot | null = null; botOn = false; saveTimer = 0; setTimer = 0; stats = { fps: 60, calls: 0, tris: 0, worst: 0, frames: 0, slow: 0 }; private ft: number[] = []; private slowT = 0; private lod = 0; private last2 = 0; private pace = new Pace(); private pausedAt = 0; sessionTok = ''; isle = -1; prevBtn = 0; mute = 0; fov = 80; freeze = 0; shot: ((c: THREE.PerspectiveCamera) => void) | null = null; awards = new Awards(() => this.save, a => { this.hud.award(a); void this.store(); }); private v1 = new THREE.Vector3();
 
   async boot() {
     $('boot').prepend(logo()); const [sv, st, info] = await Promise.all([bridge.loadSave(), bridge.loadSettings(), bridge.info(), document.fonts.load('20px Overbite')]); this.save = sv.data ? cleanSave(sv.data, token()) : firstSave(); this.loaded = true; this.s = cleanSettings(st); this.fullscreen = info.fullscreen; bridge.onFullscreen(on => { this.fullscreen = on; this.menus.refresh(); }); this.sessionTok = this.save.token; await new Promise(r => setTimeout(r, 30));
@@ -137,7 +137,7 @@ class App implements Game {
   simulate(now: number) {
     const dt = Math.min(.25, (now - this.last) / 1000); this.last = now; const c = this.client; if (!c) return; c.update(dt, now); this.acc += dt; let n = 0;
     while (this.acc >= DT && n < 8) {
-      this.acc -= DT; n++; if (!c.level || c.id < 0) continue; let i = this.ctl.take(); if (this.botOn) { this.bot ??= new Bot(c, c.id); i = this.bot.think(); this.ctl.yaw = i.yaw; this.ctl.pitch = i.pitch; this.ctl.slot = i.slot; } if (this.scripted) { const s = this.scripted(i); if (s) i = s; }
+      this.acc -= DT; n++; if (!c.level || c.id < 0) continue; this.ctl.stowed = c.me.wet; let i = this.ctl.take(); if (this.botOn) { this.bot ??= new Bot(c, c.id); i = this.bot.think(); this.ctl.yaw = i.yaw; this.ctl.pitch = i.pitch; this.ctl.slot = i.slot; } if (this.scripted) { const s = this.scripted(i); if (s) i = s; }
       const dn = i.buttons & ~this.prevBtn; this.prevBtn = i.buttons; if (this.hud.talk) { if (dn & (BT.grab | BT.use | BT.jump)) this.hud.next(); this.mute = ACT | BT.jump; i.buttons &= ~this.mute; } else { if (dn & BT.grab && this.hud.reachable) this.wv.hands.do(4); this.mute &= i.buttons; i.buttons &= ~this.mute; } // the press that closes a chat should not also cast
       const wasG = c.me.ground; c.input(i); if (!this.menus.open && wasG && !c.me.ground && c.me.vy > 4) this.snd.jump();
     } if (n >= 8) this.acc = 0; if (this.client === c) this.hostG?.advance(now);
@@ -155,7 +155,7 @@ class App implements Game {
   private sound(c: GameClient, V: View, M: Meta, me: View['players'][number] | undefined, dt: number, menu: boolean) {
     const s = this.snd, e = this.stage.cam.position, L = c.level!, near = (o: { x: number; y: number; z: number }) => Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z), fade = (d: number, r: number) => clamp(1 - d / r, 0, 1) * .6; s.ear = { x: e.x, y: e.y, z: e.z, yaw: this.ctl.yaw }; s.under = !!this.stage.under; const live = V.ents.filter(o => o.kind === EK.fish && !(o.flags & 2) && near(o) < 26).length, f = me?.fs === FS.fight; s.heat = V.boss ? 1 : clamp(live * .4 + (f ? .45 : 0), 0, 1); s.danger = V.boss ? V.boss.phase / 2 : me && me.hp < .3 ? .8 : 0;
     s.loop('sea', clamp(1 - Math.max(0, e.y - 1) / 14, .25, 1) * .5, 1); s.loop('wind', M.isle === 2 ? .3 : .16, 1); s.loop('birds', M.isle === 2 || V.boss ? 0 : .3, 1); let lava = 99, fire = 99, zap = 99; for (const l of L.lava) lava = Math.min(lava, Math.hypot(l.x - e.x, l.z - e.z) - l.r); for (const o of V.ents) { if (o.kind === EK.proj ? o.sub === PROJ.fire : o.flags & 16) fire = Math.min(fire, near(o)); if (o.kind === EK.fish && o.flags & 8) zap = Math.min(zap, near(o)); } s.loop('lava', fade(lava, 14), 1); s.loop('fire', fade(fire, 12), 1); s.loop('zap', fade(zap, 14), 1); s.loop('reel', f ? me!.flags & PF.using ? .6 : .18 : 0, f ? .7 + me!.tension * .8 : 1); s.loop('heartbeat', me && me.hp < .3 && !(me.flags & PF.fallen) ? .7 : 0, 1);
-    if (!me || menu) return; const g = c.me.ground, sp = Math.hypot(c.me.vx, c.me.vz), m = matAt(L, c.me.x, c.me.z, c.me.y), surf = m === 5 ? 3 : m; this.stepD += sp * dt; if (c.me.swim) { if (this.stepD > 2.4) { this.stepD = 0; s.swim(); } } else if (this.wv.fell) s.foot(surf, sp > 6.4); if (g && !this.ground) s.foot(surf, true); this.ground = g;
+    if (!me || menu) return; for (const t of this.wv.treads) s.tread(t);
   }
   /** Watches the frame rate and steps quality down when Automatic is on. */
   private measure(ms: number) { if (ms > 400 || document.hidden) { this.ft = []; return; } this.stats.frames++; this.ft.push(ms); if (ms > 25) this.stats.slow++; if (ms > this.stats.worst) this.stats.worst = ms; if (this.ft.length < 90) return; const avg = this.ft.reduce((a, b) => a + b, 0) / this.ft.length, slow = tooSlow(this.ft); this.stats.fps = 1000 / avg; this.ft = []; if (this.s.quality >= 0 || !this.client) return; this.slowT = slow ? this.slowT + 1 : 0; if (this.slowT >= 2 && this.lod < 6) { this.lod++; this.slowT = 0; this.applyQuality(); } }

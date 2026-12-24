@@ -15,7 +15,7 @@ test('the biggest fish come after you on sloping ground too, and lying there is 
 });
 test('a well-aimed shot at a fish in the water hits it', () => {
   let n = 0, hits = 0; const { w, p, go } = empty(); for (let i = 0; i < 90; i++) {
-    const e = w.spawnFish(sp('Minor Claim'), -8 + i % 5 * 3, -.1, 69 + i % 4 * 3, 1.4); go(.4 + (i % 7) * .13, () => put(w, p, 0, 60)); const hp = e.hp = e.max = 5000, a = aimAt(p.mv, e); Object.assign(p, { slot: W.harpoon + 1, cd: 0, reloadT: 0, lag: 0, ...a }); p.ammo[W.harpoon] = 1; const o = w.eye(p); if (w.ray(o, lookDir(a.yaw, a.pitch), 40).t < Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z)) { w.remove(e); continue; } /* a post is in the way */
+    const e = w.spawnFish(sp('Minor Claim'), -8 + i % 5 * 3, -.1, 69 + i % 4 * 3, 1.4); go(.4 + (i % 7) * .13, () => put(w, p, 0, 60)); const hp = e.hp = e.max = 5000, a = aimAt(p.mv, e); Object.assign(p, { slot: W.harpoon + 1, cd: 0, reloadT: 0, lag: 0, ...a }); p.ammo[W.harpoon] = 1; p.ready[W.harpoon] = true; const o = w.eye(p); if (w.ray(o, lookDir(a.yaw, a.pitch), 40).t < Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z)) { w.remove(e); continue; } /* a post is in the way */
     weaponTick(w, p, BT.use | BT.aim, BT.use, 0); assert.equal(p.ammo[W.harpoon], 0, 'fired'); n++; if (e.hp < hp) hits++; w.remove(e);
   } assert.ok(n >= 30, `${n} shots fired`); assert.ok(hits / n > .93, `${hits} of ${n} hit`);
 });

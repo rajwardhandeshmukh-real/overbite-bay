@@ -3,6 +3,7 @@
 import { FX, HATS, ISLES, LURES, MAX_PLAYERS, NPCS, QUESTS, RODS, SHIRTS, SKINS, SPECIES, STYLES, TIES, WEAPONS } from '../shared/content.ts';
 import { clamp, type Q4 } from '../shared/math.ts';
 import type { Input, MoveState } from '../shared/move.ts';
+import type { Works } from '../shared/reload.ts';
 
 export const MSG = { input: 1, snap: 2 } as const;
 export const MAX_JSON = 24_000, MAX_BIN = 8_000;
@@ -44,11 +45,12 @@ export interface PSnap { id: number; flags: number; x: number; y: number; z: num
 export interface ESnap { id: number; kind: number; sub: number; flags: number; size: number; hp: number; bx: number; by: number; x: number; y: number; z: number; q: Q4 }
 export interface ShoalSnap { sp: number; x: number; z: number; dir: number }
 export interface BossSnap { kind: number; phase: number; atk: number; hp: number; t: number; x: number; y: number; z: number; yaw: number; tx: number; tz: number; aux: number; bolts: number }
-export interface OwnSnap { ack: number; mv: MoveState; ammo: number[]; reload: number; fizz: number }
+export interface OwnSnap { ack: number; mv: MoveState; ammo: number[]; /** Which magazines are in, and which guns are shut with one in the chamber. */ seated: boolean[]; ready: boolean[]; /** Seconds since a reload began, 0 when there is none, and what the gun was like at that moment. */ reload: number; from: Works; fizz: number }
 export interface Snapshot { tick: number; own: OwnSnap | null; players: PSnap[]; ents: ESnap[]; shoals: ShoalSnap[]; boss: BossSnap | null }
 
 const buf = new Uint8Array(MAX_BIN), dv = new DataView(buf.buffer);
 const P = 64; const p16 = (v: number) => Math.round(clamp(v, -500, 500) * P); const u8f = (v: number) => Math.round(clamp(v, 0, 1) * 255);
+const bits = (l: readonly boolean[]) => l.reduce((a, b, i) => a | (b ? 1 << i : 0), 0);
 const MVK = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'coyote', 'jumpBuf', 'stumble', 'mul', 'air', 't'] as const;
 
 function packQuat(q: Q4): number {
@@ -68,8 +70,8 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   const u16 = (v: number) => { dv.setUint16(o, v, true); o += 2; }, i16 = (v: number) => { dv.setInt16(o, v, true); o += 2; }, u32 = (v: number) => { dv.setUint32(o, v, true); o += 4; }, f32 = (v: number) => { dv.setFloat32(o, v, true); o += 4; };
   u8(MSG.snap); u32(s.tick);
   if (s.own) {
-    u8(1); u32(s.own.ack); for (const k of MVK) f32(s.own.mv[k]); u8((s.own.mv.ground ? 1 : 0) | (s.own.mv.held ? 2 : 0) | (s.own.mv.swim ? 4 : 0));
-    for (let i = 0; i < WEAPONS.length; i++) u8(clamp(s.own.ammo[i] ?? 0, 0, 255)); u8(u8f(s.own.reload)); u8(u8f(s.own.fizz));
+    u8(1); u32(s.own.ack); for (const k of MVK) f32(s.own.mv[k]); u8((s.own.mv.ground ? 1 : 0) | (s.own.mv.held ? 2 : 0) | (s.own.mv.swim ? 4 : 0) | (s.own.mv.wet ? 8 : 0));
+    for (let i = 0; i < WEAPONS.length; i++) u8(clamp(s.own.ammo[i] ?? 0, 0, 255)); u8(bits(s.own.seated)); u8(bits(s.own.ready)); u16(Math.round(clamp(s.own.reload, 0, 30) * 1000)); u8(clamp(s.own.from.rounds, 0, 63) | (s.own.from.seated ? 64 : 0) | (s.own.from.ready ? 128 : 0)); u8(u8f(s.own.fizz));
   } else u8(0);
   u8(s.players.length);
   for (const p of s.players) {
@@ -93,8 +95,8 @@ export function decodeSnapshot(b: Uint8Array): Snapshot | null {
     const u32 = () => { const v = d.getUint32(o, true); o += 4; return v; }, f32 = () => { const v = d.getFloat32(o, true); o += 4; if (!Number.isFinite(v)) throw 0; return v; };
     const s: Snapshot = { tick: u32(), own: null, players: [], ents: [], shoals: [], boss: null };
     if (u8()) {
-      const ack = u32(), mv = {} as MoveState; for (const k of MVK) mv[k] = clamp(f32(), -1e6, 1e6); const fl = u8(); mv.ground = (fl & 1) !== 0; mv.held = fl & 2 ? 1 : 0; mv.swim = (fl & 4) !== 0;
-      const ammo = WEAPONS.map(() => u8()); s.own = { ack, mv, ammo, reload: u8() / 255, fizz: u8() / 255 };
+      const ack = u32(), mv = {} as MoveState; for (const k of MVK) mv[k] = clamp(f32(), -1e6, 1e6); const fl = u8(); mv.ground = (fl & 1) !== 0; mv.held = fl & 2 ? 1 : 0; mv.swim = (fl & 4) !== 0; mv.wet = (fl & 8) !== 0;
+      const ammo = WEAPONS.map(() => u8()), a = u8(), r = u8(), reload = u16() / 1000, f = u8(), on = (m: number) => WEAPONS.map((_, i) => (m & 1 << i) !== 0); s.own = { ack, mv, ammo, seated: on(a), ready: on(r), reload, from: { rounds: f & 63, seated: (f & 64) !== 0, ready: (f & 128) !== 0 }, fizz: u8() / 255 };
     }
     const np = u8(); if (np > MAX_PLAYERS) return null;
     for (let i = 0; i < np; i++) {

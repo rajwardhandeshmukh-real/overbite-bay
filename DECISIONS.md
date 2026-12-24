@@ -171,3 +171,11 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **Big things you look over are drawn smaller at arm's length**, so they fill the same part of the picture and still rest in your hands.
 - **The lever is on the left**, where the free hand is. At the machine the belt, the ammunition and whatever you hold get out of the way.
 - **Badges come first.** While they are up, the counter moves over, islanders' names fade and cards wait.
+
+## Hands, water and feet (2.4.0)
+- **Swimming takes both hands.** From the moment you float until you stand in water below your chest, nothing can be held, picked or fired; the computer that runs the game enforces it, not only the screen. What you held comes back when you stand. E still shoves whatever is in your face, so water is a place you can get out of.
+- **Reloading happens in steps, and the ammunition changes on the step, not at the end.** Stop halfway and the gun stays as you left it: magazine out, or a round in but not chambered. The staple gun and the harpoon keep a round in the chamber when you reload early; the flare gun breaks open; the shredder takes shells one at a time and can be interrupted between them.
+- **A footstep is two sounds**, heel and toe, placed by the same clock that moves the camera. What you stand on is measured straight down at every step.
+- **There is no crouching in this game**, so walking slowly and aiming are what make you quiet.
+- **Every sound is made by code**, as you asked at the start, so there are no recordings: six different takes of each half of a step for each of five kinds of ground.
+- **Guns and rods are drawn by the graphics chip from formulas** instead of 4K picture files. A set of 4K pictures for one weapon is about 100 MB of memory; ten of them would break your own limit of 1.2 GB. Formulas stay sharp however close you look and cost no memory.
