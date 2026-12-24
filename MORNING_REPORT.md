@@ -1,6 +1,6 @@
 # Report: Overbite Bay
 
-Version 2.3.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.4.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
 
@@ -12,8 +12,8 @@ Version 2.3.0 is finished and runs on this Mac, alone and online. The Windows ve
 | 3. Footsteps | Rebuilt. Heel and toe are separate sounds, on the exact moment of your stride, with six versions of each for wet sand, rock, planks, shallow water and grass. They follow your speed and never cut each other off |
 | 4. Hands on things | Palms and fingers close round every item without gaps, elbows bend properly, and the trigger finger lies along the frame until you shoot |
 | 5. Inspect with F or I | Guns: tilt, look at the markings, pull the slide back a little to check, turn the muzzle, tap the magazine. Rods: roll the blank in the light, click the reel, tug the line. Shooting, aiming, reloading or swimming breaks it off at once |
-| 6. Reloads | Four guns, each with a short version when one is still in the chamber and a long one from empty. The magazine falls and rattles. The counter changes when the magazine clicks in, and if you stop halfway the gun stays exactly as you left it |
-| 7. Swimming | Everything is put away, no key or wheel brings it back, and your arms swim. On land the same item comes out again, dripping |
+| 6. Reloads | Four guns, each with a short version when one is still in the chamber and a long one from empty. A finger presses the catch, and the empty magazine or case falls and rattles. The counter changes when the magazine clicks in, and if you stop halfway the gun stays exactly as you left it |
+| 7. Swimming | Everything is put away, no key or wheel brings it back, and your arms swim. Water laps at the bottom of the picture and sounds are half muffled. On land the same item comes out again, dripping |
 | 8. Lunch Break | The pause menu is now the lid of the crew's cooler box, with the island out of focus behind it. The sandwich, the can, the tackle box and the receipt are the buttons. The flask steams, the spinner spins, and the receipt shows how the day is going. There is a secret on it too |
 | 9. Slot machine | Chrome, frosted bulbs, reels that overshoot and settle, a lever with weight, rising notes for each reel, a coin fountain with a counting multiplier, and the island goes dark while the last reel turns |
 
@@ -144,6 +144,16 @@ All measured on the finished 2.3.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.4.0:** four reviews with fresh eyes, and my own look at the photos. The ones you would have noticed:
+- Every gun and rod in a friend's hands was nearly black. A setting covered them in soot from end to end. Yours looked right, which is why I found it so late.
+- The flare pistol's empty case usually vanished instead of falling, and a falling magazine jumped 18 cm and had a third of its sides missing.
+- Low sun on the water filled much of the picture with white while you swam.
+- If a room closed while you were swimming, the title music stayed muffled.
+- Stopping a rifle reload near the end made the bolt snap shut and open again.
+- An older one: shots went through the last giant's lamp while he was biting.
+
+All are fixed, and each has its own test now.
+
 **2.3.0:** four reviews with fresh eyes, then a fifth that doubted the first four. They found 27 different things and I fixed them all. The ones you would have noticed: your arms crossed when you looked over a beach ball, your hand grabbed air beside the slot machine's lever, a friend who joined late saw prices that were too low, leaving while the reels turned lost your win, and the badges covered other messages.
 
 **2.2.0:** two reviews with fresh eyes. They found that the shopkeepers stood with their backs to you, that a name could show twice over one head, that long messages could get stuck, and that your briefcase had lost reach when everybody grew. All fixed, each with its own test.
