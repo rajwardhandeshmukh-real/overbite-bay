@@ -112,8 +112,8 @@ class App implements Game {
   }
 
   // ---- commands from the menus
-  lessonOn() { return !this.hud.lesson.done; } skipLesson() { this.hud.lesson.skip(); if (!this.save.hints.includes('lesson')) this.save.hints.push('lesson'); void this.store(); }
-  relearn() { this.save.hints = this.save.hints.filter(h => h !== 'lesson'); this.hud.lesson = new Lesson(false, true); void this.store(); } keyed(t: string) { return this.hud.keyed(t); }
+  lessonOn() { return !this.hud.lesson.done; } skipLesson() { this.hud.lesson.skip(); this.save.hints = [...this.save.hints.filter(h => h !== 'lesson' && h !== 'again'), 'lesson']; void this.store(); }
+  relearn() { this.save.hints = [...this.save.hints.filter(h => h !== 'lesson' && h !== 'again'), 'again']; this.hud.lesson = new Lesson(false, true); void this.store(); } keyed(t: string) { return this.hud.keyed(t); }
   say(m: ClientMsg) { this.client?.say(m); } kick(id: number) { this.hostG?.kick(id); } lock(on: boolean) { this.hostG?.setLocked(on); }
   resume() { if (!this.client) return this.toTitle(); this.menus.hide(); this.ctl.setPlaying(true); this.mute = ACT; }
   pause() { if (!this.client || this.menus.open) return; this.pausedAt = performance.now(); this.snd.ui('back'); this.over('pause'); }
