@@ -74,7 +74,7 @@ let blocker = -1;
 function createWindow(): void {
   const st = loadWindowState();
   win = new BrowserWindow({
-    ...st, minWidth: Math.min(960, st.width), minHeight: Math.min(600, st.height), show: false, title: 'Overbite Bay', backgroundColor: '#17245a',
+    ...st, minWidth: Math.min(960, st.width), minHeight: Math.min(600, st.height), show: false, title: 'Overbite Bay', backgroundColor: '#0d1011',
     autoHideMenuBar: true, fullscreenable: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

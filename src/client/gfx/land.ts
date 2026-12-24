@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { CELL, grassy, groundAt, HALF, N, pathDist, slopeAt, type Level } from '../../shared/terrain.ts';
 import { clamp, fbm, lerp, smoothstep } from '../../shared/math.ts';
-import { blend, Geo, mix, reseed, rgb, rnd, type RGB, shade } from './geo.ts';
+import { faded, blend, Geo, mix, reseed, rgb, rnd, type RGB, shade } from './geo.ts';
 import { bladesWithin, type Turf } from './budget.ts';
 import { depthFor, GLSL_BUMP, GLSL_CAUS, GLSL_GLOW, surf, U } from './mat.ts';
 import { GLSL_H, seaU } from './sea.ts';
@@ -31,7 +31,7 @@ export function makeGround(L: Level): THREE.Mesh[] {
   const B = 4, ix: number[][] = Array.from({ length: B * B }, () => []); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n + i; if (Math.max(L.h[a]!, L.h[a + 1]!, L.h[a + n]!, L.h[a + n + 1]!) < -3.4) continue; ix[Math.floor(j * B / N) * B + Math.floor(i * B / N)]!.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const aP = new THREE.BufferAttribute(pos, 3), aN = new THREE.BufferAttribute(nor, 3), aW = new THREE.BufferAttribute(w, 4); const G = GROUND[I]!, m = new THREE.MeshStandardMaterial({ roughness: 1 }); const abyss = seaU.cDeep.value.clone().multiplyScalar(.6); let pk = 0; for (let k = 0; k < n * n; k++) if (L.h[k]! > L.h[pk]!) pk = k; const peak = new THREE.Vector3((pk % n) * CELL - HALF, L.h[pk]!, Math.floor(pk / n) * CELL - HALF); m.customProgramCacheKey = () => 'ground';
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, { gT: { value: G.tint.map(c => new THREE.Color(c)) }, gL: { value: [...G.lay] }, gS: { value: [...G.s] }, uAlt: { value: new THREE.Color(GRASS[I]!.dry) }, uHot: { value: I === 2 ? 1 : 0 }, uPeak: { value: peak }, uAbyss: { value: abyss } });
+    Object.assign(s.uniforms, U, { gT: { value: G.tint.map(c => new THREE.Color(faded(c))) }, gL: { value: [...G.lay] }, gS: { value: [...G.s] }, uAlt: { value: new THREE.Color(faded(GRASS[I]!.dry)) }, uHot: { value: I === 2 ? 1 : 0 }, uPeak: { value: peak }, uAbyss: { value: abyss } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aW; varying vec4 vW; varying vec3 vWP; varying vec3 vNo; varying vec3 vGl; ${GLSL_GLOW}`).replace('#include <fog_vertex>', '#include <fog_vertex>\nvW=aW; vWP=(modelMatrix*vec4(transformed,1.)).xyz; vNo=objectNormal; vGl=glowAt(vWP,objectNormal);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 precision highp sampler2DArray; uniform sampler2DArray uCol,uNrm; uniform sampler2D uWater,uMask,uH; uniform float uTime,uCaus,uDetail,uAmp; uniform vec3 gT[4]; uniform float gL[4],gS[4]; uniform vec3 uAlt,uAbyss; uniform float uHot; uniform vec3 uPeak; varying vec4 vW; varying vec3 vWP,vNo,vGl; ${GLSL_BUMP} ${GLSL_CAUS}`)
@@ -54,7 +54,7 @@ export function makeGrass(isle: number, near: boolean, count: number, inner = 0)
   const src = near ? tuft(5, 2, .034, .26) : tuft(4, 1, .055, .42), S = near ? .4 : .7, g = new THREE.InstancedBufferGeometry(); g.index = src.index; for (const k of ['position', 'aB']) g.setAttribute(k, src.getAttribute(k)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(src.getAttribute('position').count * 3).map((_, i) => i % 3 === 1 ? 1 : 0), 3)); const at: [number, number, number][] = []; for (let i = 0; i < count * count; i++) { const x = i % count - count / 2, z = Math.floor(i / count) - count / 2; at.push([x, z, Math.hypot(x + .5, z + .5)]); } at.sort((a, b) => a[2] - b[2]); g.setAttribute('aC', new THREE.InstancedBufferAttribute(new Float32Array(at.flatMap(a => [a[0], a[1]])), 2)); // from the middle outwards, so the patch can shrink
   const G = GRASS[isle]!, R = count * S / 2, P = new THREE.Vector4(S, R, G.h, inner), m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'grass' + (near ? 1 : 0);
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, { gLo: { value: new THREE.Color(G.lo) }, gHi: { value: new THREE.Color(G.hi) }, gDry: { value: new THREE.Color(G.dry) }, gP: { value: P } });
+    Object.assign(s.uniforms, U, { gLo: { value: new THREE.Color(faded(G.lo)) }, gHi: { value: new THREE.Color(faded(G.hi)) }, gDry: { value: new THREE.Color(faded(G.dry)) }, gP: { value: P } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute vec3 aB; attribute vec2 aC; uniform vec4 gP; uniform vec3 uEye,uWind,gLo,gHi,gDry; uniform vec2 uAhead; uniform float uTime; uniform vec4 uPush[6]; uniform sampler2D uMask,uH,uWater; varying vec3 vC; varying float vT2; varying vec3 vWP; ${GLSL_H} ${GLSL_GLOW}
 vec2 h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }`)

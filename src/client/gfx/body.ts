@@ -10,7 +10,7 @@ export type Pose = 'cane' | 'hips' | 'cross' | 'counter' | 'hug' | 'brush' | 'ca
 export interface Wear {
   skin: string; top: string; bottom: string; hat: number; tie?: string; mask?: string; hair?: string; cut?: 'short' | 'bob' | 'bun' | 'sides' | 'none'; beard?: string; tache?: string; apron?: string; coat?: string; glasses?: 'round' | 'cat' | 'square'; belly?: number; badge?: boolean; boots?: string;
   /** Face: how wide, how heavy the jaw, which nose, eyelid droop (0 wide awake), brow thickness, lipstick and eyeshadow. */
-  wide?: number; jaw?: number; nose?: 'bulb' | 'button' | 'long'; lids?: number; /** The left eye is the smaller one. */ lefty?: boolean; brow?: number; lips?: string; shadow?: string; oneTooth?: boolean;
+  wide?: number; jaw?: number; nose?: 'bulb' | 'button' | 'long'; lids?: number; /** The left eye is the smaller one. */ lefty?: boolean; /** Corners of the mouth: up is a smile. Most people here have stopped. */ smile?: number; brow?: number; lips?: string; shadow?: string; oneTooth?: boolean;
   long?: boolean; print?: 'flowers' | 'plaid'; braces?: string; scarf?: string; gloves?: string; ear?: string; tall?: number; pose?: Pose;
 }
 export const J = { hips: 0, torso: 1, head: 2, jaw: 3, tie: 4, armL: 5, foreL: 6, armR: 7, foreR: 8, legL: 9, shinL: 10, legR: 11, shinR: 12, footL: 13, footR: 14, fan: 15, lids: 16, browL: 17, browR: 18, gazeL: 19, prop: 20, gazeR: 21 } as const;
@@ -98,7 +98,7 @@ function head(g: Geo, w: Wear) {
 }
 /** Upper lip on the head, lower lip on the jaw, and everything between them stretches open. */
 function mouth(g: Geo, w: Wear, R: Slice[], chin: (x: number, y: number, z: number) => [number, number, number]) {
-  const W = .078, n = plain() ? 6 : 10, lip = (u: number) => LIP - .006 + u * u * .02, zed = (u: number, o: number) => front(R, LIP, u * W) - o, open = (u: number) => Math.sqrt(Math.max(0, 1 - u * u));
+  const W = .078, n = plain() ? 6 : 10, lip = (u: number) => LIP + u * .007 + u * u * (w.smile ?? -.007), zed = (u: number, o: number) => front(R, LIP, u * W) - o, open = (u: number) => Math.sqrt(Math.max(0, 1 - u * u));
   const strip = (top: number, bot: number, c: (i: number) => string, o: number, U = 1) => { const p: number[] = [], nn: number[] = [], uv: number[] = [], k: number[] = [], C: string[] = []; for (let i = 0; i < n; i++) { const a = (i / n * 2 - 1) * U, b = ((i + 1) / n * 2 - 1) * U; for (const [u, t] of [[a, bot], [a, top], [b, bot], [b, bot], [a, top], [b, top]] as const) { p.push(u * W, lip(u) - t * .001, zed(u, o)); nn.push(u * .4, .1, -1); uv.push(u * W, t * .05); k.push(t * open(u)); C.push(c(i)); } } g.bone(J.head).skin = (_x, _y, _z, i) => [J.head, J.jaw, k[i]!]; g.add({ p, n: nn, u: uv }, (_x, _y, _z, i) => rgb(C[i]!)); };
   g.tex(TX.snowless); strip(0, 1, () => '#4a0f1e', .007); strip(.55, 1, () => '#d9596a', .0085, .72); if (w.oneTooth) strip(0, .42, i => i === (plain() ? 4 : 6) ? '#fff6de' : '#e58a95', .0095, .86); else { strip(0, .4, i => i % 2 ? '#fffdf4' : '#f4f0e2', .0095, .88); strip(.88, 1.02, () => '#f4f0e2', .01, .7); }
   const c = w.lips ?? blend(shade(w.skin, .78), '#b0483f', .25), r = w.lips ? .0125 : .0085, line = (o: number, k = 1): [number, number, number, number][] => Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1; return [u * W * 1.03, lip(u) + o, zed(Math.min(1, Math.abs(u)), .008), r * k * (1.1 - Math.abs(u) * .5)]; });
@@ -193,7 +193,9 @@ function prop(g: Geo, w: Wear) {
 
 // ------------------------------------------------------------------ who wears what
 export const HAIRS = ['#4a3326', '#2b2020', '#c98f4a', '#8a3a24', '#d9d2c4'];
-export const lookWear = (l: Look, id: number): Wear => ({ skin: SKINS[l.skin] ?? SKINS[0]!, top: SHIRTS[l.shirt]?.c ?? SHIRTS[0]!.c, bottom: '#4b5570', hat: HATS[l.hat] ? l.hat : 0, tie: TIES[l.tie] ?? TIES[0]!, mask: PCOLORS[id % 4]!, hair: HAIRS[(l.skin * 2 + l.shirt + id) % 5]!, cut: 'short', belly: [.2, .75, .4, .55][id % 4]!, wide: [1, 1.04, .97, 1.02][id % 4]!, jaw: [.95, 1.1, .88, 1][id % 4]!, nose: (['bulb', 'bulb', 'button', 'long'] as const)[id % 4]!, lefty: id % 2 > 0 });
+/** Nobody here has seen the sun, or slept. */
+const ashen = (c: string) => blend(c, '#c4c0b2', .16);
+export const lookWear = (l: Look, id: number): Wear => ({ skin: ashen(SKINS[l.skin] ?? SKINS[0]!), top: SHIRTS[l.shirt]?.c ?? SHIRTS[0]!.c, bottom: '#4b5570', hat: HATS[l.hat] ? l.hat : 0, tie: TIES[l.tie] ?? TIES[0]!, mask: PCOLORS[id % 4]!, hair: HAIRS[(l.skin * 2 + l.shirt + id) % 5]!, cut: 'short', belly: [.2, .75, .4, .55][id % 4]!, wide: [1, 1.04, .97, 1.02][id % 4]!, jaw: [.95, 1.1, .88, 1][id % 4]!, nose: (['bulb', 'bulb', 'button', 'long'] as const)[id % 4]!, lefty: id % 2 > 0 });
 const NX: Partial<Wear>[] = [
   { beard: '#f6f3ea', tache: '#ffffff', cut: 'sides', hair: '#f2efe4', belly: .62, print: 'flowers', nose: 'bulb', wide: 1.02, brow: 1.45, lids: .28, oneTooth: true, pose: 'cane' },
   { hair: '#b0522e', cut: 'bob', apron: '#fff4e2', belly: .5, glasses: 'cat', lips: '#c8323f', shadow: '#7fc4c0', ear: '#ffce4a', nose: 'button', lids: .22, brow: .75, jaw: .92, pose: 'counter' },
@@ -207,4 +209,4 @@ const NX: Partial<Wear>[] = [
   { hair: '#4a3560', cut: 'bob', apron: '#8a4a3c', belly: .5, glasses: 'cat', lips: '#8a2a4a', shadow: '#9a78c4', ear: '#c9ced6', nose: 'button', lids: .3, brow: .75, jaw: .92, pose: 'counter' },
   { tache: '#8a2f22', hair: '#8a2f22', cut: 'sides', belly: 1, apron: '#3a3a44', nose: 'bulb', wide: 1.05, jaw: 1.14, brow: 1.35, lids: .24, pose: 'cross' },
   { coat: '#c06a9a', top: '#fff4e2', hair: '#2b2020', cut: 'bun', glasses: 'square', belly: .35, lips: '#b8385a', shadow: '#e09ac0', ear: '#ffce4a', nose: 'button', lids: .15, jaw: .94, badge: true, pose: 'form' }];
-export const npcWear = (i: number): Wear => { const n = NPCS[i]!; return { skin: n.skin, top: n.top, bottom: n.bottom, hat: n.hat, tall: n.tall, ...NX[i] }; };
+export const npcWear = (i: number): Wear => { const n = NPCS[i]!; return { skin: ashen(n.skin), top: n.top, bottom: n.bottom, hat: n.hat, tall: n.tall, ...NX[i] }; };

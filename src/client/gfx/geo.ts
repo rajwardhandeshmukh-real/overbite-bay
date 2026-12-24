@@ -6,10 +6,14 @@ let seed = 7; export const rnd = () => { seed = (seed * 16807) % 2147483647; ret
 export interface Tf { x?: number; y?: number; z?: number; rx?: number; ry?: number; rz?: number; sx?: number; sy?: number; sz?: number; s?: number }
 export type RGB = [number, number, number];
 const colC = new Map<string, RGB>(), TC = new THREE.Color();
-export const rgb = (c: string): RGB => { let r = colC.get(c); if (!r) { TC.set(c); r = [TC.r, TC.g, TC.b]; colC.set(c, r); } return r; };
+/** Everything on these islands has been out in the salt too long: colours lose a good part of their strength and drift towards grey-green. Whites and blacks keep. */
+export function faded(c: string): string { const v = parseInt(c.slice(1), 16), p = [v >> 16 & 255, v >> 8 & 255, v & 255], L = p[0]! * .3 + p[1]! * .59 + p[2]! * .11, s = Math.min(1, (Math.max(...p) - Math.min(...p)) / 70), k = .36 * s; return '#' + p.map((q, i) => Math.round((q + (L - q) * k) * (1 - .1 * s) + [104, 112, 106][i]! * .1 * s).toString(16).padStart(2, '0')).join(''); }
+/** A colour as it is painted. */
+export const rgb = (c: string): RGB => { let r = colC.get(c); if (!r) { r = pure(faded(c)); colC.set(c, r); } return r; };
+const pure = (c: string): RGB => { TC.set(c); return [TC.r, TC.g, TC.b]; };
 export const mix = (a: RGB, b: RGB, t: number): RGB => { t = t < 0 ? 0 : t > 1 ? 1 : t; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
 export const shade = (c: string, k: number): string => { TC.set(c).multiplyScalar(k); return '#' + TC.getHexString(); };
-export const blend = (a: string, b: string, t: number): string => { const m = mix(rgb(a), rgb(b), t); TC.setRGB(m[0], m[1], m[2]); return '#' + TC.getHexString(); };
+export const blend = (a: string, b: string, t: number): string => { const m = mix(pure(a), pure(b), t); TC.setRGB(m[0], m[1], m[2]); return '#' + TC.getHexString(); };
 interface Raw { p: number[]; n: number[]; u: number[] } // triangles: position, normal, uv in metres
 /** Builds the same model again with fewer sides and no rounded edges, for when it is far away or the picture is crowded. */
 let light = false; export function lighter<T>(f: () => T): T { const s = seed; light = true; try { return f(); } finally { light = false; seed = s; } }
@@ -99,7 +103,12 @@ export class Geo {
   /** Ivory tooth standing on y = 0. A loose one also has a root end. */
   tooth(r: number, h: number, t?: Tf, color = '#fff6de', loose = false) { const l = this.layer, s = this.scale; this.tex(TX.snowless); this.lathe([...loose ? [[0, 0] as [number, number]] : [], [r * .92, 0], [r, h * .3], [r * .68, h * .72], [r * .2, h * .97], [0, h]], 7, (_x, y) => mix(rgb(shade(color, .74)), rgb(color), y / h * 1.7), t); this.layer = l; this.scale = s; return this; }
   /** An eye looking along -z of its own frame. */
-  eye(r: number, t: Tf, iris = '#2a2333', lid?: string, size = .62, mortal = false) { const l = this.layer, s = this.scale, sw = this.sway, part = sw ? sw(0, 0, 0) : 0; /* a quarter under the part number is only drawn while alive, a quarter over only when finished */ this.tex(TX.snowless); this.push(t); this.ball(r, r < .06 ? 1 : 2, '#fffdf4'); if (mortal) { this.sway = () => part + .25; for (const a of [.785, -.785]) this.box(r * 1.55, r * .36, r * .3, '#1b1430', { z: -r * .92, rz: a }, 0); this.sway = () => part - .25; } this.ball(r * size, r < .06 ? 0 : 1, iris, { z: -r * .52, sz: .95 }); this.ball(r * size * .55, 0, '#120d18', { z: -r * .86, sz: .8 }); this.ball(r * .17, 0, '#ffffff', { x: r * .26, y: r * .3, z: -r * 1.06 }); this.sway = sw; if (lid) { this.tex(TX.skin); this.lathe([[r * 1.1, 0], [r * 1.04, r * .42], [r * .72, r * .86], [0, r * 1.12]], 10, lid, { rx: .42 }); } this.layer = l; this.scale = s; return this.pop(); }
+  eye(r: number, t: Tf, lid?: string, mortal = false) {
+    const l = this.layer, s = this.scale, sw = this.sway, part = sw ? sw(0, 0, 0) : 0; /* a quarter under the part number is only drawn while alive, a quarter over only when finished */ this.tex(TX.snowless); this.push(t); this.ball(r, r < .06 ? 1 : 2, '#fffef9');
+    if (mortal) { this.sway = () => part + .25; for (const a of [.785, -.785]) this.box(r * 1.55, r * .36, r * .3, '#08070b', { z: -r * .92, rz: a }, 0); this.sway = () => part - .25; }
+    this.lathe([[Math.sin(.5) * r * 1.05, Math.cos(.5) * r * 1.05], [Math.sin(.25) * r * 1.06, Math.cos(.25) * r * 1.06], [0, r * 1.06]], 12, '#08070b', { rx: -Math.PI / 2 }); this.sway = sw;
+    if (lid) { this.tex(TX.skin); this.lathe([[r * 1.1, 0], [r * 1.04, r * .42], [r * .72, r * .86], [0, r * 1.12]], 10, lid, { rx: .3 }); } this.layer = l; this.scale = s; return this.pop();
+  }
   get tris() { return this.pos.length / 9; }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(this.uvl, 3)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.swy, 1));

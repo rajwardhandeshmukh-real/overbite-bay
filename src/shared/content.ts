@@ -129,5 +129,5 @@ export const HATS: readonly { name: string; need: number }[] = [
 export const SKINS = ['#f2cdb0', '#e0a57e', '#b97a52', '#8a5a3c', '#5b3a2a', '#8fc9a0'] as const;
 export const SHIRTS: readonly { name: string; c: string }[] = [{ name: 'Tuesday blue', c: '#a9c8e8' }, { name: 'Lunch-stain white', c: '#f2efe4' }, { name: 'Salmon', c: '#f2a08a' }, { name: 'Mint', c: '#a5dcc0' }, { name: 'Lilac', c: '#c7b3e6' }, { name: 'Casual Friday', c: '#f5c84c' }];
 export const TIES = ['#d8452f', '#2f6fb0', '#e8b23a', '#3f8f5a', '#8a4fb0', '#2b2b33'] as const;
-export const PCOLORS = ['#ffb02e', '#38c6c0', '#ff6f91', '#9d8bff'] as const;
+export const PCOLORS = ['#d9a441', '#5fb3ac', '#cf7687', '#9a8fd6'] as const;
 export const DEFAULT_NAMES = ['Adjuster', 'Temp', 'Intern', 'Consultant'] as const;
