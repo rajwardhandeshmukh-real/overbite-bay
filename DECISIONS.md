@@ -23,7 +23,20 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Heavy fish can be dragged alone, slowly. Two people carry them properly.
 - Running up the beach does not land a fish any faster than standing still: the line has to be reeled in.
 - The slot machine uses game money only, and pays back a little less than it takes.
-- E acts on what you look at most squarely, so a ball at someone's feet does not stop you talking to them.
+- E acts on the thing under the crosshair, or failing that one you only just miss, so a ball at someone's feet does not stop you talking to them.
+
+## Reach and hit boxes (2.0.1)
+- You could lift a beach ball from 3.3 m away and while looking right past it. Now your arm is 1.9 m from the eyes to the near side of the thing, you have to look at it (15 cm of help), and nothing solid may be in between.
+- The host, the prompt on screen and the shots all use the same shapes, in `src/shared/reach.ts`, so the prompt says what E really does.
+- Loose things used to count as big balls. They now have their real shape: a chair is a seat and a back, a grilled fish is flat.
+- The briefcase used to hit 2.7 m away and through walls. It now reaches 2 m. It hits a little harder in return, so fights take about as long as before.
+- Rocks, leaning trees and the tent are solid where they are drawn. Nobody can stand on the side of a trunk.
+- The container crab's charge used to miss people right in front of it and hurt people beside it. Now it is the other way round.
+- Fish bites, the fishing hook, thrown things and landing shocks were made to match what is drawn too.
+- The version went up to 2.0.1. Players on 2.0.0 are told to update, because the two would disagree about what is solid.
+
+## Hands (2.0.1)
+- They were upside down because the hand model was turned a quarter turn the wrong way. They are new now, with a wrist, and every finger bends until it touches what it holds.
 
 ## Online
 - Joining tries three times by itself. The free service that introduces the two computers sometimes loses a message, and that used to look like a blocked network.
