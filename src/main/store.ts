@@ -43,5 +43,9 @@ export function saveSafe(dir: string, name: string, data: unknown): void {
     // Only a readable file may become the backup; a damaged one must not replace a good backup.
     try { readJson(main); fs.copyFileSync(main, main + '.bak'); } catch { /* keep old backup */ }
   }
-  fs.renameSync(tmp, main);
+  // On Windows a virus scanner may hold the file for a moment. Try for up to a third of a second.
+  for (let i = 0; ; i++) try { fs.renameSync(tmp, main); break; } catch (e) {
+    if (i >= 8 || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 40);
+  }
 }
