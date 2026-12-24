@@ -128,7 +128,7 @@ class App implements Game {
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
   private effect(f: number[]) {
-    const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
+    const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
     if (code === FX.tricks && b === id) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && this.ctl.slot !== W.fizz + 1) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
     if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }

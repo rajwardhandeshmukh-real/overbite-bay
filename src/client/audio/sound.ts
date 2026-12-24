@@ -2,6 +2,7 @@
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat } from '../../shared/tricks.ts';
+import { readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
@@ -19,7 +20,7 @@ interface Deck { tune: Tune; t0: number; gain: GainNode; hot: GainNode; calm: Au
 interface Voice { src: AudioBufferSourceNode; gain: GainNode; level: number; end: number }
 interface Held { src: AudioBufferSourceNode; gain: GainNode; vol: number; rate: number; dead: number }
 /** One layer of an effect. g: loudness, r: speed, far: how far it carries, all: never quieter than this, t: delay, duck: how far the music steps back, hold: for how long. */
-interface Lay { n: string; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
+interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
 
 export class Sound {
   muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; ear = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -146,13 +147,13 @@ export class Sound {
     out.connect(this.dry); if (wet > 0 && this.room?.buffer) out.connect(this.sends[wet - 1]!); src.start(t); const v: Voice = { src, gain, level, end: t + dur }; this.voices.push(v); src.onended = () => { for (const n of used) n.disconnect(); const k = this.voices.indexOf(v); if (k >= 0) this.voices.splice(k, 1); }; return v;
   }
   /** Something happened in the world. The meaning of a and b depends on the code; see layers(). */
-  fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number) {
-    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own); if (!lays.length) return; log.push(now); this.recent.set(code, log);
+  fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number, c = 0) {
+    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log);
     const dx = x - this.ear.x, dy = y - this.ear.y, dz = z - this.ear.z, d = Math.hypot(dx, dy, dz), sn = Math.sin(this.ear.yaw), cs = Math.cos(this.ear.yaw), side = (dx * cs - dz * sn) / Math.max(1.5, d), ahead = (-dx * sn - dz * cs) / Math.max(1.5, d);
-    for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * rnd(.965, 1.035), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
+    for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * (l.exact ? 1 : rnd(.965, 1.035)), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
   }
   /** Which clips an event is made of. */
-  private layers(code: number, a: number, b: number, own: boolean): Lay[] {
+  private layers(code: number, a: number, b: number, own: boolean, c = 0): Lay[] {
     const z = (v: number, top: number) => clamp(Math.round(v) || 0, 0, top), sp = SPECIES[z(a, SPECIES.length - 1)], heavy = sp?.big ? .76 : sp && sp.mass > 10 ? .9 : 1.06;
     switch (code) {
       case FX.cast: return [{ n: 'cast', g: own ? .8 : .7, r: .92 + .2 * clamp(b, 0, 1) }];
@@ -191,8 +192,8 @@ export class Sound {
       case FX.sizzle: return [{ n: 'sizzle', g: .8 }];
       case FX.cooked: return [{ n: 'cooked', far: 3, all: .2 }];
       case FX.burnt: return [{ n: 'burnt', far: 1.6 }];
-      case FX.spin: return [{ n: 'spin', g: .9 }];
-      case FX.win: return a >= 200 ? [{ n: 'win.1', far: 3, all: .3, duck: .4, hold: 2 }] : [{ n: 'win.0', far: 1.6 }];
+      case FX.spin: { const r = readReels(a), at = stops(r), l: Lay[] = [{ n: 'spin', g: .95, exact: true, duck: .7, hold: spinEnd(r) }]; at.forEach((t, i) => l.push({ n: 'stop', t, r: 2 ** (i * 2 / 12), exact: true, far: 1.3 })); if (tense(r)) l.push({ n: 'tense', t: at[1], exact: true, duck: .45, hold: at[2] }); return l; }
+      case FX.win: return tier(c) > 1 ? [{ n: 'win.1', far: 3, all: .3, duck: .35, hold: 3, exact: true }] : [{ n: 'win.0', far: 1.6 }];
       case FX.lose: return [{ n: 'lose', g: .9 }];
       case FX.scare: return [{ n: 'yelp.' + z(b, 4), g: .9, r: .72 + .3 * (NPCS[z(a, NPCS.length - 1)]!.voice), far: 1.5 }];
       case FX.rico: return [{ n: 'rico', g: .9, far: 1.8 }];

@@ -6,6 +6,7 @@ import { about, aboutProp, aboutThing } from './about.ts';
 import { Combo, type Kill } from './combo.ts';
 import { clamp, dist, wrapAngle, type V3 } from '../shared/math.ts';
 import { fishPrice } from '../sim/director.ts';
+import { SPIN_COST } from '../shared/slots.ts';
 import { aimed, atGrill, onGrill } from '../shared/reach.ts';
 import { groundAt } from '../shared/terrain.ts';
 import type { GameClient, View } from '../net/client.ts';
@@ -23,7 +24,7 @@ import type { Sound } from './audio/sound.ts';
 import type { SaveData } from '../shared/save.ts';
 
 export interface HudHost { s: Settings; save: SaveData; snd: Sound; thumbs: Thumbs; wv: WorldView; client: GameClient | null; ctl: { padUsed: boolean; slot: number; yaw: number; pitch: number }; store(): void }
-interface Aim { text: Kid[]; ent?: ESnap }
+interface Aim { text: Kid[]; ent?: ESnap; /** Keep the words off the middle of the picture. */ low?: boolean }
 const v = new THREE.Vector3(), PROPS = ['crate', 'barrel', 'beach ball', 'cool box', 'grilled fish', 'burnt fish', 'chair', 'gold tooth'];
 /** How a job counts, in the past tense. */
 const DID: Partial<Record<Quest['goal'], string>> = { catch: 'Landed', kill: 'Finished off', sell: 'Sold', air: 'Mid-air', style: 'Kill bonuses', cook: 'Eaten', buy: 'Bought' };
@@ -91,9 +92,12 @@ export class Hud implements Voice {
   private stack(k: Kill) {
     const n = k.l.length, b = beat(n), at = (i: number) => (e: HTMLElement) => { e.style.animationDelay = `${(i * b).toFixed(3)}s`; return e; }, wow = k.total >= TRICK.wow, W = this.e.impress!, rows = k.l.map((i, j) => { const s = STYLES[i]!, r = at(j)(h('div', 'trick', null, h('b', '', null, `${s.name}!`), h('span', '', null, `${s.mul}x`))); r.style.color = s.c; return r; });
     if (n > 1) rows.push(at(n)(h('div', wow ? 'total wow' : 'total', null, h('b', '', null, `Total ${k.total.toFixed(2)}x`), k.price ? h('span', '', null, money(k.price)) : null))); this.e.tricks!.className = 'tricks' + (n > 7 ? ' many' : '') + (wow ? ' wow' : ''); this.e.tricks!.replaceChildren(...rows);
-    W.className = 'impress hide'; if (wow) { W.replaceChildren(...[...'Impressive!'].map((c, i) => { const s = h('i', '', null, c); s.style.animationDelay = `${(n * b + i * .03).toFixed(3)}s, ${(-i * .09).toFixed(2)}s`; return s; })); void W.offsetWidth; W.className = 'impress'; }
+    W.className = 'impress hide'; this.cheerT = 0; if (wow) this.shout('Impressive!', n * b);
     this.g.snd.combo(k.l, k.total);
   }
+  private shout(t: string, wait: number) { const W = this.e.impress!; W.className = 'impress hide'; W.replaceChildren(...[...t].map((c, i) => { const s = h('i', '', null, c); s.style.animationDelay = `${(wait + i * .03).toFixed(3)}s, ${(-i * .09).toFixed(2)}s`; return s; })); void W.offsetWidth; W.className = 'impress'; }
+  /** Big rainbow letters that go away by themselves. */
+  cheer(t: string, sec: number) { this.shout(t, 0); this.cheerT = sec; } private cheerT = 0;
   dentures(n: number) { this.toast(n >= DENTURES ? 'All eight sets of dentures on this island. Bonus paid. Please wash your hands' : `Lost dentures found: ${n} of ${DENTURES}`, 'gold', 3600); }
   travel(to: number) { this.fade(true, `Rowing to ${ISLES[to]?.name ?? 'the next island'}`); }
   fade(on: boolean, text = '') { const f = this.e.fade!; f.classList.toggle('on', on); if (on) f.textContent = text; this.fadeT = on ? 6 : 0; }
@@ -116,8 +120,8 @@ export class Hud implements Voice {
     const hp = me.hp * 10; this.set('hp', Math.round(hp * 2) + (me.flags & PF.buff ? 100 : 0) + (down ? 1000 : 0), () => { this.teeth.forEach((t, i) => { const k = hp - i; t.setAttribute('class', 'tooth' + (down || k <= .05 ? ' gone' : k < .55 ? ' half' : '') + (me.flags & PF.buff ? ' gold' : '')); }); E.buff!.textContent = me.flags & PF.buff ? 'Well fed, slightly ashamed: you hit harder' : ''; this.root.classList.toggle('low', me.hp < .3 && !down); }); this.hurtK = Math.max(0, this.hurtK - dt * 2.2);
     this.jobNote(M); this.tally(M); this.teach(c, V, me, dt, menu); this.cards(dt, menu || !!this.talk || this.cardT > .5, this.countT > 0); /* one thing at a time: the island's name goes first */ this.watch(c, V, me); this.tags(V, me, cam, menu); this.crewList(c, V); this.belt(c, M, me); this.bossBar(V);
     // middle of the screen
-    this.scoped = me.item === 5 && aim && !(me.flags & PF.reload) && !menu; this.set('scope', this.scoped, () => this.root.classList.toggle('scoped', this.scoped)); this.hitT = Math.max(0, this.hitT - dt); if (!this.hitT) this.set('hm' + this.hitT, 0, () => {}); const w = me.item, sp = Math.hypot(c.me.vx, c.me.vz); const want = w === 3 ? (aim ? 5 : 10) + sp * 1.4 + (me.flags & PF.using ? 9 : 0) : w === 4 ? (aim ? 26 : 38) : w === 5 ? 14 : w === 2 ? 9 : 7; this.spread += (want - this.spread) * Math.min(1, dt * 14); this.set('gap', Math.round(this.spread), () => this.root.style.setProperty('--gap', Math.round(this.spread) + 'px')); this.set('ck', w + (me.held ? 90 : 0), () => { E.cross!.className = `cross k${me.held ? 9 : w}`; });
-    this.fishing(me, c); this.biteK = Math.max(0, this.biteK - dt * 1.4); this.aim = menu || down || this.talk || c.meta!.travel >= 0 ? null : this.look(c, V, me); const A = this.aim; this.near = ''; const txt = A ? A.text.map(k => typeof k === 'string' ? k : (k as HTMLElement).textContent).join('') : ''; this.set('prompt', txt, () => { E.prompt!.className = 'prompt' + (A ? '' : ' hide'); if (A) E.prompt!.replaceChildren(...h('div', '', null, ...A.text).childNodes); });
+    this.scoped = me.item === 5 && aim && !(me.flags & PF.reload) && !menu; this.set('scope', this.scoped, () => this.root.classList.toggle('scoped', this.scoped)); if (this.cheerT > 0 && (this.cheerT -= dt) <= 0) this.e.impress!.classList.add('hide'); this.hitT = Math.max(0, this.hitT - dt); if (!this.hitT) this.set('hm' + this.hitT, 0, () => {}); const w = me.item, sp = Math.hypot(c.me.vx, c.me.vz); const want = w === 3 ? (aim ? 5 : 10) + sp * 1.4 + (me.flags & PF.using ? 9 : 0) : w === 4 ? (aim ? 26 : 38) : w === 5 ? 14 : w === 2 ? 9 : 7; this.spread += (want - this.spread) * Math.min(1, dt * 14); this.set('gap', Math.round(this.spread), () => this.root.style.setProperty('--gap', Math.round(this.spread) + 'px')); this.set('ck', w + (me.held ? 90 : 0), () => { E.cross!.className = `cross k${me.held ? 9 : w}`; });
+    this.fishing(me, c); this.biteK = Math.max(0, this.biteK - dt * 1.4); this.aim = menu || down || this.talk || c.meta!.travel >= 0 ? null : this.look(c, V, me); const A = this.aim; this.near = ''; const txt = A ? A.text.map(k => typeof k === 'string' ? k : (k as HTMLElement).textContent).join('') : ''; this.set('prompt', txt, () => { E.prompt!.className = 'prompt' + (A ? '' : ' hide') + (A?.low ? ' low' : ''); this.root.classList.toggle('atslot', !!A?.low); if (A) E.prompt!.replaceChildren(...h('div', '', null, ...A.text).childNodes); });
     this.help(c, V, me); this.pointer(c, V, me, cam, menu, dt); this.tag(c, V, me, menu);
     if (down && !this.wasDown) { this.epitaph = fresh(KNOCKED, this.epitaph, Math.random()); this.memo = fresh(MEMOS, this.memo, Math.random()); } this.wasDown = down; this.set('down', down ? 1 + Math.round(me.prog * 30) : 0, () => { const D = E.down!; D.className = 'down' + (down ? '' : ' hide'); if (down) { const pals = V.players.filter(p => p.id !== me.id && !(p.flags & (PF.away | PF.fallen))).length; D.replaceChildren(h('b', '', null, this.epitaph), h('span', '', null, me.prog > 0 ? 'Someone is pulling you up' : pals ? 'You are flat on your back. A friend can pull you up' : 'You are flat on your back. Catching your breath'), h('i', '', { style: `--p:${me.prog}` }), h('p', '', null, 'Head office writes: ', h('q', '', null, this.memo))); } });
     // talking
@@ -157,7 +161,8 @@ export class Hud implements Voice {
     const A = aimed(L, me, this.g.ctl.yaw, this.g.ctl.pitch, V.ents), /* where you look now, not where the host last saw you look */ b = A?.e ?? null, T = A?.spot;
     if (b) { if (b.kind === EK.prop) return { ent: b, text: [G(), ` pick up the ${PROPS[b.sub] ?? 'thing'}`] }; const S = SPECIES[b.sub]!, g = (b.flags & EF.gilded) !== 0; if (!(b.flags & EF.dead)) return { ent: b, text: [G(), ` grab the live ${S.name}`] }; return { ent: b, text: [G(), ` ${g ? 'gold-toothed ' : ''}${S.name} `, h('em', '', null, money(fishPrice(b.sub, b.size, g, c.mult.get(b.id) ?? 1)))] }; }
     if (!T) return null; if (T.id === 'grill' && onGrill(L, V.ents)) return { text: [G(), ' take the grilled fish'] }; if (T.npc >= 0) return { text: [G(), ` talk to ${NPCS[T.npc]!.name}`] };
-    return { text: [G(), T.id === 'shop' ? ' open the shop' : T.id === 'grill' ? ' grill: bring a fish here' : T.id === 'slots' ? ` pull the lever, ${money([20, 100, 400][c.meta!.isle]!)}` : T.id === 'bell' ? ' ring the bell' : ' take the boat'] };
+    if (T.id === 'slots') { const busy = ['spin', 'tense', 'hold'].includes(this.g.wv.molar?.act.mood ?? ''); return { text: busy ? ['No more bets'] : [G(), ` pull the lever, ${money(SPIN_COST[c.meta!.isle]!)}`], low: true }; }
+    return { text: [G(), T.id === 'shop' ? ' open the shop' : T.id === 'grill' ? ' grill: bring a fish here' : T.id === 'bell' ? ' ring the bell' : ' take the boat'] };
   }
   /** Where the current job is, as a floating marker that sticks to the edge of the screen. */
   target(c: GameClient, V: View, me: PSnap): (V3 & { t: string; near?: number; /** An islander, who already has a name tag. */ who?: number }) | null {

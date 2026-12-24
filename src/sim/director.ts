@@ -7,12 +7,10 @@ import { newRun, type RunSave } from '../shared/save.ts';
 import type { Meta, Phase } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
 import type { Ent, Player, World } from './world.ts';
+import { packReels, spinEnd, SPIN_COST, spinResult } from '../shared/slots.ts';
 /** After a job is paid, when there is another one on the same island. What to do comes first. */
 const MORE = ['Talk to me again for the next job. There is always a next job.', 'Talk to me again when you have your breath back. There is more.', 'Talk to me again. The next one is worse, but it pays.'];
 
-export const SPIN_COST = [20, 100, 400] as const;
-/** Three of a kind pays by symbol, two pays a little. Returns about 90% over time. */
-export function spinResult(r: Rng): { reels: number[]; pay: number } { const W8 = [34, 27, 19, 12, 8], a = [0, 1, 2].map(() => r.weighted(W8)), [x, y, z] = a as [number, number, number]; if (x === y && y === z) return { reels: a, pay: [4, 7, 14, 32, 90][x]! }; return { reels: a, pay: x === y || y === z || x === z ? [0, 1, 1, 2, 3][x === y ? x : z]! : 0 }; }
 export const fishPrice = (sp: number, size: number, gilded: boolean, mult: number) => Math.max(1, Math.round(SPECIES[sp]!.pay * Math.pow(size, 1.6) * (gilded ? GILD_PAY : 1) * mult));
 
 export class Director {
@@ -51,7 +49,7 @@ export class Director {
     else if (spot === 'grill') { const e = onGrill(L, this.w.ents); if (e) this.w.grab(p, e); else this.onSay(p, -1, ['Throw a fish on the grill and take it off when the bell rings. Any longer and it is a cremation.'], 0); }
     else if (spot === 'slots') this.pull(p); else if (spot === 'bell') this.ring(p);
   }
-  private pull(p: Player) { const c = SPIN_COST[this.run.isle]!, s = this.w.level.spots.find(o => o.id === 'slots')!; if (this.spin) return; if (this.run.coins < c) { this.onSay(p, -1, [`The machine wants $${c}. It can smell that you do not have it.`], 0); return; } this.run.coins -= c; this.spin = { t: 2.3, ...spinResult(this.rng), by: p.id, bet: c }; this.dirty = true; this.w.fx(FX.spin, s.x, s.y + 1, s.z, this.spin.reels[0]! * 25 + this.spin.reels[1]! * 5 + this.spin.reels[2]!, p.id); this.goal('spin', 1); }
+  private pull(p: Player) { const c = SPIN_COST[this.run.isle]!, s = this.w.level.spots.find(o => o.id === 'slots')!; if (this.spin) return; if (this.run.coins < c) { this.onSay(p, -1, [`The machine wants $${c}. It can smell that you do not have it.`], 0); return; } this.run.coins -= c; const o = spinResult(this.rng); this.spin = { t: spinEnd(o.reels), ...o, by: p.id, bet: c }; this.dirty = true; this.w.fx(FX.spin, s.x, s.y + 1, s.z, packReels(o.reels), p.id); this.goal('spin', 1); }
   private ring(p: Player) {
     const boss = (k: number) => NPCS.find(n => n.isle === k && n.role === 'story')!.name;
     if (this.w.boss || this.travelT > 0) return; const q = this.quest, i = this.run.isle, ready = this.run.beaten[i]! > 0 || (q?.isle === i && q.goal === 'boss' && this.run.step === 1); if (!ready) { this.onSay(p, -1, [q && q.isle !== i ? `The bell does nothing yet. ${boss(q.isle)} on ${ISLES[q.isle]!.name} still has business with you.` : `The bell does nothing yet. It is the last job on this island, and ${boss(i)} hands out the jobs.`], 0); return; } const s = this.w.level.spots.find(o => o.id === 'bell')!; this.w.fx(FX.cooked, s.x, s.y + 2, s.z, 9); const b = this.w.boss = new BossFight(this.w, i); this.phase = 'boss'; this.dirty = true;
@@ -69,7 +67,7 @@ export class Director {
   tick() {
     const w = this.w;
     if (this.travelT > 0 && (this.travelT -= 1 / TICK) <= 0) { this.travelT = 0; this.run.isle = this.travelTo; w.setLevel(this.travelTo); this.phase = 'play'; this.dirty = true; this.saveT = .1; }
-    if (this.spin && (this.spin.t -= 1 / TICK) <= 0) { const s = this.spin, at = w.level.spots.find(o => o.id === 'slots')!; this.spin = null; const n = s.pay * s.bet; if (n) this.pay(n); w.fx(n > 0 ? FX.win : FX.lose, at.x, at.y + 1.3, at.z, n, s.by); }
+    if (this.spin && (this.spin.t -= 1 / TICK) <= 0) { const s = this.spin, at = w.level.spots.find(o => o.id === 'slots')!; this.spin = null; const n = s.pay * s.bet; if (n) this.pay(n); w.fx(n > 0 ? FX.win : FX.lose, at.x, at.y + 1.3, at.z, n, s.by, s.pay); }
     if (w.boss?.fled) { this.endBoss(); w.fxq.push([FX.lose, w.level.arena.x, w.level.arena.y + 2, w.level.arena.z, 0, -1]); } if (this.endT > 0 && (this.endT -= 1 / TICK) <= 0) { this.phase = 'play'; this.dirty = true; }
     if (w.tick % 30 === 0) { const q = this.quest; w.want = q && this.run.step === 1 && q.isle === this.run.isle && q.sp !== undefined ? q.sp : -1; } if (w.tick % 10 === 0) { const L = w.level, i = this.run.isle; L.dentures.forEach((d, k) => { if (this.run.dentures[i]! & 1 << k) return; for (const p of w.up) if (Math.hypot(p.mv.x - d.x, p.mv.z - d.z) < 1.1 && Math.abs(p.mv.y - d.y) < 2.2) { this.run.dentures[i]! |= 1 << k; const n = L.dentures.filter((_, j) => this.run.dentures[i]! & 1 << j).length; this.pay(DENTURE_PAY[i]! * (n === DENTURES ? 6 : 1)); w.fx(FX.denture, d.x, d.y + 1, d.z, n, p.id); this.saveT = .5; break; } }); }
     if (this.saveT > 0 && (this.saveT -= 1 / TICK) <= 0) { this.saveT = 0; this.onSave(structuredClone(this.run)); }
