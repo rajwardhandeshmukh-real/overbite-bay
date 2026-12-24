@@ -1,7 +1,7 @@
 // The kill bonuses: every one of them earned with a real shot, swing or blast.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { bare, rig, sp } from './rig.ts'; import { BT, EF, FX, GILD_PAY, PROJ, EK, QUESTS, SPECIES, STYLE, STYLES, TRICK, W, WEAPONS } from '../src/shared/content.ts';
-import { EYE } from '../src/shared/move.ts'; import { sorted, unmask, worth } from '../src/shared/tricks.ts'; import { weaponTick } from '../src/sim/weapons.ts'; import { badges } from '../src/sim/tricks.ts'; import { fishPrice } from '../src/sim/director.ts'; import { tame } from '../src/net/protocol.ts';
+import { EYE } from '../src/shared/move.ts'; import { note, sorted, unmask, worth } from '../src/shared/tricks.ts'; import { weaponTick } from '../src/sim/weapons.ts'; import { badges } from '../src/sim/tricks.ts'; import { fishPrice } from '../src/sim/director.ts'; import { tame } from '../src/net/protocol.ts';
 import type { Ent, Player, World } from '../src/sim/world.ts';
 const S = STYLE, names = (l: number[]) => l.map(i => STYLES[i]!.name).join(', '), UP = { x: 0, y: 1, z: 0 };
 /** High above the island with nothing in the way: one fish, `d` metres in front of the player. `turn` 0 faces the player, 2 is tail first, 1 is side on. */
@@ -102,3 +102,4 @@ test('a team lift from before the kill stays in the badges and in the price', ()
   const r = rig(2, 5, { bots: false }); r.run(1); const w = r.host.w, [p, q] = w.players, e = w.spawnFish(sp('Minor Claim'), 0, 3, 20); e.thrown = { by: p!.id, x: 0, z: 20 } as never; e.air = 1; w.grab(q!, e); w.drop(q!); assert.ok(e.styles.includes(S.team)); let n: number[] = []; const old = w.onKill; w.onKill = (e, p, l) => { n = l; old(e, p, l); }; w.kill(e, p!.id, { head: true, shot: null });
   assert.ok(e.styles.includes(S.team), names(e.styles)); assert.ok(Math.abs(e.mult - worth(e.styles)) < 1e-9); assert.ok(!n.includes(S.team), 'but it is not counted twice'); r.run(.5); for (const c of r.clients) assert.ok(Math.abs(c.mult.get(e.id)! - e.mult) < .01, 'and the label agrees');
 });
+test('every badge rings higher than the one before it, however many there are', () => { for (let n = 1; n <= STYLES.length; n++) { const l = Array.from({ length: n }, (_, i) => note(i, n)); for (let i = 1; i < n; i++) assert.ok(l[i]! > l[i - 1]!, `${n} badges: ${l.map(x => x.toFixed(1))}`); assert.ok(l[0] === 0 && l[n - 1]! <= 31, 'and not into a whistle'); } });

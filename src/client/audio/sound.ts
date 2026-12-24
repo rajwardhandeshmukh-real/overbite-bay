@@ -1,7 +1,7 @@
 // Plays everything: two aligned music layers per island, a bank of effects placed in the world, held loops, and gibberish for the locals.
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
 import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
-import { beat } from '../../shared/tricks.ts';
+import { beat, note } from '../../shared/tricks.ts';
 import { readReels, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Ask, Reply } from './jobs.ts';
 
@@ -224,7 +224,7 @@ export class Sound {
   }
   /** One note for each bonus, climbing, then the total. */
   combo(l: readonly number[], total: number) {
-    const n = l.length, b = beat(n); l.forEach((_, i) => { const k = [0, 4, 7, 12, 16, 19, 24][i % 7]! + Math.floor(i / 7) * 3; this.shot('badge', .6 + .02 * i, 2 ** (Math.min(k, 26) / 12), i % 2 ? .14 : -.14, 20000, 1, i * b); });
+    const n = l.length, b = beat(n); l.forEach((_, i) => { this.shot('badge', .6 + .02 * i, 2 ** (note(i, n) / 12), i % 2 ? .14 : -.14, 20000, 1, i * b); });
     if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
   /** Turning something over in your hands. */

@@ -162,3 +162,12 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 ## Pace and memory
 - The game caps itself at 60 fps and lowers quality by itself in steps when frames run long.
 - Memory is quoted two ways: "Activity Monitor" is the real cost, and "summed resident" adds up each process and counts shared memory several times.
+
+## After the last review (2.3.0)
+- **The briefcase is this game's close attack.** A second quick swing is a left jab, so there is a punch to see; it does the same damage.
+- **A fish that blows itself up** counts for the job of whoever hit it first, but earns no badges: nobody did anything clever.
+- **Reels that are still turning have already been drawn.** Leaving the game pays what they show.
+- **Burning is one hit**, however long it burns. A flare that comes back off an islander is never "Point blank" or "Quickscope".
+- **Big things you look over are drawn smaller at arm's length**, so they fill the same part of the picture and still rest in your hands.
+- **The lever is on the left**, where the free hand is. At the machine the belt, the ammunition and whatever you hold get out of the way.
+- **Badges come first.** While they are up, the counter moves over, islanders' names fade and cards wait.

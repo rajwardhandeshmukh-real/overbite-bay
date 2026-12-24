@@ -7,3 +7,5 @@ export const toMask = (l: readonly number[]): number => l.reduce((m, i) => m | 1
 export const unmask = (m: number): number[] => sorted(STYLES.map((_, i) => i).filter(i => m >> i & 1));
 /** Seconds between one badge and the next. The picture and the chimes both keep to it. */
 export const beat = (n: number): number => Math.min(.1, 1.05 / Math.max(1, n));
+/** The note, in semitones, of badge `i` out of `n`: always higher than the last one. */
+export const note = (i: number, n: number): number => n <= 7 ? [0, 4, 7, 12, 16, 19, 24][i]! : n <= 14 ? [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24, 26, 28, 31][i]! : i * 28 / (n - 1);

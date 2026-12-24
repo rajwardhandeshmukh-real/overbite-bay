@@ -36,7 +36,7 @@ export type Key = readonly [t: number, x: number, y: number, z: number, rx: numb
 export interface Show { keys: readonly Key[]; /** Little noises on the way. */ snd: readonly (readonly [number, Foley])[] }
 export type Foley = 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap';
 export const INSPECT: readonly Show[] = [
-  /* rod: across you, the reel to your eye, wind it, then a whip */ { keys: [[0, .3, -.3, -.5, .5, -.1, 0], [.45, .16, -.17, -.52, .3, .8, -.3], [.95, .12, -.12, -.44, .12, .95, -1.15, 1], [1.6, .12, -.12, -.43, .16, .9, -1.05, 1], [2.05, .2, -.2, -.5, 1.2, .1, 0], [2.3, .24, -.26, -.56, .02, .02, 0], [2.75, .3, -.3, -.5, .5, -.1, 0]], snd: [[.1, 'lift'], [1, 'tick'], [1.12, 'tick'], [1.24, 'tick'], [1.36, 'tick'], [1.48, 'tick'], [2.15, 'whoosh']] },
+  /* rod: across you, the reel to your eye with nothing in front of it, wind it, then a whip */ { keys: [[0, .3, -.3, -.5, .5, -.1, 0], [.45, .16, -.17, -.52, .3, .8, -.3], [.95, .12, -.12, -.44, .12, .95, -1.15], [1.5, .11, -.11, -.42, .2, .85, -1.3], [1.65, .12, -.12, -.44, .12, .95, -1.15, 1], [2.2, .12, -.12, -.43, .16, .9, -1.05, 1], [2.6, .2, -.2, -.5, 1.2, .1, 0], [2.85, .24, -.26, -.56, .02, .02, 0], [3.3, .3, -.3, -.5, .5, -.1, 0]], snd: [[.1, 'lift'], [1.65, 'tick'], [1.77, 'tick'], [1.89, 'tick'], [2.01, 'tick'], [2.13, 'tick'], [2.7, 'whoosh']] },
   /* briefcase: one side, the other side, then shake it by your ear */ { keys: [[0, .36, -.2, -.62, .05, 1.15, 0], [.5, .14, .1, -.8, .05, .3, -.08], [1, .1, .13, -.76, .15, -.7, .12], [1.4, .08, .16, -.7, .08, .1, .0], [1.55, .08, .19, -.68, .08, .1, .34], [1.68, .08, .17, -.68, .08, .1, -.34], [1.81, .08, .19, -.68, .08, .1, .34], [1.94, .08, .17, -.68, .08, .1, -.3], [2.15, .1, .12, -.7, .05, .3, 0], [2.7, .36, -.2, -.62, .05, 1.15, 0]], snd: [[.1, 'lift'], [1.55, 'rattle'], [1.72, 'rattle'], [1.9, 'rattle']] },
   /* flare pistol: both sides, break it open, snap it shut, twirl */ { keys: [[0, .21, -.2, -.52, .02, .06, 0], [.4, .1, -.1, -.42, .08, 1.2, -.12], [.8, .09, -.09, -.4, .05, 1.3, -.8], [1.1, .08, -.13, -.38, .9, .6, .12], [1.2, .08, -.13, -.38, .95, .6, .12, 1], [1.6, .08, -.12, -.36, 1.02, .5, .05, 1], [1.72, .1, -.1, -.4, .3, .1, .4], [2.05, .13, -.09, -.42, .05, -.95, .45], [2.4, .2, -.16, -.5, .1, .1, 0, 0, 0], [2.85, .2, -.15, -.5, .1, .1, 0, 0, TAU], [3.05, .21, -.2, -.52, .02, .06, 0, 0, TAU]], snd: [[.1, 'lift'], [1.17, 'clack'], [1.68, 'clack'], [2.45, 'whoosh']] },
   /* staple gun: side, magazine from below, rack it, other side */ { keys: [[0, .21, -.21, -.46, .02, .07, 0], [.4, .1, -.1, -.42, .06, 1.15, -.15], [.9, .08, -.06, -.36, -.1, 1.25, -1.25], [1.25, .08, -.1, -.38, .2, .85, .25], [1.36, .09, -.11, -.34, .28, .85, .3, 1], [1.5, .08, -.1, -.39, .16, .85, .25], [1.95, .13, -.09, -.42, .2, -.9, .5], [2.25, .14, -.1, -.42, .1, -.8, .2], [2.7, .21, -.21, -.46, .02, .07, 0]], snd: [[.1, 'lift'], [.8, 'slap'], [1.32, 'clack'], [1.48, 'clack']] },
@@ -59,3 +59,17 @@ export class Inspect {
 }
 /** Between two angles the short way round. */
 export const mixAngle = (a: number, b: number, w: number) => a + (((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI) * w;
+
+type P3 = [number, number, number]; type At = { x: number; y: number; z: number };
+/** No arm is longer than this. */
+export const ARM = .74;
+/** A carried thing held up to your face: how far off, and how much smaller to draw it so that it fills just as much of the picture from within your reach. */
+export function closeUp(_fish: boolean, len: number, r: number) { const far = .34 + Math.max(len, r * 2.7) * .6, d = Math.min(far, ARM), k = d / far; return { d, k, len: len * k, r: r * k }; }
+/** Left palm, right palm: under both halves of a fish, on both sides of anything else. `c` is its middle, `v` the way its nose points. */
+export function palms(fish: boolean, N: { len: number; r: number }, c: At, v: At): [P3, P3] {
+  const g = fish ? N.len * .24 : 0, s = v.x < 0 ? 1 : -1, one = (m: number, side: number): P3 => [clamp(c.x + v.x * g * m + (fish ? 0 : side * N.r), -.42, .42), clamp(c.y + v.y * g * m - (fish ? N.r + .02 : 0), -.46, .1), clamp(c.z + v.z * g * m, -.8, -.34)]; return [one(s, -1), one(-s, 1)];
+}
+/** Swing with the right, then a jab with the left if you are quick. */
+export class OneTwo { private last = -9; private jab = false; swing(t: number): boolean { this.jab = !this.jab && t - this.last < .95; this.last = t; return this.jab; } }
+/** The free hand at the slot machine: `t` seconds after the pull, with the lever's ball at `ball`, in front of the eye. An arm is short, so it stops on the way there, right in front of the ball. */
+export function toLever(t: number, ball: Readonly<P3>): P3 { const o = smooth(t / .1) * smooth((.62 - t) / .2), k = Math.min(1, .72 / Math.hypot(...ball)), rest = [-.34, -.62, -.3]; return ball.map((b, i) => rest[i]! + (b * k - rest[i]!) * o) as P3; }

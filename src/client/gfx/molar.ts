@@ -31,13 +31,15 @@ let map: THREE.CanvasTexture | null = null;
 const quad = (P: number[], N: number[], U: number[], C: number[], x: number, y: number, z: number, w: number, h: number, u0: number, v0: number, u1: number, v1: number, k: number) => { const a = [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]; for (const [i, j] of a as [number, number][]) { P.push(x + i * w / 2, y + j * h / 2, z); N.push(0, 0, 1); U.push(i < 0 ? u0 : u1, j < 0 ? v0 : v1); C.push(k, k, k); } };
 const ARCS = 10;
 
+/** On the left, where your free hand is. */
+const LEVER = { x: -.7, y: 1.2, z: .1 };
 export class Molar {
   root = new THREE.Group(); act = new Act(); face: THREE.Mesh; neon: THREE.Mesh; lever: THREE.Mesh; light: { x: number; y: number; z: number; r: number; c: [number, number, number]; f: number }; private lamps: { l: Lamp; a: number; b: number }[] = []; private pull = 9; private step = -1; private s: Struct; private seen = '';
   constructor(s: Struct, body: Geo, gold: Geo) {
     this.s = s; this.root.position.set(s.x, s.y, s.z); this.root.rotation.y = s.yaw; this.root.name = 'molar';
     const D = '#3b1147', K = '#1d0a26'; body.tex(TX.metal, 1.2).box(1.1, 2.1, .84, D, { y: 1.05, z: -.03 }, .05).box(1.2, .16, 1, K, { y: .08 }).box(1.16, .36, .5, K, { y: 2.28, z: .05 }, .05)
       .box(1.04, .1, .17, D, { y: 1.65, z: .475 }, .03).box(1.04, .1, .17, D, { y: 1.11, z: .475 }, .03).box(.07, .48, .17, D, { x: -.485, y: EYE, z: .475 }, .02).box(.07, .48, .17, D, { x: .485, y: EYE, z: .475 }, .02).box(.03, .46, .14, K, { x: -.15, y: EYE, z: .46 }, .008).box(.03, .46, .14, K, { x: .15, y: EYE, z: .46 }, .008).box(.96, .5, .02, '#08030b', { y: EYE, z: .4 }, 0)
-      .box(.64, .32, .2, K, { y: .42, z: .49 }, .04).box(.5, .2, .03, '#08030b', { y: .44, z: .585 }, .005).box(.16, .3, .16, K, { x: .62, y: 1.2, z: .1 }, .04);
+      .box(.64, .32, .2, K, { y: .42, z: .49 }, .04).box(.5, .2, .03, '#08030b', { y: .44, z: .585 }, .005).box(.16, .3, .16, K, { x: LEVER.x + .08, y: LEVER.y, z: LEVER.z }, .04);
     gold.push({ y: 2.7, z: .05, s: 1.15 }).lathe([[0, -.07], [.13, -.07], [.17, 0], [.19, .1], [.165, .165], [0, .15]], 16, '#ffce4a', { sz: .88 }); for (const x of [-1, 1]) { for (const z of [-1, 1]) gold.ball(.1, 1, '#ffce4a', { x: x * .08, y: .12, z: z * .068, sy: .8 }); gold.lathe([[0, -.25], [.03, -.23], [.062, -.12], [.085, -.02]], 10, '#ffce4a', { x: x * .085, rz: x * .14, sz: .95 }); } gold.pop();
 
     const P: number[] = [], N: number[] = [], U: number[] = [], C: number[] = []; for (let r = 0; r < 3; r++) for (let j = 0; j < ARCS; j++) { const a = ((j / ARCS) * 2 - 1) * ARC, b = (((j + 1) / ARCS) * 2 - 1) * ARC, x = -.3 + r * .3, q = (h: number, side: number, k: number) => { P.push(x + side * .134, EYE + Math.sin(h) * R, FRONT + Math.cos(h) * R); N.push(0, Math.sin(h), Math.cos(h)); U.push(0, 0); void k; const l = .12 + 1.05 * Math.cos(h / ARC * 1.42) ** 1.3; C.push(l, l, l); }; q(a, -1, 0); q(a, 1, 0); q(b, 1, 0); q(a, -1, 0); q(b, 1, 0); q(b, -1, 0); }
@@ -50,13 +52,15 @@ export class Molar {
     for (const x of [-1, 1]) lamp({ k: 'lime', i: 0, n: 1 }, () => e.fin([[-.035, -.04], [.045, 0], [-.035, .04]], .012, '#ffffff', { x: x * .463, y: EYE, z: .572, rz: x > 0 ? Math.PI : 0 })); const spots: [number, number][] = []; for (let i = 0; i < 10; i++) spots.push([-.54 + i * .12, 2.435]); spots.push([.56, 2.33], [.56, 2.23]); for (let i = 9; i >= 0; i--) spots.push([-.54 + i * .12, 2.125]); spots.push([-.56, 2.23], [-.56, 2.33]);
     spots.forEach(([x, y], i) => lamp({ k: 'bulb', i, n: spots.length }, () => e.rock(.026, 0, 0, '#ffffff', { x, y, z: .315 }))); this.neon = new THREE.Mesh(e.build(), new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }));
 
-    this.lever = mesh(new Geo().tex(TX.metal).cyl(.026, .032, .6, 8, '#d5dae0', { y: .3 }).ball(.085, 2, '#e0186f', { y: .64 }).cyl(.05, .05, .09, 10, '#8a8f98', { rz: Math.PI / 2 })); this.lever.position.set(.7, 1.2, .1); this.root.add(this.face, this.neon, this.lever); this.light = { ...this.at(0, 1.5, 1.15), r: 5, c: [1.6, .3, 1.4], f: 0 }; this.paint(); this.turn();
+    this.lever = mesh(new Geo().tex(TX.metal).cyl(.026, .032, .6, 8, '#d5dae0', { y: .3 }).ball(.085, 2, '#e0186f', { y: .64 }).cyl(.05, .05, .09, 10, '#8a8f98', { rz: Math.PI / 2 })); this.lever.position.set(LEVER.x, LEVER.y, LEVER.z); this.root.add(this.face, this.neon, this.lever); this.light = { ...this.at(0, 1.5, 1.15), r: 5, c: [1.6, .3, 1.4], f: 0 }; this.paint(); this.turn();
   }
   /** A spot on the machine, in the world. */
   at(x: number, y: number, z: number) { const c = Math.cos(this.s.yaw), q = Math.sin(this.s.yaw); return { x: this.s.x + x * c + z * q, y: this.s.y + y, z: this.s.z - x * q + z * c }; }
   /** Out of the front of it. */
   get out() { return { x: Math.sin(this.s.yaw), z: Math.cos(this.s.yaw) }; }
-  spin(r: readonly number[]) { this.act.spin(r); this.pull = 0; }
+  spin(r: readonly number[]) { this.act.spin(r); this.pull = -.1; /* a hand has to get there first */ }
+  /** The ball on the lever, in the world. */
+  ball(o: THREE.Vector3) { return this.lever.localToWorld(o.set(0, .64, 0)); }
   end(pay: number) { this.act.end(pay); }
   private paint() {
     const a = this.neon.geometry.getAttribute('color') as THREE.BufferAttribute, d = a.array as Float32Array, A = this.act; let r = 0, g = 0, b = 0; for (const o of this.lamps) { const c = lampAt(A.mood, A.t, o.l); for (let i = o.a * 3; i < o.b * 3; i += 3) { d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; } r += c[0]; g += c[1]; b += c[2]; }
@@ -65,7 +69,7 @@ export class Molar {
   private turn() { const a = this.face.geometry.getAttribute('uv') as THREE.BufferAttribute, d = a.array as Float32Array, X = this.act.reels; let i = 0; for (let r = 0; r < 3; r++) { const fast = X.speed[r]! > 6, u0 = (fast ? 134 : 3) / W, u1 = (fast ? 252 : 121) / W, v = (X.at[r]! + .5) / 5; for (let j = 0; j < ARCS; j++) { const p = v + ((j / ARCS) * 2 - 1) * ARC / 6.28319, q = v + (((j + 1) / ARCS) * 2 - 1) * ARC / 6.28319; for (const [u, w] of [[u0, p], [u1, p], [u1, q], [u0, p], [u1, q], [u0, q]] as [number, number][]) { d[i++] = u; d[i++] = w; } } } a.needsUpdate = true; }
   /** `far` is how far away you are: from a distance only the slow parts are worth the work. Returns the reels that stopped. */
   update(dt: number, far: number): number[] {
-    const A = this.act, hit = A.update(dt), n = Math.floor(A.t * (far > 40 ? 4 : 30)); this.pull += dt; const p = this.pull; this.lever.rotation.x = p > 2 ? 0 : p < .16 ? (p / .16) ** 2 * 1.35 : p < .3 ? 1.35 : 1.35 * Math.exp(-(p - .3) * 9) * Math.cos((p - .3) * 15);
+    const A = this.act, hit = A.update(dt), n = Math.floor(A.t * (far > 40 ? 4 : 30)); this.pull += dt; const p = this.pull; this.lever.rotation.x = p > 2 || p < 0 ? 0 : p < .16 ? (p / .16) ** 2 * 1.35 : p < .3 ? 1.35 : 1.35 * Math.exp(-(p - .3) * 9) * Math.cos((p - .3) * 15);
     if (n !== this.step || this.seen !== A.mood) { this.step = n; this.seen = A.mood; this.paint(); } if (A.reels.t < 5) this.turn(); (this.face.material as THREE.MeshBasicMaterial).color.setScalar(A.mood === 'jackpot' || A.mood === 'win' ? 1.25 + .25 * Math.sin(A.t * 15) : A.mood === 'lose' ? .5 + .5 * Math.min(1, A.t / 1.4) : 1); return hit;
   }
 }
