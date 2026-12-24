@@ -130,6 +130,9 @@ export function buildLevel(isle: number): Level {
 const cell = (v: number) => clamp(Math.floor((v + HALF) / 8), 0, 19);
 export const near = (L: Level, x: number, z: number): Prim[] => L.cells[cell(z) * 20 + cell(x)]!;
 /** What is underfoot, for footsteps and dust. */
-export function matAt(L: Level, x: number, z: number, y: number): number { for (const p of near(L, x, z)) if (Math.abs(p.y + p.hy - y) < .2 && Math.hypot(p.x - x, p.z - z) < Math.hypot(p.hx, p.hz) + .1) return p.mat; if (y < .12) return MAT.water; return L.isle === 0 ? grassy(L, x, z) > .5 ? 1 : 0 : L.isle === 1 ? 1 : 3; }
+export function matAt(L: Level, x: number, z: number, y: number): number { for (const p of near(L, x, z)) if (Math.abs(p.y + p.hy - y) < .2 && Math.hypot(p.x - x, p.z - z) < Math.hypot(p.hx, p.hz) + .1) return p.mat; if (y < .12) return MAT.water; return soil(L, x, z); }
+const soil = (L: Level, x: number, z: number): number => L.isle === 0 ? grassy(L, x, z) > .5 ? 1 : 0 : L.isle === 1 ? 1 : 3;
+/** What a bullet or a swing that stopped here ran into. */
+export function stuffAt(L: Level, x: number, y: number, z: number): number { for (const p of near(L, x, z)) { if (p.who !== undefined || Math.abs(y - p.y) > p.hy + .08) continue; const c = Math.cos(p.yaw), n = Math.sin(p.yaw), X = x - p.x, Z = z - p.z; if (p.k === 'cyl' ? Math.hypot(X, Z) < p.hx + .08 : Math.abs(c * X - n * Z) < p.hx + .08 && Math.abs(n * X + c * Z) < p.hz + .08) return p.mat; } return soil(L, x, z); }
 /** 0 bare to 1 thick grass. */
 export function grassy(L: Level, x: number, z: number): number { const y = groundAt(L, x, z), n = fbm(x * .12, z * .12, 3, 80 + L.isle), s = slopeAt(L, x, z); let k = smoothstep([1.5, .9, 2.4][L.isle]!, [2.4, 1.6, 3.6][L.isle]!, y + n * 1.1) * smoothstep(.95, .55, Math.hypot(s.x, s.z)) * smoothstep(1, 2.2, pathDist(L, x, z) + n * .6); for (const p of L.pads) if (p.k !== 1 || L.isle !== 1 || p.r < 15) k *= smoothstep(p.r * .72, p.r * 1.05, Math.hypot(x - p.x, z - p.z)); if (L.isle === 2) k *= .7 * smoothstep(-.1, .35, n); return clamp(k, 0, 1); }

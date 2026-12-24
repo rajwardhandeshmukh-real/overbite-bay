@@ -211,7 +211,7 @@ export class Sound {
       case FX.steal: return [{ n: 'steal', all: .4, far: 2 }];
       case FX.travel: return [{ n: 'travel', all: .85, duck: .4, hold: 2.6 }];
       case FX.wave: return [{ n: 'wave', g: own ? .7 : .8, far: 1.8 }];
-      case FX.bossTell: return [{ n: 'tell.' + z(a, 2), far: 6, all: .45 }];
+      case FX.bossTell: return a < 0 ? [{ n: 'swing.1', g: .6, far: 2 }] /* a small fish winding up, not a giant */ : [{ n: 'tell.' + z(a, 2), far: 6, all: .45 }];
       case FX.clamp: return [{ n: 'clamp', far: 1.4 }];
       case FX.bounce: return [{ n: 'bounce', far: 1.3 }];
       case FX.tooth: return [{ n: 'tooth', far: 6, all: .6, duck: .25, hold: .4 }];

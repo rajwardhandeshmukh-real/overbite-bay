@@ -2,6 +2,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+/** A window no bigger than its screen, and all of it on the screen. */
+export function fitTo<T extends { width: number; height: number; x?: number; y?: number }>(s: T, a: { x: number; y: number; width: number; height: number }): T { const o = { ...s, width: Math.min(s.width, a.width), height: Math.min(s.height, a.height) }; if (o.x !== undefined && o.y !== undefined) { o.x = Math.max(a.x, Math.min(o.x, a.x + a.width - o.width)); o.y = Math.max(a.y, Math.min(o.y, a.y + a.height - o.height)); } return o; }
 export type LoadResult = { data: unknown; status: 'ok' | 'recovered' | 'new' | 'damaged' };
 export const MAX_BYTES = 512 * 1024;
 

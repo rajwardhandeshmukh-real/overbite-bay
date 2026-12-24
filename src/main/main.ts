@@ -1,7 +1,7 @@
 import { app, BrowserWindow, ipcMain, Menu, powerSaveBlocker, protocol, screen, session } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { loadSafe, saveSafe, MAX_BYTES } from './store.ts';
+import { fitTo, loadSafe, saveSafe, MAX_BYTES } from './store.ts';
 
 const SCHEME = 'overbite';
 const ORIGIN = `${SCHEME}://app`;
@@ -46,6 +46,11 @@ type WinState = { x?: number; y?: number; width: number; height: number; fullscr
 const data = () => app.getPath('userData');
 
 function loadWindowState(): WinState {
+  const s = savedWindow();
+  const on = s.x !== undefined && s.y !== undefined ? screen.getDisplayMatching({ x: s.x, y: s.y, width: s.width, height: s.height }) : screen.getPrimaryDisplay();
+  return fitTo(s, on.workArea);
+}
+function savedWindow(): WinState {
   const def: WinState = { width: 1280, height: 800, fullscreen: false, maximized: false };
   const raw = loadSafe(data(), 'window.json').data as Partial<WinState> | null;
   if (!raw) return def;
@@ -69,7 +74,7 @@ let blocker = -1;
 function createWindow(): void {
   const st = loadWindowState();
   win = new BrowserWindow({
-    ...st, minWidth: 960, minHeight: 600, show: false, title: 'Overbite Bay', backgroundColor: '#17245a',
+    ...st, minWidth: Math.min(960, st.width), minHeight: Math.min(600, st.height), show: false, title: 'Overbite Bay', backgroundColor: '#17245a',
     autoHideMenuBar: true, fullscreenable: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

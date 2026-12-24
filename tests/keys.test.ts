@@ -1,0 +1,5 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { defaults } from '../src/client/settings.ts';
+const on: Record<string, ((e: any) => void)[]> = {}; Object.assign(globalThis, { addEventListener: (n: string, f: any) => { (on[n] ??= []).push(f); }, document: { addEventListener() {}, pointerLockElement: null, exitPointerLock() {} } });
+const { Controls } = await import('../src/client/input.ts');
+const key = (o: object) => { let kept = true; const e = { repeat: false, metaKey: false, altKey: false, ctrlKey: false, key: '', ...o, preventDefault() { kept = false; }, stopPropagation() {} }; for (const f of on.keydown!) f(e); return kept; };
+test('the system keys for closing the game still work while playing, the game keys do not leak', () => { const c = new Controls({ requestPointerLock() {} } as any, defaults()); c.force = true; c.playing = true; assert.equal(key({ code: 'F4', altKey: true }), true, 'Alt+F4 closes the window on Windows'); assert.equal(key({ code: 'KeyQ', metaKey: true }), true, 'Command+Q'); assert.equal(key({ code: 'Space' }), false, 'Space is for jumping'); assert.equal(c.tapped.has('F4'), false); });

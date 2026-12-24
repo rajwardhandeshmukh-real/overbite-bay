@@ -88,7 +88,7 @@ class App implements Game {
   /** Open a menu on top of the running game. */
   private over(s: 'shop' | 'boat' | 'victory' | 'pause' | 'room') { this.ctl.setPlaying(false); this.menus.show(s); }
   private hostSession(fresh: boolean) { this.teardown(); this.isHost = true; this.sessionTok = this.save.token; if (fresh) { this.save.run = null; this.save.gear = { rod: 0, lure: 0 }; } const H = this.hostG = new GameHost({ run: this.save.run, seed: (Math.random() * 2 ** 31) | 0 }); H.d.onSave = r => { this.save.run = r; void this.store(); }; const [a, b] = directPair(); H.addLink(a, true); this.begin(b, true); H.advance(performance.now()); }
-  play(fresh: boolean) { this.hostSession(fresh); }
+  play(fresh: boolean) { this.hostSession(fresh); if (fresh) this.relearn(); }
   host() { this.hostSession(false); this.openRoom(); this.over('room'); }
   turn() { const t = this.s.turn; return t.url && turnOk(t.url) ? t : null; }
   openRoom() {
