@@ -60,9 +60,9 @@ The 10-minute soak was run on version 2.0.0 and not repeated since. The limits, 
 | Memory, 10-minute soak on High | under 1.2 GB | 928 MB at the start, 994 MB at the end, which was also the most. The last reading came just after a new island loaded; before that it was 821 to 929 MB |
 | Memory aim | under 800 MB | **Missed on High.** About 715 MB on Low and 780 MB on Medium |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5 |
-| Growth over time, with three friends | none | Level: 793, 761, 769 and 756 MB after four rounds of friends swapping items, leaving and coming back |
+| Growth over time, with three friends | none | Level: 828, 771, 769 and 756 MB after four rounds of friends swapping items, leaving and coming back |
 | Frame rate in the soak | 60 | 60 average, lowest reading 48; 10 slow frames out of 36,137 |
-| Triangles | 250,000 | 244,000 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Triangles | 250,000 | 243,999 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 197 at most, in the same views |
 | Physics bodies | 60 | 31 at most, with four players |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,768 MB, once. The guard stopped that run |
