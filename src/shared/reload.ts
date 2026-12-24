@@ -39,8 +39,8 @@ export interface Going { id: number; t: number; plan: Plan; /** 0 to 1. */ u: nu
 export class ReloadClock {
   t = 0; private h = 0; private wait = 0;
   step(host: number, dt: number) {
-    if (host <= 0) return this.t = this.h = this.wait = 0; const news = host !== this.h; this.wait = news ? 0 : this.wait + dt; this.h = host; if (!this.t || host < this.t - .3) return this.t = host; /* the first message, or a new reload */
-    const off = host - this.t; if (news && off > .12) return this.t = host; /* far behind: catch up */ if (this.wait > .22) return this.t; /* nothing heard for a while: hold still, not run ahead of the gun */ return this.t += dt * (news ? off < -.03 ? .6 : 1 + Math.max(0, off) * 3 : 1);
+    if (host <= 0) return this.t = this.h = this.wait = 0; const news = host !== this.h, again = host < this.h; this.wait = news ? 0 : this.wait + dt; this.h = host; if (!this.t || again) return this.t = host; /* the first message, or a new reload: within one, the host's own number only rises */
+    const off = host - this.t; if (news && off > .12) return this.t = host; /* far behind: catch up */ if (this.wait > .5) return this.t; /* nothing heard for a while: hold still, not run ahead of the gun */ return this.t += dt * (news ? off < -.03 ? .6 : 1 + Math.max(0, off) * 3 : 1);
   }
 }
 export function going(id: number, t: number, from: Works): Going | null { const p = t > 0 ? plan(id, from) : null; return p ? { id, t, plan: p, u: Math.min(1, t / p.end), from } : null; }

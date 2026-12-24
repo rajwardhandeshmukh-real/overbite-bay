@@ -80,7 +80,7 @@ class App implements Game {
 
   // ---- starting and stopping a session
   private begin(link: Link, local: boolean) {
-    for (const c of this.cast) c.p.root.removeFromParent(); for (const l of this.leapers) l.b.o.removeFromParent(); const c = this.client = new GameClient(link, this.myLook(), this.sessionTok, { local }); this.wv.reset(); this.hud.reset(); if (this.phase !== 'lost') { this.since = performance.now(); this.glitter = 0; } /* coming back after a lost line is still the same day at work */ this.phase = 'joining'; this.isle = -1; this.acc = 0; this.ctl.slot = 0; this.ctl.yaw = this.ctl.pitch = 0; this.bot = null; this.mute = 0; void bridge.keepAwake(true).catch(() => {});
+    for (const c of this.cast) c.p.root.removeFromParent(); for (const l of this.leapers) l.b.o.removeFromParent(); const c = this.client = new GameClient(link, this.myLook(), this.sessionTok, { local }); this.wv.reset(); this.hud.reset(); const day = local ? '' : this.menus.lastCode; if (!day || day !== this.day) { this.since = performance.now(); this.glitter = 0; } this.day = day; /* coming back into the same room after a lost line is still the same day at work */ this.phase = 'joining'; this.isle = -1; this.acc = 0; this.ctl.slot = 0; this.ctl.yaw = this.ctl.pitch = 0; this.bot = null; this.mute = 0; void bridge.keepAwake(true).catch(() => {});
     c.onFx = l => { if (this.client === c) for (const f of l) this.effect(f); }; c.onMeta = (m, first) => { if (this.client === c) this.meta(m, first); }; c.onEnd = (r, v) => { if (this.client === c) this.ended(r, v); };
     c.onCatch = (sp, g, by, size) => { const e = this.save.guide[sp]!, had = e.c > 0; if (by !== c.id && had) return; e.c++; if (g) e.g++; e.best = Math.max(e.best, size); this.awards.check(); if (!had) { const n = this.save.guide.filter(x => x.c).length, hat = HATS.find(x => x.need === n); this.hud.toast(`New in the fish file: ${SPECIES[sp]!.name}`, 'good', 3600); if (hat) this.hud.toast(`Hat unlocked: ${hat.name}`, 'gold', 4200); this.snd.ui('quest'); } void this.store(); };
     c.onSay = (npc, lines, kind) => { if (this.client !== c) return; if (kind === 3) { this.menus.shopNpc = npc; this.over('shop'); this.snd.ui('open'); } else if (kind === 4) { this.over('boat'); this.snd.ui('open'); } else { this.hud.say(npc, lines, kind); this.mute = ACT; } }; c.onTrick = (by, n) => { if (by === c.id) { this.save.tricks += n; void this.store(); } };
@@ -104,7 +104,8 @@ class App implements Game {
   }
   cancelJoin() { this.joinTry++; this.retries = 0; this.teardown(); if (this.phase !== 'title') this.toTitle(); }
   private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { $('tags').style.visibility = 'hidden'; this.hud.reset(); this.blur = 0; this.stage.post.clear(); this.wv.reset(); this.snd.quiet(); this.snd.hush(); } }
-  leave() { this.joinTry++; this.retries = 0; this.teardown(); this.toTitle(); void this.store(true); }
+  private day = '';
+  leave() { this.day = ''; this.joinTry++; this.retries = 0; this.teardown(); this.toTitle(); void this.store(true); }
   quit() { this.teardown(); void this.store(true).then(() => bridge.quit()); }
   private ended(r: EndReason, ver: string) {
     const code = this.menus.lastCode; if (r === 'lost' && !this.isHost && this.phase === 'play') { this.retries = 3; this.phase = 'lost'; this.ctl.setPlaying(false); this.join(code); return; } this.joinTry++; this.teardown(); this.toTitle(); const M: Record<EndReason, [string, string, string?]> = {

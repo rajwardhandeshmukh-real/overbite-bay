@@ -4,7 +4,7 @@ export const TIPS = {
   launch: { title: 'It is coming for you', text: 'A landed fish fights until one of you is a statistic. Press {slot2} for your briefcase, or use anything else you own.', drop: true },
   kill: { title: 'Dealt with', text: 'Belly up, crosses for eyes: it has stopped appealing. Pick it up with {grab} and take it to the big scale.', drop: true },
   sea: { title: 'It is still fighting', text: 'A live fish in the water has not left. It is thinking. Shoot it from the shore or stand your ground: it will be back.' },
-  swim: { title: 'Both hands, please', text: 'You need them to swim, so everything you hold is put away until you can stand. Press {grab} to shove whatever is in your face.' },
+  swim: { title: 'Both hands, please', text: 'You need them to swim, so weapons and rods are put away until you can stand, and a fish you carry floats off. Press {grab} to shove whatever is in your face.' },
   style: { title: 'Showing off pays', text: 'Finish a fish in the air, in the face, from far away or after a full spin, and every badge multiplies its price. The Handbook has all of them. The fish gets nothing.', later: true },
   look: { title: 'Have a proper look', text: 'Press {inspect} to look over whatever you are holding: what it weighs, what it does and what it will fetch. Works on fish, guns and luggage.', later: true },
   gold: { title: 'Gold teeth', text: 'This one shines, and it is worth six times the usual price. Friendships have ended over less.' },

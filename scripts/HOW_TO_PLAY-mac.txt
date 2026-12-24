@@ -50,7 +50,7 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   E              Talk, pick up, put down, ring the bell (hold: help a friend up)
   Left click     Cast, reel in, swing, shoot, throw (hold for more power)
   Right click    Aim
-  R              Reload. If you stop halfway, the next one carries on from there
+  R              Reload. Stop halfway and what is already in stays in
   F or I         Look over whatever you are holding
   1              Fishing rod
   2 to 7         Weapons
