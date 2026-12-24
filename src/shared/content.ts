@@ -1,5 +1,5 @@
 // Every name, number and line of dialogue in the game. Plain data, shared by host and clients.
-export const GAME = 'Overbite Bay', GAME_VERSION = '2.0.1', PROTOCOL = 21;
+export const GAME = 'Overbite Bay', GAME_VERSION = '2.0.2', PROTOCOL = 21;
 export const MAX_PLAYERS = 4, TICK = 60, DT = 1 / TICK, GRAV = 18, SEA = 0;
 
 export const BT = { jump: 1, sprint: 2, grab: 4, use: 8, aim: 16, emote: 32, reload: 64 } as const;

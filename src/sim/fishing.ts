@@ -32,7 +32,11 @@ export function fishingTick(w: World, p: Player, use: boolean, down: boolean, up
   }
 }
 function bite(w: World, p: Player, sp: number) { const f = p.fishing; f.sp = sp; f.size = .78 + Math.pow(w.rng.next(), 2.4) * 1.1; f.gilded = w.rng.next() < GILD_CHANCE * RODS[p.rod]!.luck * LURES[p.lure]!.gild; f.st = FS.bite; f.t = 0; w.fx(FX.bite, f.x, f.y, f.z, p.id, sp); }
-function start(w: World, p: Player) { const f = p.fishing; f.st = FS.fight; f.t = 0; f.tension = .4; f.slack = f.over = 0; f.dist = f.dist0 = Math.max(4, distXZ(p.mv, f)); f.px = p.mv.x; f.pz = p.mv.z; f.surge = 0; f.surgeT = .7; f.side = w.rng.next() < .5 ? -1 : 1; f.leap = 0; w.fx(FX.hooked, f.x, f.y, f.z, p.id, f.sp); }
+/** A hooked fish bolts for open water, so there is always this much sea to win back, however close to the beach it bit: about three quarters of an ordinary cast. */
+const BOLT = 14;
+/** How far from the player the beach begins, coming in from the hook. 3 when there is no beach in between, as on a pier. */
+function shoreline(w: World, p: Player, f: Fishing): number { const d = distXZ(p.mv, f), x = (f.x - p.mv.x) / (d || 1), z = (f.z - p.mv.z) / (d || 1); let s = d; while (s > 3 && groundAt(w.level, p.mv.x + x * s, p.mv.z + z * s) < -.7) s -= .25; return Math.max(3, s); }
+function start(w: World, p: Player) { const f = p.fishing; f.st = FS.fight; f.t = 0; f.tension = .4; f.slack = f.over = 0; f.dist = f.dist0 = Math.max(distXZ(p.mv, f), shoreline(w, p, f) + BOLT * RODS[p.rod]!.cast); f.px = p.mv.x; f.pz = p.mv.z; f.surge = 0; f.surgeT = .7; f.side = w.rng.next() < .5 ? -1 : 1; f.leap = 0; w.fx(FX.hooked, f.x, f.y, f.z, p.id, f.sp); }
 
 /** One tick of the tug of war. Split out so tests can play it. */
 export function tensionStep(f: Fishing, use: boolean, pull: number, rod: { line: number; reel: number }, rnd: () => number): 'fight' | 'snap' | 'slack' | 'land' {
@@ -42,7 +46,7 @@ export function tensionStep(f: Fishing, use: boolean, pull: number, rod: { line:
 }
 function fight(w: World, p: Player, use: boolean) {
   const f = p.fishing, s = SPECIES[f.sp]!; p.using = use; let r = tensionStep(f, use, clamp(s.pull * (.75 + f.size * .25), 0, 1.15), RODS[p.rod]!, () => w.rng.next()); const eye = w.eye(p), dx = f.x - p.mv.x, dz = f.z - p.mv.z, d = Math.hypot(dx, dz) || 1, a = Math.atan2(dz, dx) + f.side * f.surge * (2.6 / Math.max(6, d)) * 1.6 * DT, nd = d + clamp(f.dist - d, -14 * DT, 8 * DT), nx = p.mv.x + Math.cos(a) * nd, nz = p.mv.z + Math.sin(a) * nd;
-  if (groundAt(w.level, nx, nz) < -.7) { f.x = nx; f.z = nz; } else if (nd < d) { if (r === 'fight' && f.dist <= Math.hypot(f.x - f.px, f.z - f.pz) + 1) r = 'land'; } else f.side = -f.side; // up against the beach: it comes out once enough line is in, however far you ran
+  if (groundAt(w.level, nx, nz) < -.7) { f.x = nx; f.z = nz; } else if (nd < d) { if (r === 'fight' && f.dist <= Math.min(Math.hypot(f.x - f.px, f.z - f.pz) + 1, f.dist0 - (BOLT - 2) * RODS[p.rod]!.cast)) r = 'land'; } else f.side = -f.side; // up against the beach: it comes out once enough line is in, however far you ran or it swam along the shore
   if (f.leap > 0) f.leap -= DT; else if (f.surge > .75 && w.rng.next() < .01) { f.leap = .8; w.fx(FX.splash, f.x, 0, f.z, 1); } f.y = w.sea(f.x, f.z) - .35 + (f.leap > 0 ? Math.sin((.8 - f.leap) / .8 * Math.PI) * 1.9 : 0); if (p.mv.ground && f.surge > .4 && use) { p.mv.vx += dx / d * s.pull * f.size * 7 * DT; p.mv.vz += dz / d * s.pull * f.size * 7 * DT; }
   if (r === 'fight') return; if (r !== 'land') { w.fx(r === 'snap' ? FX.snap : FX.slack, eye.x, eye.y, eye.z, p.id); if (f.shoal && r === 'snap') { w.takeShoal(f.shoal); f.shoal = null; } resetFishing(p); if (r === 'snap') w.knock(p, Math.sin(p.yaw) * 4, 0, Math.cos(p.yaw) * 4); return; }
   const e = w.spawnFish(f.sp, f.x, w.sea(f.x, f.z) + .5, f.z, f.size, f.gilded); launchTo(w, e, p, clamp((f.tension - .3) / .6, 0, 1)); w.fx(FX.launch, f.x, 0, f.z, f.sp, s.big ? 1 : 0, f.gilded ? 1 : 0); if (f.shoal) w.takeShoal(f.shoal); f.shoal = null; w.onCatch(f.sp, f.gilded, p.id, f.size); p.stats.caught++; resetFishing(p);

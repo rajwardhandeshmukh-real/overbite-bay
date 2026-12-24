@@ -22,6 +22,7 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Going down costs a little money and a few seconds, never progress.
 - Heavy fish can be dragged alone, slowly. Two people carry them properly.
 - Running up the beach does not land a fish any faster than standing still: the line has to be reeled in.
+- A hooked fish always has at least 14 m of water, times the rod's casting distance, to be won back. It is measured from the shore, so it does not matter how close to the beach it bit or how far up the beach you stand. Ordinary and long casts are longer than that anyway.
 - The slot machine uses game money only, and pays back a little less than it takes.
 - E acts on the thing under the crosshair, or failing that one you only just miss, so a ball at someone's feet does not stop you talking to them.
 
