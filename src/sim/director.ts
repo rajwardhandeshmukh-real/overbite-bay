@@ -27,11 +27,9 @@ export class Director {
 
   // ------------------------------------------------------------ quests
   get quest() { return QUESTS[this.run.quest] ?? null; }
-  /** Work done towards a job nobody has given you yet. It is kept, and counted when the job is taken. */
-  private early = { q: -1, n: 0 };
   private goal(g: Goal, n: number, sp?: number) {
     const R = this.run, fits = (o?: Quest | null) => !!o && o.goal === g && (o.sp === undefined || o.sp === sp) && o.isle === R.isle, q = this.quest;
-    if (!q || R.step !== 1 || !fits(q)) { const k = R.quest + (R.step ? 1 : 0), o = QUESTS[k]; if (g !== 'boss' && fits(o)) { if (R.step === 0) R.count = Math.min(o!.n, R.count + n); else { if (this.early.q !== k) this.early = { q: k, n: 0 }; this.early.n += n; } this.dirty = true; this.saveT ||= 2; } return; }
+    if (!q || R.step !== 1 || !fits(q)) { const k = R.quest + (R.step ? 1 : 0), o = QUESTS[k]; if (g !== 'boss' && fits(o)) { if (R.step === 0) R.count = Math.min(o!.n, R.count + n); else { if (R.early.q !== k) R.early = { q: k, n: 0 }; R.early.n += n; } this.dirty = true; this.saveT ||= 2; } return; }
     this.onProgress(Math.min(q.n, R.count + n), q); this.run.count = Math.min(q.n, this.run.count + n); this.dirty = true; this.saveT ||= 2; if (this.run.count >= q.n) { this.run.step = 2; const s = this.storyNpc(); this.w.fx(FX.questNew, s.x, s.y + 2, s.z, 1); this.saveT = 1; }
   }
   private storyNpc() { return this.w.level.npcs.find(n => NPCS[n.i]!.role === 'story')!; }
@@ -39,7 +37,7 @@ export class Director {
     const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + 1.6, at.z, i, p.id);
     if (n.role === 'story' && q && q.isle === this.run.isle) {
       if (this.run.step === 0) { const had = this.run.count; this.run.step = 1; this.run.count = 0; this.dirty = true; this.saveT = 1; if (q.goal === 'buy' && this.run.weapons.some((o, k) => o && WEAPONS[k]!.price > 0)) this.goal('buy', 1); else if (had) this.goal(q.goal, had, q.sp); this.onSay(p, i, had && q.goal !== 'buy' ? [...q.ask, had >= q.n ? 'Oh. You have done it already. Well then. Talk to me again.' : `You have made a start, I see. That is ${had} of ${q.n} already.`] : q.ask, 1); this.w.fx(FX.questNew, at.x, at.y + 2, at.z, 0); return; }
-      if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = this.early.q === this.run.quest ? Math.min(QUESTS[this.run.quest]!.n, this.early.n) : 0; this.early = { q: -1, n: 0 }; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? ['Come back when you have shaken off the sand. I have something else.'] : [])], 2); this.dirty = true; this.saveT = .5; return; }
+      if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = this.run.early.q === this.run.quest ? Math.min(QUESTS[this.run.quest]!.n, this.run.early.n) : 0; this.run.early = { q: -1, n: 0 }; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? ['Come back when you have shaken off the sand. I have something else.'] : [])], 2); this.dirty = true; this.saveT = .5; return; }
       this.onSay(p, i, [q.hint + '.'], 0); return;
     }
     this.onSay(p, i, [this.rng.pick(n.idle)], 0);

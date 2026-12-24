@@ -23,3 +23,7 @@ test('if the fish on the beach is gone, you go and catch another', () => { const
 test('someone who has already sold a fish never sees it', () => { const l = new Lesson(false); l.update(now({ caught: 3, kills: 3, sold: 1, quest: 2 })); assert.ok(l.done); });
 test('a finished or skipped lesson stays away', () => { assert.ok(new Lesson(true).done); const l = new Lesson(false); l.skip(); assert.ok(l.done); assert.equal(l.step, null); });
 test('joining a friend further along skips the introductions', () => { const l = new Lesson(false); for (let i = 0; i < 60; i++) l.update(now({ turned: .05, quest: 5, step: 1 })); settle(l, { quest: 5, step: 1 }); for (let i = 0; i < 90; i++) l.update(now({ moved: .06, quest: 5, step: 1 })); settle(l, { quest: 5, step: 1 }); assert.equal(id(l), 'cast'); });
+
+test('with friends about, a friend\'s fish does not tick your fishing steps', () => {
+  const l = new Lesson(false); l.jump('cast'); settle(l, { step: 1, live: 1, alone: false }, 6); assert.equal(id(l), 'cast', 'you have not cast yet'); l.update(now({ step: 1, live: 1, alone: false, fs: FS.wait })); settle(l, { step: 1, live: 1, alone: false, fs: FS.wait }, 4); assert.equal(id(l), 'bite'); settle(l, { step: 1, live: 1, alone: false, fs: FS.fight }, 2); assert.equal(id(l), 'land'); settle(l, { step: 1, live: 1, alone: false, fs: FS.fight }, 3); assert.equal(id(l), 'land', 'still reeling'); settle(l, { step: 1, live: 2, alone: false, caught: 1 }, 2); assert.equal(id(l), 'arm');
+});

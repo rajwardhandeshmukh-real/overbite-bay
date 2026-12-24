@@ -38,7 +38,7 @@ export function fishThink(w: World, e: Ent): void {
       else { flop(w, e, F, floor, .4); if (F.cool < 0) { F.mode = 1; F.cool = .5; } } break;
     }
     case AI.thief:
-      if (!F.loot) { F.mode = 1; run(w, e, want + Math.sin(F.t * 7) * .35, s.speed, floor, false, 3.4); if (touch && F.cool < 0) { F.loot = w.onSteal(1); F.cool = 1; bite(s.dmg, 4, 3); F.t = 0; w.fx(FX.steal, e.x, e.y, e.z, F.loot); if (!F.loot) F.loot = 1; } } else { F.mode = 2; e.flags |= EF.angry; const flee = F.t < 5 ? want + Math.PI + Math.sin(F.t * 2) * .7 : yawTo(e.x, e.z); run(w, e, flee, s.speed * 1.05, floor, false, 3.4); } break;
+      if (!F.loot) { F.mode = 1; run(w, e, want + Math.sin(F.t * 7) * .35, s.speed, floor, false, 3.4); if (touch && F.cool < 0) { F.loot = w.onSteal(1); F.cool = 1; bite(s.dmg, 4, 3); F.t = 0; w.fx(FX.steal, e.x, e.y, e.z, F.loot); if (!F.loot) F.loot = -1; /* off it goes with nothing */ } } else { F.mode = 2; e.flags |= EF.angry; const flee = F.t < 5 ? want + Math.PI + Math.sin(F.t * 2) * .7 : yawTo(e.x, e.z); run(w, e, flee, s.speed * 1.05, floor, false, 3.4); } break;
     case AI.shock:
       F.mode = 1; if (F.n) { e.flags |= EF.shock; w.face(e, want, 6); if (F.cool < 0) { F.n = 0; F.cool = 2.6; w.fx(FX.shock, e.x, e.y, e.z, 1); for (const q of w.up) if (Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < 3.1 && Math.abs(q.mv.y - e.y) < 2.4 && w.hurt(q, s.dmg)) { q.shock = 1.1; w.drop(q); } } } else { run(w, e, want + Math.sin(F.t * 5) * .8, d > 2 ? s.speed : 1, floor); if (d < 4.5 && F.cool < 0) { F.n = 1; F.cool = .85; } } break;
     case AI.tank:

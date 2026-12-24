@@ -133,7 +133,7 @@ export class World {
   kill(e: Ent, by: number, extra: number[]) {
     e.hp = 0; e.fish!.t = 0; if (e.fish!.leap) this.solid(e, 'all'); this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, st = [...extra], h = e.y - e.r - floorAt(this.level, e.x, e.z, .1, e.y); if (e.air > .22 && h > .5) st.push(STYLE.air);
     if (p) { if (p.mv.air > .28 && !st.includes(STYLE.bank)) st.push(STYLE.jump); if (Math.abs(p.spin) > 5.6) { st.push(STYLE.spin); p.spin = 0; } p.stats.kills++; } if (e.hitBy.length > 1) st.push(STYLE.team);
-    e.styles = [...new Set(st)]; for (const c of e.styles) { e.mult += STYLES[c]!.mul; this.fx(FX.style, e.x, e.y + .4, e.z, c, by); } const F = e.fish!; if (F.loot) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 1, by); F.loot = 0; }
+    e.styles = [...new Set(st)]; for (const c of e.styles) { e.mult += STYLES[c]!.mul; this.fx(FX.style, e.x, e.y + .4, e.z, c, by); } const F = e.fish!; if (F.loot > 0) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 0, by); } F.loot = 0;
     this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, p, e.styles);
   }
   explode(x: number, y: number, z: number, R: number, dmg: number, by: number, own = false) {
@@ -274,7 +274,7 @@ export class World {
   private scaleTick() {
     const s = this.level.spots.find(o => o.id === 'scale'); if (!s) return; const top = s.y + .36;
     for (const e of [...this.ents]) { const fish = e.kind === EK.fish && this.dead(e), tooth = e.kind === EK.prop && e.sub === PROP.tooth; if ((!fish && !tooth) || e.flags & EF.held || Math.hypot(e.x - s.x, e.z - s.z) > 1.75 + e.half * .3 || e.y < s.y || e.y > top + 1.5) { if (fish) e.cook = Math.max(0, e.cook - .0001); continue; } if (e.data < 0) { e.data += DT; continue; } if (e.data !== -99 && e.vy > .5) continue;
-      if (fish && e.thrown && Math.hypot(e.thrown.x - s.x, e.thrown.z - s.z) > 6) { e.mult += STYLES[STYLE.dunk]!.mul; e.styles.push(STYLE.dunk); this.fx(FX.style, e.x, e.y + 1, e.z, STYLE.dunk, e.thrown.by); this.onStyle(e.thrown.by, 1); } this.onSell(e, e.thrown?.by ?? e.owner); this.remove(e); }
+      if (fish && e.thrown && Math.hypot(e.thrown.x - s.x, e.thrown.z - s.z) > 4) { e.mult += STYLES[STYLE.dunk]!.mul; e.styles.push(STYLE.dunk); this.fx(FX.style, e.x, e.y + 1, e.z, STYLE.dunk, e.thrown.by); this.onStyle(e.thrown.by, 1); } this.onSell(e, e.thrown?.by ?? e.owner); this.remove(e); }
   }
   private grillTick() {
     const g = this.level.structs.find(o => o.t === 'grill'); if (!g) return;
@@ -282,6 +282,7 @@ export class World {
   }
   step() {
     this.tick++; this.time = this.tick * DT; this.blastT = Math.max(0, this.blastT - DT); this.playersTick(); this.phys.step(); this.entsTick(); if (this.boss) { this.boss.tick(); if (this.boss) { for (const p of this.players) bossSolid(this.boss, p.mv); this.boss.bounceOff(); } }
+    if (this.want >= 0 && this.tick % 30 === 0 && !this.shoals.some(s => s.sp === this.want)) { const s = this.shoals.filter(o => o.claimed < 0).sort((a, b) => a.t - b.t)[0]; if (s) Object.assign(s, this.newShoal(), { sp: this.want }); } /* a job that names a fish always has some about */
     for (const s of this.shoals) { s.t -= DT; if (s.claimed < 0) { s.dir += Math.sin(this.time * .7 + s.sp) * .6 * DT; const nx = s.x + Math.cos(s.dir) * 1.3 * DT, nz = s.z + Math.sin(s.dir) * 1.3 * DT; if (groundAt(this.level, nx, nz) < -1.4 && Math.hypot(nx, nz) < 70) { s.x = nx; s.z = nz; } else s.dir += 2.4 * DT; if (s.t <= 0) Object.assign(s, this.newShoal()); } else if (!this.players.some(p => p.id === s.claimed && p.fishing.shoal === s)) s.claimed = -1; }
     for (const r of [...this.respawnQ]) if ((r.t -= DT) <= 0) { this.respawnQ.splice(this.respawnQ.indexOf(r), 1); this.spawnProp(r.p, r.x, r.y, r.z, true); }
   }

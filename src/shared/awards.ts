@@ -15,7 +15,7 @@ export const AWARDS: readonly Award[] = [
   { id: 'eat1', name: 'Lunch expenses', text: 'Grill a fish and eat it', pin: 'flame', n: 1, of: s => s.tally.eat },
   { id: 'air', name: 'Hang time', text: 'Finish off a fish while it is in the air', pin: 'wing', n: 1, of: trick(STYLE.air) },
   { id: 'home', name: 'Out of the park', text: 'Finish off a fish with a home run swing', pin: 'case', n: 1, of: trick(STYLE.home) },
-  { id: 'dunk', name: 'Nothing but scale', text: 'Throw a fish straight onto the big scale', pin: 'scale', n: 1, of: trick(STYLE.dunk) },
+  { id: 'dunk', name: 'Nothing but scale', text: 'Throw a fish onto the big scale from five steps away', pin: 'scale', n: 1, of: trick(STYLE.dunk) },
   { id: 'wet', name: 'Not getting away', text: 'Finish off a fish in the water', pin: 'wave', n: 1, of: s => s.tally.wet },
   { id: 'gold', name: 'Gold standard', text: 'Land a gold-toothed fish', pin: 'tooth', n: 1, of: s => sum(s.guide.map(e => e.g)) },
   { id: 'kinds5', name: 'Getting to know them', text: 'Land five kinds of fish', pin: 'book', n: 5, of: kinds },
@@ -41,15 +41,19 @@ export const TALLY = { kill: 0, sell: 0, eat: 0, wet: 0, styles: 0, top: 0, spin
 export type Tally = typeof TALLY;
 
 export class Awards {
-  private save: () => SaveData; private tell: (a: Award) => void; private m: Meta | null = null;
+  private save: () => SaveData; private tell: (a: Award) => void; private m: Meta | null = null; private raw: Meta | null = null;
   constructor(save: () => SaveData, tell: (a: Award) => void) { this.save = save; this.tell = tell; }
   /** Something happened in the world. `ground` is how high the ground is there: below zero is sea. Returns whether the counts changed. */
   fx(f: readonly number[], me: number, ground: number): boolean {
     const [code, , y = 0, , a = 0, b = 0, c = 0] = f, t = this.save().tally, up = (k: keyof Tally) => { t[k]++; };
-    if (code === FX.kill && c === me) { up('kill'); if (ground < -.3 && y < .8) up('wet'); } else if (code === FX.style && b === me && a >= 0 && a < 16) t.styles |= 1 << a; else if (code === FX.sell && c === me) { up('sell'); t.top = Math.max(t.top, Math.round(a)); } else if (code === FX.eat && a === me) up('eat'); else if (code === FX.win && b === me) up('spin'); else if (code === FX.scare && c === me && b < 4) up('scare'); else if (code === FX.down && a === me) up('down'); else if (code === FX.revive && b === me && a !== me) up('revive'); else return false;
+    if (code === FX.kill && c === me) { up('kill'); if (ground < -.3 && y < .8) up('wet'); } else if (code === FX.style && b === me && a >= 0 && a < 16) t.styles |= 1 << a; else if (code === FX.sell && c === me && b > 0) { up('sell'); t.top = Math.max(t.top, Math.round(a)); } else if (code === FX.eat && a === me) up('eat'); else if (code === FX.win && b === me) up('spin'); else if (code === FX.scare && c === me && b < 4) up('scare'); else if (code === FX.down && a === me) up('down'); else if (code === FX.revive && b === me && a !== me) up('revive'); else return false;
     this.check(); return true;
   }
-  meta(m: Meta, me: number) { this.m = m; if (m.players.some(p => p.on && p.id === me) && m.players.some(p => p.on && p.id !== me)) this.save().tally.crew ||= 1; this.check(); }
+  /** What a crew had before you came does not count as yours, only what goes up while you are there. `first` starts a new session. */
+  meta(m: Meta, me: number, first = false) {
+    const p = first ? null : this.raw, o = first || !this.m ? { ...m, coins: 0, weapons: [], dentures: m.dentures.map(() => 0), beaten: m.beaten.map(() => 0) } : this.m, own = (l: readonly boolean[]) => l.filter(Boolean).length, up = (k: 'dentures' | 'beaten') => m[k].map((v, i) => p && v > (p[k][i] ?? 0) ? v : o[k][i] ?? 0);
+    this.m = { ...m, coins: p && m.coins > p.coins ? m.coins : o.coins, weapons: p && own(m.weapons) > own(p.weapons) ? m.weapons : o.weapons, dentures: up('dentures'), beaten: up('beaten') }; this.raw = m; if (m.players.some(p => p.on && p.id === me) && m.players.some(p => p.on && p.id !== me)) this.save().tally.crew ||= 1; this.check();
+  }
   progress(id: string) { const a = AWARDS.find(o => o.id === id); return a ? Math.min(a.n, a.of(this.save(), this.m)) : 0; }
   has(id: string) { return this.save().awards.includes(id); }
   /** Hand out whatever has been earned and not yet given. */

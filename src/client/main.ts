@@ -1,7 +1,7 @@
 // Ties everything together: the game loop, hosting and joining, saving, and the title screen.
 import { Pace, tooSlow } from './pace.ts';
 import * as THREE from 'three';
-import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, STYLES } from '../shared/content.ts';
+import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, STYLES, W } from '../shared/content.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt, matAt } from '../shared/terrain.ts';
 import { Lesson } from './lesson.ts';
@@ -120,7 +120,7 @@ class App implements Game {
 
   // ---- things the host tells us
   private meta(m: Meta, first: boolean) {
-    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id);
+    const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id, first);
     if (m.isle !== this.isle) {
       this.isle = m.isle; this.phase = 'play'; const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
       this.last = performance.now();
@@ -128,7 +128,7 @@ class App implements Game {
   }
   private effect(f: number[]) {
     const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
-    if (code === FX.style && b === id && STYLES[a]) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal) H.once('thief');
+    if (code === FX.style && b === id && STYLES[a]) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && this.ctl.slot !== W.fizz + 1) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
     if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }
 

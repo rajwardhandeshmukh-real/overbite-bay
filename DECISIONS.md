@@ -30,10 +30,16 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - A live fish that falls in the sea is only wet. It swims at anyone in the water, and jumps back out if nobody is. It leaves only when everyone is down or far away. You can finish it off in the water too.
 - Jobs that ask for finished fish also count the ones finished shortly before the job was taken. "A firm letter" looked stuck because its two fish had already been dealt with.
 - A finished fish cannot be mistaken for a live one: belly up, crosses for eyes and a price over it. A counter in the middle of the screen says "1 of 2" each time one counts.
+- A fish that is shut in, or caught on something for a few seconds, jumps over it. If two jumps from the same spot fail, the third passes through whatever is in the way, so no fish can be stuck for good. Roofs are not safe from it either.
+- A finished fish never stays where nobody can get it. It slides off roofs, and one behind the shop counter is lifted back over it.
+- Shots at the sea end just under the waves where the fish is. They used to end at the height of the sea under your own feet, so about half of the good shots at a swimming fish missed.
+- A big fish bites as well as a small one of its kind. Its nose used to hold it out of its own biting range.
+- A fish about to jump out from under the pier swims clear of the planks first.
 
 ## Solid things (2.1.0)
 - Everything that looks solid is solid, from one list in `src/shared/shapes.ts` that the pictures and the physics both use: parasol, wreck ribs, buildings, pier posts, boat, islanders.
 - Islanders cannot be hurt. They cover their faces and shout, and bullets, flares, harpoons and thrown things bounce off them.
+- Things thrown at a giant bounce off it, and a hard throw hurts it a little. The Container Crab is stopped by the containers and the wreck, and tires itself out if it charges into one.
 - The dinghy is a new model with a closed bow and a floor. The sea is cut away inside the hull, so waves never show in it.
 
 ## Explaining the game (2.1.0)

@@ -28,3 +28,10 @@ test('achievements survive saving and loading, and nonsense in the file is dropp
   const old = JSON.parse(JSON.stringify(s)); delete old.awards; delete old.tally; assert.deepEqual(cleanSave(old, 'x').awards, []);
 });
 test('a save from before achievements gets credit for what it already shows', () => { const s = newSave('test-token-0000-abcdefabcdef'); s.guide[2]!.c = 4; s.run = { ...newRun(), beaten: [1, 0, 0] }; s.wins = 0; const { got } = book(s); assert.ok(got.includes('catch1')); });
+
+test('money taken back from a thief is not a sale', () => { const { a, got, s } = book(); a.fx([FX.sell, 0, 0, 0, 600, 0, ME], ME, 0); assert.deepEqual(got, []); assert.equal(s.tally.sell, 0); assert.equal(s.tally.top, 0); });
+test('joining a crew that has done everything earns nothing by itself; doing it with them does', () => {
+  const s = newSave('test-token-0000-abcdefabcdef'), got: string[] = [], a = new Awards(() => s, x => got.push(x.id)), full = { coins: 9000, weapons: WEAPONS.map(() => true), dentures: [255, 255, 127], beaten: [1, 1, 1] }; a.meta(meta(full), ME, true); a.meta(meta(full), ME); assert.deepEqual(got, []);
+  a.meta(meta({ ...full, beaten: [1, 1, 2] }), ME); assert.deepEqual(got, ['boss2']); a.meta(meta({ ...full, beaten: [1, 1, 2], coins: 9200 }), ME); assert.ok(got.includes('rich')); a.meta(meta({ ...full, dentures: [255, 255, 255], beaten: [1, 1, 2] }), ME); assert.ok(got.includes('crates')); a.meta(meta({ ...full, beaten: [3, 3, 3] }), ME, true); assert.ok(!got.includes('boss0'), 'another crew, another start');
+});
+test('someone who sold fish before achievements existed is not a beginner', () => { const old = JSON.parse(JSON.stringify({ ...newSave('test-token-0000-abcdefabcdef'), run: { ...newRun(), quest: 10, earned: 8200 } })); delete old.awards; delete old.tally; assert.ok(cleanSave(old, 'x').tally.sell > 0); old.run.earned = 0; assert.equal(cleanSave(old, 'x').tally.sell, 0); });
