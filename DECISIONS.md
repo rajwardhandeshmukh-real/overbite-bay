@@ -42,6 +42,12 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Things thrown at a giant bounce off it, and a hard throw hurts it a little. The Container Crab is stopped by the containers and the wreck, and tires itself out if it charges into one.
 - The dinghy is a new model with a closed bow and a floor. The sea is cut away inside the hull, so waves never show in it.
 
+- A giant's solid shape is a set of balls laid over the drawing, claws, legs, eyes and lamp post included. `tests/drawn.test.ts` shoots at every pose from all round and compares it with what is drawn.
+- Things sound and splinter like what they are: sand, grass, wood, rock or metal.
+
+## Fish a job asks for (2.1.0)
+- When a job names a fish, a shoal of that kind stays within casting distance of land and swims to a float that waits for it. Before, a rare one could stay out of reach for a very long time.
+
 ## Explaining the game (2.1.0)
 - A new game opens with an eleven-step lesson. Every step waits for you to do the thing, and it can be skipped or repeated from the pause menu.
 - The first time something new happens (a live fish in the sea, a gold tooth, an empty magazine) a card explains it once.

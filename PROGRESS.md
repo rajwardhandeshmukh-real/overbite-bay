@@ -8,6 +8,7 @@ To carry on:
 - `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`. Run `scripts/guard.sh check` after each.
 - Hit boxes: `src/shared/reach.ts` holds the shape of every loose thing and the rule for reaching. `tests/reach.test.ts` checks them, and the hands.
 - What is solid is in `src/shared/shapes.ts`, used by both the drawing and the physics. `tests/shapes.test.ts` and `tests/solid.test.ts` check it.
+- `tests/drawn.test.ts` compares the giants' hit shapes with the drawing, and looks for hollow or inside-out models. `tests/app/screens.mjs` checks the menus, cards, key labels, controller and lettering in the real app, at the normal and the smallest window size.
 - `tests/app/lesson.mjs` plays the whole first lesson and job two with real keys.
 - `DESIGN.md` says what the game is, `DECISIONS.md` why it is that way, `MORNING_REPORT.md` what was tested.
 
