@@ -1,19 +1,8 @@
 // The two vessels: the wreck on the beach and the dinghy that takes the crew between islands. Their curves come from shapes.ts, the same ones you bump into.
 import { BOAT, boatAt, boatHalf, boatRail, deckV, hullAt, ribAt, SHIP, shipBeam, shipTop, shipX, type V } from '../../shared/shapes.ts';
-import { blend, type Geo, mix, rgb, rnd, reseed, shade, type RGB } from './geo.ts';
+import { blend, type Geo, mix, rgb, rnd, reseed, shade, sheet } from './geo.ts';
 import { TX } from './textures.ts';
 
-type Paint = (i: number, j: number) => string | null;
-const sub = (a: V, b: V): V => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a: V, b: V): V => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a: V): V => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-/** A smooth curved sheet through a grid of points. `flip` turns it round, `shift` moves it along its own normal. Squares painted null are holes. */
-export function sheet(g: Geo, f: (i: number, j: number) => V, ni: number, nj: number, paint: Paint, flip = false, shift = 0) {
-  const P: V[][] = [], N: V[][] = [], cl = (v: number, m: number) => Math.max(0, Math.min(m, v)); for (let i = 0; i <= ni; i++) { P.push([]); for (let j = 0; j <= nj; j++) P[i]!.push(f(i, j)); }
-  for (let i = 0; i <= ni; i++) { N.push([]); for (let j = 0; j <= nj; j++) { let n = unit(cross(sub(P[cl(i + 1, ni)]![j]!, P[cl(i - 1, ni)]![j]!), sub(P[i]![cl(j + 1, nj)]!, P[i]![cl(j - 1, nj)]!))); if (flip) n = [-n[0], -n[1], -n[2]]; N[i]!.push(n); } }
-  if (shift) for (let i = 0; i <= ni; i++) for (let j = 0; j <= nj; j++) { const p = P[i]![j]!, n = N[i]![j]!; P[i]![j] = [p[0] + n[0] * shift, p[1] + n[1] * shift, p[2] + n[2] * shift]; }
-  const U: number[] = [0], W: number[] = [0]; for (let i = 1; i <= ni; i++) U.push(U[i - 1]! + Math.hypot(...sub(P[i]![nj]!, P[i - 1]![nj]!))); const m = ni >> 1; for (let j = 1; j <= nj; j++) W.push(W[j - 1]! + Math.hypot(...sub(P[m]![j]!, P[m]![j - 1]!)));
-  const p: number[] = [], n: number[] = [], u: number[] = [], C: RGB[] = []; for (let i = 0; i < ni; i++) for (let j = 0; j < nj; j++) { const c = paint(i, j); if (!c) continue; const k = rgb(c); for (const [a, b] of flip ? [[0, 0], [1, 1], [1, 0], [0, 0], [0, 1], [1, 1]] as const : [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) { p.push(...P[i + a]![j + b]!); n.push(...N[i + a]![j + b]!); u.push(W[j + b]!, U[i + a]!); C.push(k); } }
-  g.add({ p, n, u }, (_x, _y, _z, q) => C[q]!);
-}
 const NAVY = '#34506a', RED = '#c2402f', CREAM = '#f3e8d2', RUST = '#93502f', IRON = '#3a4049';
 
 export function drawWreck(g: Geo, e: Geo, au: Geo, sign: (w: number, h: number, t: { x: number; y: number; z: number; ry: number }, lines: string[], sub?: string) => void) {

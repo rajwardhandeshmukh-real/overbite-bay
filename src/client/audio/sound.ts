@@ -1,6 +1,6 @@
 // Plays everything: two aligned music layers per island, a bank of effects placed in the world, held loops, and gibberish for the locals.
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
-import { FX, SPECIES } from '../../shared/content.ts';
+import { FX, NPCS, SPECIES } from '../../shared/content.ts';
 import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
@@ -193,6 +193,8 @@ export class Sound {
       case FX.spin: return [{ n: 'spin', g: .9 }];
       case FX.win: return a >= 200 ? [{ n: 'win.1', far: 3, all: .3, duck: .4, hold: 2 }] : [{ n: 'win.0', far: 1.6 }];
       case FX.lose: return [{ n: 'lose', g: .9 }];
+      case FX.scare: return [{ n: 'yelp.' + z(b, 4), g: .9, r: .72 + .3 * (NPCS[z(a, NPCS.length - 1)]!.voice), far: 1.5 }];
+      case FX.rico: return [{ n: 'rico', g: .9, far: 1.8 }];
       case FX.talk: return [{ n: 'talk', g: .8 }];
       case FX.questDone: return [{ n: 'questDone', all: .85, duck: .55, hold: 1.7 }];
       case FX.questNew: return [{ n: 'questNew', all: .8, duck: .3, hold: .7 }];

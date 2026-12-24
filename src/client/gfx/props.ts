@@ -2,11 +2,11 @@
 import * as THREE from 'three';
 import { NPCS, PROP } from '../../shared/content.ts';
 import type { Level, Struct } from '../../shared/terrain.ts';
-import { blend, Geo, mix, paint, reseed, rgb, rnd, shade, type RGB } from './geo.ts';
+import { blend, Geo, mix, paint, reseed, rgb, rnd, shade, sheet, type RGB } from './geo.ts';
 import { goldMat, mesh, surf } from './mat.ts';
 import { TX } from './textures.ts';
 import { pierPosts } from '../../shared/shapes.ts';
-import { drawBoat, drawWreck, sheet } from './ship.ts';
+import { drawBoat, drawWreck } from './ship.ts';
 
 export const hdr = new THREE.MeshBasicMaterial({ vertexColors: true, fog: true }); hdr.userData.shared = true;
 /** Colours brighter than white, for things that shine. */

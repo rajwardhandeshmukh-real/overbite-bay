@@ -1,6 +1,6 @@
 // The one surface material everything is made of, with textures, bumps, wind, warm light spots, bending and hit flashes.
 import * as THREE from 'three';
-import { LAYERS, paintTiles, paintWater } from './textures.ts';
+import { LAYERS, paintTiles, paintWater, TX } from './textures.ts';
 export const GLOWS = 12;
 /** Shared by every shader in the game. */
 export const U = {
@@ -56,7 +56,7 @@ vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); { vec3 k=tC.rgb*2.; diffuseColor.
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.);`)
       .replace('#include <normal_fragment_maps>', `normal=bumpN(normal,-vViewPosition,vT.xy,(tN.xy*2.-1.)*uBump);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance+=vGl*diffuseColor.rgb; ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`);
+totalEmissiveRadiance+=vGl*diffuseColor.rgb; if(abs(vT.z-${TX.skin}.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.115,.075); ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`);
   }; return m;
 }
 /** Shadow versions of swaying or bending things must move the same way. */
