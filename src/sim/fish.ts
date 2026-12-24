@@ -3,19 +3,20 @@ import { AI, DT, EF, EK, FX, PROJ, SPECIES } from '../shared/content.ts';
 import { clamp, lookDir, qrot, wrapAngle, yawTo, type Rng } from '../shared/math.ts';
 import { blocked, floorAt, P_RADIUS } from '../shared/move.ts';
 import { groundAt } from '../shared/terrain.ts';
-import type { Ent, Player, World } from './world.ts';
+import { launchTo, type Ent, type Player, type World } from './world.ts';
 
 /** mode 0 = flopping about, not dangerous, small ones can be picked up. Other modes depend on the species. */
-export interface FishState { mode: number; t: number; dazed: number; cool: number; yaw: number; angry: number; n: number; loot: number; side: number; hop: number }
-export const newFish = (r: Rng): FishState => ({ mode: 0, t: 0, dazed: .8, cool: r.range(.4, 1.2), yaw: r.range(-3, 3), angry: 0, n: 0, loot: 0, side: r.next() < .5 ? -1 : 1, hop: r.range(.1, .4) });
-const LIFE = 55;
+export interface FishState { mode: number; t: number; dazed: number; cool: number; yaw: number; angry: number; n: number; loot: number; side: number; hop: number; sea: number; lost: number }
+export const newFish = (r: Rng): FishState => ({ mode: 0, t: 0, dazed: .8, cool: r.range(.4, 1.2), yaw: r.range(-3, 3), angry: 0, n: 0, loot: 0, side: r.next() < .5 ? -1 : 1, hop: r.range(.1, .4), sea: 0, lost: 0 });
+/** How far a fish will come after you, and how long it looks for you before it gives up and goes home. */
+const CHASE = 60, GIVE_UP = 20;
 
 export function fishThink(w: World, e: Ent): void {
   const F = e.fish!, s = SPECIES[e.sub]!, floor = w.onFloor(e, .2), held = (e.flags & EF.held) !== 0; F.t += DT; F.cool -= DT; F.angry = Math.max(0, F.angry - DT);
-  if (e.wet > (w.boss ? 3 : 1.6) && !held) { w.fx(FX.splash, e.x, 0, e.z, 1); if (F.loot) F.loot = 0; w.remove(e); return; } // back in the sea, gone
+  const foe = w.nearest(e.x, e.z, CHASE); F.lost = foe ? 0 : F.lost + DT; if (e.wet > .3 && !held) { inSea(w, e, F, foe); return; } F.sea = 0;
   if (held) { F.hop -= DT; if (F.hop <= 0) { F.hop = .18; const k = 6; e.tail?.setAngvel({ x: w.rng.range(-k, k), y: w.rng.range(-k * 2, k * 2), z: 0 }, true); } return; }
   if (F.dazed > 0) { F.dazed -= DT; F.mode = 0; flop(w, e, F, floor, .55); return; }
-  const p = w.nearest(e.x, e.z, e.age > LIFE ? 0 : 34); if (!p) { F.mode = 0; w.heavy(e); toSea(w, e, F, floor, s.speed); return; }
+  const p = foe; if (!p) { F.mode = 0; w.heavy(e); toSea(w, e, F, floor, s.speed); return; }
   const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), ax = qrot(e.q, { x: 0, y: 0, z: 1 }), near = clamp(dx * ax.x + dz * ax.z, -e.half, e.half), gap = Math.hypot(dx - ax.x * near, dz - ax.z * near) - e.r - P_RADIUS, touch = gap < .12 && p.mv.y < e.y + e.r + .3 && p.mv.y + 1.7 > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
   e.flags &= ~(EF.angry | EF.shock);
   switch (s.ai) {
@@ -48,13 +49,25 @@ export function fishThink(w: World, e: Ent): void {
     case AI.fire:
       F.mode = 1; e.flags |= EF.angry; run(w, e, want + Math.sin(F.t * 3.3) * 1.1, s.speed, floor, false, 2.8); if (floor && F.hop < 0) { F.hop = .45; if (w.ents.filter(o => o.kind === EK.proj && o.sub === PROJ.fire).length < 16 && groundAt(w.level, e.x, e.z) > .3) { const f = w.mk(EK.proj, PROJ.fire, e.x, floorAt(w.level, e.x, e.z, .1, e.y + .3), e.z, .5); f.ttl = 3.6; } } F.hop -= DT; if (touch && F.cool < 0) { F.cool = 1; if (bite(s.dmg, 6, 4)) p.burn = 2.5; } break;
     case AI.bomb:
-      if (F.mode === 2) { e.flags |= EF.angry; if (floor) run(w, e, want, s.speed * .6, floor); if (F.cool < 0) { const { x, y, z } = e; w.remove(e); w.explode(x, y, z, 5.4, 60, e.hitBy[0] ?? p.id, true); return; } } else { F.mode = 1; run(w, e, want, s.speed, floor, false, 2.6); if (d < 2.8 || e.hp < e.max * .35) { F.mode = 2; F.cool = 1.35; w.fx(FX.fizz, e.x, e.y, e.z, -1); } } break;
+      if (F.mode === 2) { e.flags |= EF.angry; if (floor) run(w, e, want, s.speed * .6, floor); if (F.cool < 0) { const { x, y, z } = e; if (e.hitBy.length) w.kill(e, e.hitBy[0]!, []); w.remove(e); w.explode(x, y, z, 5.4, 60, e.hitBy[0] ?? p.id, true); return; } } else { F.mode = 1; run(w, e, want, s.speed, floor, false, 2.6); if (d < 2.8 || e.hp < e.max * .35) { F.mode = 2; F.cool = 1.35; w.fx(FX.fizz, e.x, e.y, e.z, -1); } } break;
     case AI.duel:
       if (F.mode === 0 || F.mode === 1) { F.mode = 1; const a = want + F.side * 1.35; if (d > 8) run(w, e, want, s.speed * .7, floor); else run(w, e, a, s.speed * .45, floor); w.face(e, want, 9); if (F.cool < 0 && d < 10) { F.mode = 2; F.cool = .5; F.yaw = want; w.fx(FX.bossTell, e.x, e.y, e.z, -1); } }
       else if (F.mode === 2) { e.flags |= EF.angry; w.face(e, want, 12); F.yaw = want; if (F.cool < 0) { F.mode = 3; F.cool = .5; const f = lookDir(F.yaw, 0); w.vel(e, f.x * 18, 1.5, f.z * 18, true); } }
       else if (F.mode === 3) { e.flags |= EF.angry; w.face(e, F.yaw, 12); if (touch) bite(s.dmg, 10, 5); if (F.cool < 0) { F.n++; if (F.n >= 3) { F.n = 0; F.mode = 4; F.cool = 2.4; w.vel(e, 0, 0, 0, true); w.fx(FX.clamp, e.x, e.y, e.z, 1); } else { F.mode = 2; F.cool = .4; } } }
       else { w.face(e, F.yaw, 10, -1.1); if (F.cool < 0) { F.mode = 1; F.cool = 1; w.vel(e, 0, 5, 0); } } break;
   }
+}
+/** In the sea it is not beaten, only wet. It comes for you if you are swimming, and jumps back out if you are not. It goes home when there is nobody left standing. */
+function inSea(w: World, e: Ent, F: FishState, p: Player | null) {
+  const s = SPECIES[e.sub]!; F.sea += DT; e.flags &= ~(EF.angry | EF.shock); F.dazed = 0; w.heavy(e); if (!p) { if (F.lost > (w.up.length ? GIVE_UP : 1.5)) { w.fx(FX.splash, e.x, 0, e.z, 1); w.remove(e); } return; }
+  const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz) || 1, wade = p.mv.swim || w.depth(p.mv.x, p.mv.z) > .9 && p.mv.y < .2;
+  if (wade && d < 26) { const back = F.cool > .5 ? -1 : 1, v = Math.max(5, s.speed * .9); if (back < 0) F.sea = 0; e.flags |= EF.angry; const yaw = around(w, e, F, yawTo(dx * back, dz * back)), f = lookDir(yaw, 0); w.face(e, yaw, 8); w.vel(e, (f.x * v - e.vx) * .09, 0, (f.z * v - e.vz) * .09); if (d < e.r + e.half * .5 + .75 && Math.abs(p.mv.y + .9 - e.y) < 1.5 && F.cool < 0) { F.cool = 1.7; if (w.hurt(p, s.dmg, dx / d * 4, 1, dz / d * 4)) w.fx(FX.chomp, e.x, e.y, e.z, -1); } return; }
+  w.face(e, yawTo(dx, dz), 6, .3); if (F.sea < (F.loot ? 3 : 1.1)) return; const o = e.owner, l = F.loot; w.fx(FX.splash, e.x, 0, e.z, 2); launchTo(w, e, p, 0); e.owner = o; F.loot = l; F.sea = 0; e.wet = 0; F.dazed = Math.min(F.dazed, 1.9); F.cool = .3;
+}
+/** Swimming round the boat, posts and rocks: the first free direction on the side it is already going round. */
+function around(w: World, e: Ent, F: FishState, yaw: number) {
+  const L = w.level, r = e.r * .7, reach = e.r + e.half + .9, free = (a: number) => { const f = lookDir(a, 0); for (let d = .5; d <= reach; d += .3) if (blocked(L, e.x + f.x * d, e.y + .1, e.z + f.z * d, r)) return false; return true; };
+  if (free(yaw)) return yaw; for (let k = 0; k < 2; k++) { for (const o of [.45, .9, 1.35, 1.8, 2.3]) if (free(yaw + o * F.side)) return yaw + o * F.side; F.side = -F.side; } return yaw + Math.PI;
 }
 const heading = (e: Ent) => { const f = qrot(e.q, { x: 0, y: 0, z: 1 }); return yawTo(f.x, f.z); };
 /** Thrash: alternating kicks through nose and tail, which the joint turns into a real flop. */

@@ -15,7 +15,7 @@ export const FX = {
   cast: 1, hookIn: 2, bite: 3, hooked: 4, snap: 5, slack: 6, launch: 7, splash: 8, swing: 9, bonk: 10, hit: 11, armor: 12, impact: 13,
   staple: 14, flare: 15, shred: 16, harpoon: 17, reload: 18, dry: 19, boom: 20, fizz: 21, kill: 22, style: 23, sell: 24, buy: 25, grab: 26, toss: 27,
   land: 28, hurt: 29, down: 30, revive: 31, respawn: 32, eat: 33, sizzle: 34, cooked: 35, burnt: 36, spin: 37, win: 38, lose: 39, talk: 40, questDone: 41, questNew: 42,
-  denture: 43, roar: 44, slam: 45, bossHit: 46, phase: 47, bossDead: 48, shock: 49, spit: 50, fire: 51, puff: 52, steal: 53, travel: 54, wave: 55, tracer: 56, bossTell: 57, clamp: 58, bounce: 59, tooth: 60, chomp: 61, coin: 62,
+  denture: 43, roar: 44, slam: 45, bossHit: 46, phase: 47, bossDead: 48, shock: 49, spit: 50, fire: 51, puff: 52, steal: 53, travel: 54, wave: 55, tracer: 56, bossTell: 57, clamp: 58, bounce: 59, tooth: 60, chomp: 61, coin: 62, scare: 63, rico: 64,
 } as const;
 
 // ------------------------------------------------------------------ fish

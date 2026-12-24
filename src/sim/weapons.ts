@@ -3,6 +3,8 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { BT, DT, EK, FX, PROJ, STYLE, upgDmg, W, WEAPONS } from '../shared/content.ts';
 import { clamp, lookDir, type V3 } from '../shared/math.ts';
 import { nearestOn } from '../shared/reach.ts';
+import { P_HEIGHT } from '../shared/move.ts';
+import { BODY } from '../shared/terrain.ts';
 import type { Ent, Player, World } from './world.ts';
 
 export function weaponTick(w: World, p: Player, buttons: number, down: number, up: number): void {
@@ -22,23 +24,31 @@ function reload(w: World, p: Player, id: number) { p.reloadT = WEAPONS[id]!.relo
 function spread(w: World, p: Player, s: number): V3 { const a = w.rng.range(0, 6.283), r = Math.sqrt(w.rng.next()) * s; return lookDir(p.yaw + Math.cos(a) * r, clamp(p.pitch + Math.sin(a) * r, -1.57, 1.57)); }
 
 function shoot(w: World, p: Player, o: V3, dirs: V3[], range: number, dmg: number, kick: number, pierce: number, ads: boolean, id: number) {
-  const hits = new Map<Ent, { n: number; d: V3; t: number }>();
+  const hits = new Map<Ent, { n: number; d: V3; t: number }>(); let back = 0;
   for (const d of dirs) {
     const wall = w.ray(o, d, range).t, sea = d.y < -.01 ? (w.sea(o.x, o.z) - o.y) / d.y : range; let end = Math.min(wall, Math.max(0, sea) || range), left = pierce; const skip: Ent[] = [];
     const b = w.boss?.ray(o, d, end) ?? null; let stop = b ? b.t : end;
     while (left > 0) { const h = w.rayEnts(o, d, stop, p.lag, skip); if (!h) break; skip.push(h.e); left--; const r = hits.get(h.e); if (r) r.n++; else hits.set(h.e, { n: 1, d, t: h.t }); if (left === 0) { stop = h.t; break; } }
-    if (b && left > 0) { const far = id === W.shred ? clamp(1.25 - b.t / range, .35, 1) : 1; w.boss!.hit(b, dmg * far, p.id, d); } else if (stop >= end && end < range) { const x = o.x + d.x * end, y = o.y + d.y * end, z = o.z + d.z * end; w.fx(FX.impact, x, y, z, end === wall ? -1 : 4, id); }
+    if (b && left > 0) { const far = id === W.shred ? clamp(1.25 - b.t / range, .35, 1) : 1; w.boss!.hit(b, dmg * far, p.id, d); } else if (stop >= end && end < range) { const x = o.x + d.x * end, y = o.y + d.y * end, z = o.z + d.z * end, n = end === wall ? w.npcAt(x, y, z, .06) : undefined; if (n) { w.scare(n, 1, p.id); if (back++ < 4) ricochet(w, p, n, { x, y, z }, d, dmg, id, back === 1); } else w.fx(FX.impact, x, y, z, end === wall ? -1 : 4, id); }
     end = stop; if (id !== W.shred || w.rng.next() < .5) w.fx(FX.tracer, o.x, o.y, o.z, p.id, id, o.x + d.x * end, o.y + d.y * end, o.z + d.z * end);
   }
   let kills = 0; const killed: Ent[] = [];
   for (const [e, h] of hits) { const far = id === W.shred ? clamp(1.3 - h.t / range, .3, 1) : 1, st: number[] = []; if (h.t > 22) st.push(STYLE.long); if (id === W.harpoon && !ads && h.t > 5) st.push(STYLE.noscope); if (w.damage(e, dmg * h.n * far, p.id, { x: h.d.x, y: h.d.y + .22, z: h.d.z }, kick * (id === W.shred ? .4 + h.n * .09 : 1), { styles: st })) { kills++; killed.push(e); } }
   if (kills > 1) for (const e of killed) { e.mult += .75; w.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, p.id); }
 }
+/** People are bulletproof here. The shot comes back, stings whoever is in the way, and counts as a trick if that is a fish. */
+function ricochet(w: World, p: Player, n: { i: number; x: number; z: number }, at: V3, d: V3, dmg: number, id: number, loud: boolean) {
+  const b = w.bounce(n, at, d, p.id), R = 22; let end = w.ray(b.o, b.d, R).t; const h = w.rayEnts(b.o, b.d, end, 0); if (h) end = h.t; let q: Player | null = null;
+  for (const o of w.up) { const dx = o.mv.x - b.o.x, dz = o.mv.z - b.o.z, t = Math.max(0, dx * b.d.x + dz * b.d.z) / (b.d.x * b.d.x + b.d.z * b.d.z || 1), y = b.o.y + b.d.y * t; if (t < end && Math.hypot(b.o.x + b.d.x * t - o.mv.x, b.o.z + b.d.z * t - o.mv.z) < .42 && y > o.mv.y && y < o.mv.y + P_HEIGHT + .1) { end = t; q = o; } }
+  if (loud) w.fx(FX.rico, at.x, at.y, at.z, n.i, id); w.fx(FX.tracer, b.o.x, b.o.y, b.o.z, -1, id, b.o.x + b.d.x * end, b.o.y + b.d.y * end, b.o.z + b.d.z * end);
+  if (q) { if (q.hp > 6) w.hurt(q, Math.min(4, q.hp - 2), b.d.x * 3, 1.5, b.d.z * 3); } else if (h) w.damage(h.e, dmg * .7, p.id, { x: b.d.x, y: b.d.y + .2, z: b.d.z }, 2, { styles: [STYLE.bank] }); else if (end < R) w.fx(FX.impact, b.o.x + b.d.x * end, b.o.y + b.d.y * end, b.o.z + b.d.z * end, -1, id);
+}
 function swing(w: World, p: Player, home: boolean) {
   const g = WEAPONS[W.case]!, o = w.eye(p), d = lookDir(p.yaw, p.pitch); p.cd = home ? .62 : g.rate; p.using = true; w.fx(FX.swing, p.mv.x, p.mv.y + 1.2, p.mv.z, p.id, home ? 1 : 0); let any = false;
   const inArc = (x: number, y: number, z: number, r: number, more = 0) => { const dx = x - o.x, dy = y - o.y, dz = z - o.z, l = Math.hypot(dx, dy, dz); return l < g.range + more + r && (dx * d.x + dy * d.y + dz * d.z) / Math.max(.01, l) > (l < .9 + r ? .25 : .74) && (l < .5 || w.ray(o, { x: dx / l, y: dy / l, z: dz / l }, l).t > l - r - .05); }, dmg = g.dmg * upgDmg(w.levels[W.case]!) * (home ? 2.4 : 1), kick = g.kick * (home ? 2.5 : 1), dir = { x: d.x, y: Math.max(home ? .62 : .32, d.y + (home ? .5 : .25)), z: d.z };
   for (const e of [...w.ents]) { if (e.kind === EK.proj) { if (e.sub === PROJ.spit && inArc(e.x, e.y, e.z, .8, .7)) { e.vx = d.x * 20; e.vy = d.y * 20 + 2; e.vz = d.z * 20; e.sub = PROJ.flare; e.owner = p.id; e.data = 0; any = true; } else if (e.sub === PROJ.fizz && inArc(e.x, e.y, e.z, .5, .7)) { w.vel(e, d.x * 17, d.y * 17 + 4, d.z * 17, true); any = true; } continue; } const c = nearestOn(e, w.past(e, p.lag), { x: o.x + d.x * 1.2, y: o.y + d.y * 1.2, z: o.z + d.z * 1.2 }); if (!inArc(c.x, c.y, c.z, e.r)) continue; any = true; w.fx(FX.bonk, e.x, e.y, e.z, p.id, home ? 2 : 1); w.damage(e, dmg, p.id, dir, kick, { styles: home ? [STYLE.home] : [] }); if (home && e.kind === EK.fish) e.thrown = { by: p.id, x: p.mv.x, z: p.mv.z, t: w.tick }; }
   for (const q of w.active) if (q !== p && inArc(q.mv.x, q.mv.y + .9, q.mv.z, .4)) { any = true; w.fx(FX.bonk, q.mv.x, q.mv.y + 1.2, q.mv.z, p.id, home ? 2 : .5); if (q.downT > 0) w.revive(q, p.id); else w.knock(q, d.x * (home ? 15 : 5), home ? 8 : 3, d.z * (home ? 15 : 5), home ? .6 : 0); }
+  for (const n of w.level.npcs) { const dx = n.x - o.x, dz = n.z - o.z, l = Math.hypot(dx, dz), y = clamp(o.y + d.y * l, n.y + .3, n.y + BODY.h - .1); if (inArc(n.x, y, n.z, BODY.r + .06)) { any = true; const k = (l - BODY.r) / (l || 1); w.fx(FX.bonk, o.x + dx * k, y, o.z + dz * k, p.id, home ? 2 : 1); w.knock(p, -dx / l * (home ? 9 : 4), home ? 4 : 0, -dz / l * (home ? 9 : 4)); w.scare(n, 0, p.id); } else if (l < g.range + 1.6 && Math.abs(n.y - p.mv.y) < 2 && (dx * d.x + dz * d.z) / (l || 1) > .55) w.scare(n, 0, p.id); }
   const b = w.boss?.ray(o, d, g.range + 1); if (b) { any = true; w.fx(FX.bonk, o.x + d.x * b.t, o.y + d.y * b.t, o.z + d.z * b.t, p.id, 1); w.boss!.hit(b, dmg, p.id, d); }
   if (!any) { const t = w.ray(o, d, g.range).t; if (t < g.range) { w.fx(FX.impact, o.x + d.x * t, o.y + d.y * t, o.z + d.z * t, -1, 0); if (home && d.y < -.6) w.knock(p, 0, 9, 0); } }
 }

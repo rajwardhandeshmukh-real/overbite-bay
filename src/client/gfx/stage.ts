@@ -1,7 +1,7 @@
 // The set: renderer, sun, sky, sea and island, with quality levels. Knows nothing about players or rules.
 import * as THREE from 'three';
 import { TICK } from '../../shared/content.ts';
-import { groundAt, waveAmp, waveAt, type Level } from '../../shared/terrain.ts';
+import { groundAt, waveAmp, waveAt, type Level, mooring } from '../../shared/terrain.ts';
 import { Budget } from './budget.ts';
 import { base, goldMat, GLOWS, loadTiles, U } from './mat.ts';
 import { heightTex, litter, makeGrass, makeGround, makeLava, maskTex, plant } from './land.ts';
@@ -26,7 +26,7 @@ export class Stage {
   get isle() { return this.level?.isle ?? 0; }
   /** Build an island, throwing the last one away. */
   setLevel(L: Level) {
-    if (this.key === 'i' + L.isle) { this.level = L; return; } this.key = 'i' + L.isle; this.clear(); this.level = L; const M = this.mood = MOODS[L.isle]!, w = this.world; setMood(M); this.post.mood(M); U.uH.value?.dispose(); U.uMask.value?.dispose(); U.uH.value = heightTex(L); U.uMask.value = maskTex(L); U.uAmp.value = waveAmp(L.isle); seaU.cShal.value.set(M.shallow); seaU.cDeep.value.set(M.deep);
+    if (this.key === 'i' + L.isle) { this.level = L; return; } this.key = 'i' + L.isle; this.clear(); this.level = L; { const b = mooring(L.isle); seaU.uMoor.value.set(b.x, b.z); seaU.uBoat.value.set(b.x, b.z, b.yaw, 0); } const M = this.mood = MOODS[L.isle]!, w = this.world; setMood(M); this.post.mood(M); U.uH.value?.dispose(); U.uMask.value?.dispose(); U.uH.value = heightTex(L); U.uMask.value = maskTex(L); U.uAmp.value = waveAmp(L.isle); seaU.cShal.value.set(M.shallow); seaU.cDeep.value.set(M.deep);
     this.scene.remove(this.sky); const es = new THREE.Scene(); es.add(this.sky); this.env?.dispose(); this.env = this.pm.fromScene(es, 0, .1, 100); this.scene.add(this.sky); this.scene.environment = this.env.texture; this.scene.environmentIntensity = M.env; this.sun.color.set(M.sunC); this.sun.intensity = M.sunI; this.hemi.color.set(M.mid); this.hemi.groundColor.set(M.under); this.hemi.intensity = M.amb;
     w.add(...makeGround(L), ...plant(L), ...litter(L), ...makeLava(L)); const s = makeStructs(L); this.live = s.live; w.add(s.root); this.near = w.children.filter(o => o.userData.near); this.lods = w.children.filter(o => o.userData.lod); this.carpet(); this.dirty = true;
   }

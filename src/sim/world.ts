@@ -2,7 +2,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, W, WEAPONS } from '../shared/content.ts';
 import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
-import { buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
+import { BODY, buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
 import { aimed, atGrill, canHold, nearestOn, PROPS, touch } from '../shared/reach.ts';
 import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
@@ -40,7 +40,7 @@ export class World {
   setLevel(isle: number) {
     this.boss = null; this.clearEnts(); for (const c of this.statics) this.phys.removeCollider(c, false); this.statics = []; const L = this.level = buildLevel(isle), H = new Float32Array((N + 1) * (N + 1)); for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) H[i * (N + 1) + j] = L.h[j * (N + 1) + i]!;
     this.statics.push(this.phys.createCollider(RAPIER.ColliderDesc.heightfield(N, N, H, { x: SIZE, y: 1, z: SIZE }).setFriction(.85).setCollisionGroups(GR_STATIC)));
-    for (const p of L.solids) { const d = p.k === 'box' ? RAPIER.ColliderDesc.cuboid(p.hx, p.hy, p.hz) : RAPIER.ColliderDesc.cylinder(p.hy, p.hx); this.statics.push(this.phys.createCollider(d.setTranslation(p.x, p.y, p.z).setRotation(qyaw(p.yaw)).setFriction(.7).setRestitution(.1).setCollisionGroups(GR_STATIC))); }
+    for (const p of L.solids) { const d = p.k === 'box' ? RAPIER.ColliderDesc.cuboid(p.hx, p.hy, p.hz) : RAPIER.ColliderDesc.cylinder(p.hy, p.hx); this.statics.push(this.phys.createCollider(d.setTranslation(p.x, p.y, p.z).setRotation(qyaw(p.yaw)).setFriction(p.who === undefined ? .7 : .2).setRestitution(p.who === undefined ? .1 : .72).setRestitutionCombineRule(p.who === undefined ? RAPIER.CoefficientCombineRule.Average : RAPIER.CoefficientCombineRule.Max).setCollisionGroups(GR_STATIC))); } this.frights.clear();
     for (const p of L.props) this.spawnProp(p.t, p.x, p.y + .5, p.z, true); this.shoals = []; for (let i = 0; i < 9; i++) this.shoals.push(this.newShoal()); for (const p of this.players) this.place(p); this.respawnQ = [];
   }
   clearEnts() { for (const e of [...this.ents]) this.remove(e); for (const p of this.players) { p.carry = 0; resetFishing(p); } }
@@ -133,7 +133,19 @@ export class World {
     for (const e of [...this.ents]) { if (e.kind === EK.proj) continue; const dx = e.x - x, dy = e.y - y, dz = e.z - z, d = Math.hypot(dx, dy, dz); if (d > R + e.r) continue; const k = 1 - clamp((d - e.r) / R, 0, 1) * .75, l = Math.max(.3, d), was = this.dead(e); this.damage(e, dmg * k, by, { x: dx / l * .75, y: .75 + dy / l * .4, z: dz / l * .75 }, 13 * k + 3, { styles: own ? [STYLE.bank] : [], pierce: true }); if (!was && this.dead(e) && e.kind === EK.fish) { kills++; hits.push(e); } }
     if (kills > 1) for (const e of hits) { e.mult += STYLES[STYLE.multi]!.mul; this.fx(FX.style, e.x, e.y + .7, e.z, STYLE.multi, by); }
     for (const p of this.up) { const dx = p.mv.x - x, dy = p.mv.y + .9 - y, dz = p.mv.z - z, d = Math.max(.4, Math.hypot(dx, dy, dz)); if (d > R + .8) continue; const k = 1 - d / (R + 1.4); this.hurt(p, own ? dmg * k * .7 : p.id === by ? 14 * k : 5 * k, dx / d * 15 * k, 6 + 9 * k, dz / d * 15 * k, .3); if (own === false) this.knock(p, 0, 7 * k + 3, 0); }
-    this.boss?.blast(x, y, z, R, dmg, by);
+    this.boss?.blast(x, y, z, R, dmg, by); for (const n of this.level.npcs) if (Math.hypot(n.x - x, n.y + 1 - y, n.z - z) < R + 3) this.scare(n, 3, by);
+  }
+
+  // ------------------------------------------------------------ islanders
+  private frights = new Map<number, number>();
+  /** The islander whose body reaches this spot. */
+  npcAt(x: number, y: number, z: number, pad = 0) { return this.level.npcs.find(n => Math.hypot(n.x - x, n.z - z) < BODY.r + pad && y > n.y - pad && y < n.y + BODY.h + pad); }
+  /** Give an islander a fright. `kind`: 0 swung at, 1 shot at, 2 something thrown, 3 a blast, 4 a live fish. They need a moment before the next one. */
+  scare(n: { i: number; x: number; y: number; z: number }, kind: number, by = -1) { if (this.tick < (this.frights.get(n.i) ?? 0)) return; this.frights.set(n.i, this.tick + (kind === 4 ? 300 : 48)); this.fx(FX.scare, n.x, n.y + 1.5, n.z, n.i, kind, by); }
+  /** Thrown things and angry fish near people. */
+  private alarm(e: Ent) {
+    const sp = Math.hypot(e.vx, e.vy, e.vz), flung = e.thrown !== null && this.tick - e.thrown.t < 200 || e.quiet > 0, live = e.kind === EK.fish && !this.dead(e); if (e.flags & EF.held || !(flung && sp > 2 || live && this.tick % 20 === 0)) return;
+    for (const n of this.level.npcs) { const d = Math.hypot(e.x - n.x, e.z - n.z), h = e.y - n.y; if (h < -.6 || h > 2.6) continue; if (flung && sp > 2 && d < BODY.r + e.r + .25 || flung && sp > 7 && d < 1.5) this.scare(n, 2, e.thrown?.by ?? -1); else if (live && e.fish!.dazed <= 0 && d < 3) this.scare(n, 4); }
   }
 
   // ------------------------------------------------------------ carrying
@@ -213,7 +225,7 @@ export class World {
       if (e.kind === EK.proj) { this.projTick(e); continue; } const floor = this.onFloor(e, .12); if (floor && e.air > .35 && e.quiet <= 0) this.fx(FX.land, e.x, e.y - e.r, e.z, e.mass > 40 ? 3 : e.mass > 12 ? 2 : 1, e.kind === EK.fish ? 1 : 0); e.air = floor || e.wet > 0 || e.flags & EF.held ? 0 : e.air + DT; this.float(e);
       if (!(e.flags & EF.held && e.kind === EK.prop && e.sub === PROP.steak) && (e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }
       if (e.burn > 0) { e.burn -= DT; e.flags |= EF.burning; e.cook += e.kind === EK.fish && this.dead(e) ? 0 : 0; if (this.tick % 15 === 0) this.damage(e, 5.5, e.burnBy, { x: 0, y: 0, z: 0 }, 0, { quiet: this.tick % 30 !== 0, pierce: true }); } else e.flags &= ~EF.burning;
-      if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); } }
+      this.alarm(e); if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); } }
       else if (e.home && e.sub !== PROP.barrel && !e.carriers.length && e.wet > 25) { this.sendHome(e); this.remove(e); }
       // things thrown hard enough hurt
       if (!(e.flags & EF.held) && e.thrown && this.tick - e.thrown.t < 150 && Math.hypot(e.vx, e.vy, e.vz) > 7) for (const o of this.ents) if (o !== e && o.kind === EK.fish && !this.dead(o) && dist(nearestOn(o, o, e), e) < o.r + e.r + .15) { const sp = Math.hypot(e.vx, e.vy, e.vz); this.damage(o, sp * Math.sqrt(e.mass) * .7, e.thrown.by, { x: e.vx / sp, y: .5, z: e.vz / sp }, 6, { styles: [STYLE.bank] }); this.fx(FX.bonk, o.x, o.y, o.z, e.thrown.by, 1); e.thrown.t = -999; break; }
@@ -228,9 +240,17 @@ export class World {
     const g = e.sub === PROJ.flare ? 5 : e.sub === PROJ.spit ? 13 : 0, L = this.level, ox = e.x, oy = e.y, oz = e.z; e.vy -= g * DT; e.x += e.vx * DT; e.y += e.vy * DT; e.z += e.vz * DT; const l = Math.hypot(e.x - ox, e.y - oy, e.z - oz) || 1e-6, d = { x: (e.x - ox) / l, y: (e.y - oy) / l, z: (e.z - oz) / l };
     if (e.sub === PROJ.flare) {
       const lag = Math.max(0, e.data - e.age * TICK), h = this.rayEnts({ x: ox, y: oy, z: oz }, d, l + .1, lag, [], .16), b = this.boss?.ray({ x: ox, y: oy, z: oz }, d, l + .2); if (b) { this.boss!.hit(b, 26 * e.size, e.owner, d); this.remove(e); return; }
+      const q = e.mult === 2 ? this.up.find(o => Math.hypot(o.mv.x - e.x, o.mv.z - e.z) < .5 && e.y > o.mv.y && e.y < o.mv.y + P_HEIGHT) : undefined; if (q) { if (q.hp > 6) this.hurt(q, Math.min(4, q.hp - 2), d.x * 4, 2, d.z * 4); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; } /* one that came back off an islander */
       if (h) { const p = this.players.find(q => q.id === e.owner), far = e.age * 42 > 22 ? [STYLE.long] : []; h.e.burn = 4; h.e.burnBy = e.owner; this.damage(h.e, 26 * e.size, e.owner, d, 5, { styles: p ? far : [] }); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
     } else { const p = this.up.find(q => Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < .55 && e.y > q.mv.y - .2 && e.y < q.mv.y + 1.85); if (p) { this.hurt(p, e.data, d.x * 5, 3, d.z * 5); this.fx(FX.splash, e.x, e.y, e.z, 0); this.remove(e); return; } }
-    if (this.ray({ x: ox, y: oy, z: oz }, d, l + .05).t < l + .05 || e.y < this.sea(e.x, e.z) - .2 && groundAt(L, e.x, e.z) < 0) { this.fx(e.sub === PROJ.flare ? FX.fire : FX.splash, e.x, Math.max(e.y, groundAt(L, e.x, e.z)), e.z, 0); this.remove(e); }
+    const t = this.ray({ x: ox, y: oy, z: oz }, d, l + .05).t, n = t < l + .05 ? this.npcAt(ox + d.x * t, oy + d.y * t, oz + d.z * t, .08) : undefined;
+    if (n) { const b = this.bounce(n, { x: ox + d.x * t, y: oy + d.y * t, z: oz + d.z * t }, d, e.owner), v = Math.hypot(e.vx, e.vy, e.vz) * .6; this.scare(n, 1, e.owner); this.fx(FX.rico, b.o.x, b.o.y, b.o.z, n.i, e.sub === PROJ.flare ? W.flare : -1); Object.assign(e, { x: b.o.x, y: b.o.y, z: b.o.z, vx: b.d.x * v, vy: b.d.y * v + 2, vz: b.d.z * v, mult: 2 }); return; }
+    if (t < l + .05 || e.y < this.sea(e.x, e.z) - .2 && groundAt(L, e.x, e.z) < 0) { this.fx(e.sub === PROJ.flare ? FX.fire : FX.splash, e.x, Math.max(e.y, groundAt(L, e.x, e.z)), e.z, 0); this.remove(e); }
+  }
+  /** Where a shot goes after hitting an islander: mostly back at whoever fired it. */
+  bounce(n: { x: number; z: number }, at: V3, d: V3, by: number): { o: V3; d: V3 } {
+    const l = Math.hypot(at.x - n.x, at.z - n.z) || 1, nx = (at.x - n.x) / l, nz = (at.z - n.z) / l, k = 2 * (d.x * nx + d.z * nz), p = this.players.find(q => q.id === by), R = (s: number) => this.rng.range(-s, s), e = p ? this.eye(p) : { x: at.x - d.x * 9, y: at.y - d.y * 9, z: at.z - d.z * 9 }, m = dist(e, at) || 1;
+    let x = (d.x - k * nx) * .35 + (e.x - at.x) / m + R(.16), y = (e.y - at.y) / m + R(.12) - .02, z = (d.z - k * nz) * .35 + (e.z - at.z) / m + R(.16); const h = Math.hypot(x, y, z) || 1; x /= h; y /= h; z /= h; return { o: { x: at.x + nx * .06, y: at.y, z: at.z + nz * .06 }, d: { x, y, z } };
   }
   fizzGo(e: Ent) {
     const { x, y, z, owner, size } = e, wet = y < this.sea(x, z) + .1 && this.depth(x, z) > 1; this.remove(e); this.explode(x, y, z, 5.2, WEAPONS[W.fizz]!.dmg * size, owner);

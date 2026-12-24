@@ -1,17 +1,22 @@
 // The sea. Same three waves as the physics, plus ripples, depth colour, shoreline foam and sun glitter.
 import * as THREE from 'three';
-import { N } from '../../shared/terrain.ts';
+import { CALM, N } from '../../shared/terrain.ts';
+import { BOAT, WATERLINE } from '../../shared/shapes.ts';
 import { GLSL_GLOW, U } from './mat.ts';
 import { SKY_GLSL, skyU } from './sky.ts';
-export const seaU = { cShal: { value: new THREE.Color() }, cDeep: { value: new THREE.Color() }, fogC: { value: new THREE.Color() }, fogN: { value: 40 }, fogF: { value: 300 }, uC: { value: new THREE.Vector2() }, uRip: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
+export const seaU = { cShal: { value: new THREE.Color() }, cDeep: { value: new THREE.Color() }, fogC: { value: new THREE.Color() }, fogN: { value: 40 }, fogF: { value: 300 }, uC: { value: new THREE.Vector2() }, uMoor: { value: new THREE.Vector2(0, 999) }, uBoat: { value: new THREE.Vector4(0, 999, 0, 0) }, uRip: { value: Array.from({ length: 10 }, () => new THREE.Vector4(0, 0, -99, 0)) } };
 export const GLSL_H = `float groundH(vec2 p){ vec2 u=(p+80.)/160.*${(N / (N + 1)).toFixed(6)}+${(.5 / (N + 1)).toFixed(6)}; if(u.x<0.||u.y<0.||u.x>1.||u.y>1.) return -9.; return texture2D(uH,u).r; }`;
+/** How much the waves shrink near the moored dinghy, as in waveAt(). Needs the uMoor uniform. */
+export const GLSL_CALM = (p: string) => `mix(${CALM[0]},1.,smoothstep(${CALM[1].toFixed(1)},${CALM[2].toFixed(1)},distance(${p},uMoor)))`;
 export function makeSea(seg: number): THREE.Mesh {
   const g = new THREE.BufferGeometry(), n = seg, p: number[] = [], ix: number[] = [], f = (s: number) => Math.sign(s) * (Math.abs(s) * 58 + Math.pow(Math.abs(s), 6) * 1100); for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) p.push(f(i / n * 2 - 1), 0, f(j / n * 2 - 1)); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; ix.push(a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2); } g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix);
   const m = new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: true, uniforms: { ...seaU, ...skyU, uTime: U.uTime, uTick: U.uTick, uAmp: U.uAmp, uWater: U.uWater, uH: U.uH, uSunC: U.uSunC, uGlow: U.uGlow, uGlowC: U.uGlowC, uDetail: U.uDetail },
-    vertexShader: `uniform vec2 uC; uniform float uTick,uAmp; uniform sampler2D uH; varying vec3 vP; varying vec3 vN; varying float vA; ${GLSL_H}
-void main(){ vec3 p=position; p.xz+=uC; float gr=groundH(p.xz); float a=uAmp*clamp(-gr/3.2,.12,1.); float x=p.x,z=p.z,t=uTick; float A=.11*x+.07*z+t*.9,B=-.16*x+.19*z+t*1.25,C=.31*x+.27*z+t*1.9; p.y=a*(.5*sin(A)+.3*sin(B)+.2*sin(C)); float dx=a*(.055*cos(A)-.048*cos(B)+.062*cos(C)), dz=a*(.035*cos(A)+.057*cos(B)+.054*cos(C)); vN=normalize(vec3(-dx,1.,-dz)); vA=a>0.?p.y/a:0.; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragmentShader: `varying vec3 vP; varying vec3 vN; varying float vA; uniform sampler2D uWater,uH; uniform float uTime,uTick,uAmp,fogN,fogF,uDetail; uniform vec3 cShal,cDeep,fogC,uSunC; uniform vec4 uRip[10]; ${SKY_GLSL} ${GLSL_GLOW} ${GLSL_H}
-void main(){ vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; float t=uTime;
+    vertexShader: `uniform vec2 uC,uMoor; uniform float uTick,uAmp; uniform sampler2D uH; varying vec3 vP; varying vec3 vN; varying float vA; ${GLSL_H}
+void main(){ vec3 p=position; p.xz+=uC; float gr=groundH(p.xz); float a=uAmp*clamp(-gr/3.2,.12,1.)*${GLSL_CALM('p.xz')}; float x=p.x,z=p.z,t=uTick; float A=.11*x+.07*z+t*.9,B=-.16*x+.19*z+t*1.25,C=.31*x+.27*z+t*1.9; p.y=a*(.5*sin(A)+.3*sin(B)+.2*sin(C)); float dx=a*(.055*cos(A)-.048*cos(B)+.062*cos(C)), dz=a*(.035*cos(A)+.057*cos(B)+.054*cos(C)); vN=normalize(vec3(-dx,1.,-dz)); vA=a>0.?p.y/a:0.; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`,
+    fragmentShader: `varying vec3 vP; varying vec3 vN; varying float vA; uniform sampler2D uWater,uH; uniform float uTime,uTick,uAmp,fogN,fogF,uDetail; uniform vec3 cShal,cDeep,fogC,uSunC; uniform vec4 uRip[10],uBoat; ${SKY_GLSL} ${GLSL_GLOW} ${GLSL_H}
+// no sea inside the dinghy: the same outline as boatHalf() in shapes.ts
+float inHull(vec2 p){ vec2 d=p-uBoat.xy; float c=cos(uBoat.z),s=sin(uBoat.z); vec2 l=vec2(c*d.x-s*d.y,s*d.x+c*d.y); if(l.y<${BOAT.z0.toFixed(2)}||l.y>${BOAT.z1.toFixed(2)}) return 0.; float u=clamp((l.y+.3)/3.1,0.,1.), a=clamp((-.3-l.y)/1.95,0.,1.); return step(abs(l.x),1.18*pow(max(0.,1.-pow(u,2.3)),.72)*(1.-.16*a*a)*${WATERLINE}); }
+void main(){ if(inHull(vP.xz)>.5) discard; vec3 V=cameraPosition-vP; float dist=length(V); V/=dist; float t=uTime;
 vec2 q=vP.xz; vec3 a=texture2D(uWater,q*.11+vec2(t*.021,t*.013)).rgb,b=texture2D(uWater,q*.071-vec2(t*.016,-t*.019)+.37).rgb,c=texture2D(uWater,q*.31+vec2(-t*.05,t*.034)).rgb; float far=1./(1.+dist*.014); vec2 r=((a.xy+b.xy-1.)*1.25+(c.xy*2.-1.)*.5*uDetail)*(.16+.34*uAmp)*mix(.3,1.,far);
 for(int i=0;i<10;i++){ float age=t-uRip[i].z; if(age<2.4){ vec2 d=q-uRip[i].xy; float l=length(d), w=l-age*2.6; r+=d/max(l,.05)*sin(w*9.)*exp(-w*w*6.)*(1.-age/2.4)*uRip[i].w; } }
 vec3 N=normalize(vN+vec3(r.x,0.,r.y)*.62); if(!gl_FrontFacing) N=-N;
