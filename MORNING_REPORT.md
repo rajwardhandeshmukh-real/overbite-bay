@@ -59,7 +59,7 @@ The 10-minute soak was run on version 2.0.0 and not repeated for 2.0.1. The limi
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5 |
 | Growth over time, with three friends | none | Level: 793, 761, 769 and 756 MB after four rounds of friends swapping items, leaving and coming back |
 | Frame rate in the soak | 60 | 60 average, lowest reading 48; 10 slow frames out of 36,137 |
-| Triangles | 250,000 | 243,997 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Triangles | 250,000 | 244,000 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 197 at most, in the same views |
 | Physics bodies | 60 | 31 at most, with four players |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,768 MB, once. The guard stopped that run |
