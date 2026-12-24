@@ -107,7 +107,7 @@ export class Geo {
     const l = this.layer, s = this.scale, sw = this.sway, part = sw ? sw(0, 0, 0) : 0; /* a quarter under the part number is only drawn while alive, a quarter over only when finished */ this.tex(TX.snowless); this.push(t); this.ball(r, r < .06 ? 1 : 2, '#fffef9');
     if (mortal) { this.sway = () => part + .25; for (const a of [.785, -.785]) this.box(r * 1.55, r * .36, r * .3, '#08070b', { z: -r * .92, rz: a }, 0); this.sway = () => part - .25; }
     this.lathe([[Math.sin(.5) * r * 1.05, Math.cos(.5) * r * 1.05], [Math.sin(.25) * r * 1.06, Math.cos(.25) * r * 1.06], [0, r * 1.06]], 12, '#08070b', { rx: -Math.PI / 2 }); this.sway = sw;
-    if (lid) { this.tex(TX.skin); this.lathe([[r * 1.1, 0], [r * 1.04, r * .42], [r * .72, r * .86], [0, r * 1.12]], 10, lid, { rx: .3 }); } this.layer = l; this.scale = s; return this.pop();
+    if (lid) { this.tex(TX.skin); this.lathe([[r * 1.16, 0], [r * 1.09, r * .45], [r * .75, r * .9], [0, r * 1.16]], 12, lid, { rx: .3 }); } this.layer = l; this.scale = s; return this.pop();
   }
   get tris() { return this.pos.length / 9; }
   build(): THREE.BufferGeometry {

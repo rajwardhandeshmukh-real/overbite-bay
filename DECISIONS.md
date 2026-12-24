@@ -38,6 +38,9 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Islanders mutter under their name now and then, and their job title comes back in between.
 - Six fish, one bait, one island and one person were renamed, because the old names sounded like toys: Minor Claim, Act of Cod, Inflated Claim, Moral Hazard, Flight Risk, Red Herring, Shiny Promise, Cavity Key and Mr. Gums (deceased). Saved games keep everything: they store numbers, not names.
 - The happy tunes were kept, but moved to minor chords and slowed down. The tune everyone hums is still in there.
+- After a last look with fresh eyes: shopkeepers and scale keepers stand facing you instead of the wall, shop signs hang in front of the roof so the joke can be read, bursts of stars are faded like the rest of the world, the pink puffer has bruises instead of sweets, hearts became teeth and paperwork, and the boat tickets show a small drawing of each island.
+- Over the head of somebody with a job for you there is one name, not two: the floating marker gives way whenever the name tag is showing.
+- Playing six whole games at once for testing went over my own 1.5 GB limit for a moment (1,848 MB, still under the 3 GB rule). The guard stopped it, as it should. Since then three at a time.
 
 ## A fight goes on to the end (2.1.0)
 - A live fish that falls in the sea is only wet. It swims at anyone in the water, and jumps back out if nobody is. It leaves only when everyone is down or far away. You can finish it off in the water too.
@@ -72,7 +75,7 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - You could lift a beach ball from 3.3 m away and while looking right past it. Now your arm is 1.9 m from the eyes to the near side of the thing, you have to look at it (15 cm of help), and nothing solid may be in between.
 - The host, the prompt on screen and the shots all use the same shapes, in `src/shared/reach.ts`, so the prompt says what E really does.
 - Loose things used to count as big balls. They now have their real shape: a chair is a seat and a back, a grilled fish is flat.
-- The briefcase used to hit 2.7 m away and through walls. It now reaches 2 m. It hits a little harder in return, so fights take about as long as before.
+- The briefcase used to hit 2.7 m away and through walls. It now reaches 2.3 m (2 m until 2.2.0, when everybody's eyes moved 30 cm up), and since 2.2.0 it no longer reaches a giant through a wall either. It hits a little harder in return, so fights take about as long as before.
 - Rocks, leaning trees and the tent are solid where they are drawn. Nobody can stand on the side of a trunk.
 - The container crab's charge used to miss people right in front of it and hurt people beside it. Now it is the other way round.
 - Fish bites, the fishing hook, thrown things and landing shocks were made to match what is drawn too.

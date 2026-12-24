@@ -17,7 +17,7 @@ export const PAGES: readonly Page[] = [
   ] },
   { id: 'pay', name: 'Getting paid', rows: [
     { icon: { pin: 'scale' }, title: 'The big scale', text: 'Pick up a finished fish with {grab}, carry it to the big yellow scale and put it on top. Hold {use} and let go to throw it instead.' },
-    { icon: { pin: 'star' }, title: 'Tricks', text: 'Mid-air hits, long shots, full spins, home runs and slam dunks all raise the price of that fish. They add up, unlike Keith\'s books.' },
+    { icon: { pin: 'star' }, title: 'Tricks', text: 'Finish a fish in the air, from far away, after a full spin or with a home run, or dunk it on the scale. Each raises the price. They add up, unlike Keith\'s books.' },
     { icon: { pin: 'tooth' }, title: 'Gold teeth', text: 'Gold-toothed fish shine, and they are worth six times more. Better bait finds more of them. Nobody asks whose teeth they were.' },
     { icon: { pin: 'slot' }, title: 'The slot machine', text: 'Three of a kind pays well. Over time the machine wins. It has a bigger house than you.' },
   ] },

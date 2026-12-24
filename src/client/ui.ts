@@ -9,6 +9,7 @@ import { h, key, logo, money, pin, type Kid, type Props } from './dom.ts';
 import { faded } from './gfx/geo.ts';
 import { AWARDS } from '../shared/awards.ts';
 import { PAGES, type Row } from './handbook.ts';
+import { postcard } from './postcards.ts';
 import { fresh, NOTICES } from './lines.ts';
 import type { Controls } from './input.ts';
 import { ACTION_NAMES, ACTIONS, DEFAULT_KEYS, keyName, turnOk, type Settings } from './settings.ts';
@@ -93,7 +94,7 @@ export class Menus {
 
   // ---------------------------------------------------------------- boat
   private boat() {
-    const g = this.g, M = g.client?.meta; if (!M) return h('div'); return this.form('Take the boat', h('div', 'tickets', null, ISLES.map((I, i) => { const open = i < M.open, here = i === M.isle, fight = M.phase === 'boss', found = popcount(M.dentures[i] ?? 0), won = (M.beaten[i] ?? 0) > 0, job = QUESTS[M.quest]?.isle === i; return h('button', `ticket i${i}${here ? ' here' : ''}`, { 'data-k': 'isle' + i, disabled: !open || here || fight, onclick: () => { g.snd.ui('ok'); g.say({ t: 'travel', to: i }); this.back = []; g.resume(); } }, h('b', '', null, I.name), h('span', '', null, open ? I.sub : `Beat ${ISLES[i - 1]!.boss} to go here`), open ? h('p', '', null, `Dentures found: ${found} of ${DENTURES}`) : null, open ? h('p', '', null, won ? `${I.boss} is beaten` : `${I.boss} is still about`) : null, here ? h('em', 'stamp', null, 'Here') : job && open ? h('em', 'stamp b', null, 'Next job') : null); })), [h('span', 'dim grow', null, M.phase === 'boss' ? 'The boat waits until the giant is dealt with.' : 'The boat takes the whole crew. It has never brought one back complete.'), this.btn('Stay here', () => { this.back = []; g.resume(); }, '', { quiet: true })], 900);
+    const g = this.g, M = g.client?.meta; if (!M) return h('div'); return this.form('Take the boat', h('div', 'tickets', null, ISLES.map((I, i) => { const open = i < M.open, here = i === M.isle, fight = M.phase === 'boss', found = popcount(M.dentures[i] ?? 0), won = (M.beaten[i] ?? 0) > 0, job = QUESTS[M.quest]?.isle === i; return h('button', `ticket i${i}${here ? ' here' : ''}`, { 'data-k': 'isle' + i, disabled: !open || here || fight, onclick: () => { g.snd.ui('ok'); g.say({ t: 'travel', to: i }); this.back = []; g.resume(); } }, postcard(i), h('b', '', null, I.name), h('span', '', null, open ? I.sub : `Beat ${ISLES[i - 1]!.boss} to go here`), open ? h('p', '', null, `Dentures found: ${found} of ${DENTURES}`) : null, open ? h('p', '', null, won ? `${I.boss} is beaten` : `${I.boss} is still about`) : null, here ? h('em', 'stamp', null, 'Here') : job && open ? h('em', 'stamp b', null, 'Next job') : null); })), [h('span', 'dim grow', null, M.phase === 'boss' ? 'The boat waits until the giant is dealt with.' : 'The boat takes the whole crew. It has never brought one back complete.'), this.btn('Stay here', () => { this.back = []; g.resume(); }, '', { quiet: true })], 900);
   }
 
   // ---------------------------------------------------------------- pause, room

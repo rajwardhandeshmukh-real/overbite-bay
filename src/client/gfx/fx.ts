@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp } from '../../shared/math.ts';
 import { groundAt, type Level } from '../../shared/terrain.ts';
-import { paint } from './geo.ts';
+import { faded, paint } from './geo.ts';
 import { U } from './mat.ts';
 import { GLSL_CALM, GLSL_H, seaU } from './sea.ts';
 /** Pictures in the particle sheet. */
@@ -19,7 +19,7 @@ const sheet = () => paint(512, 512, k => {
   at(PT.paper, () => { k.fillStyle = '#fff'; k.fillRect(-30, -40, 60, 80); k.fillStyle = 'rgba(60,70,100,.5)'; for (let i = 0; i < 5; i++) k.fillRect(-22, -30 + i * 14, 40 - (i % 3) * 9, 5); }); at(PT.burst, () => poly(Array.from({ length: 24 }, (_, i) => { const a = i / 24 * 6.283, r = i % 2 ? 20 : 46 + (i * 7 % 5) * 4; return [Math.cos(a) * r, Math.sin(a) * r]; }), '#fff'));
 });
 const BLEND = { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } as const;
-const CAP = 1000, C = new THREE.Color(), cc = new Map<string, [number, number, number]>(); const col = (s: string) => { let r = cc.get(s); if (!r) { C.set(s); r = [C.r, C.g, C.b]; cc.set(s, r); } return r; };
+const CAP = 1000, C = new THREE.Color(), cc = new Map<string, [number, number, number]>(); const col = (s: string) => { let r = cc.get(s); if (!r) { C.set(faded(s)); r = [C.r, C.g, C.b]; cc.set(s, r); } return r; };
 export interface Bit { k?: number; v?: [number, number, number]; life?: number; s?: number; s1?: number; c?: string; a?: number; add?: number; g?: number; drag?: number; spin?: number; rot?: number; st?: number; hot?: number; floor?: boolean; late?: number }
 export class Particles {
   o: THREE.Mesh; n = 0; private P = new Float32Array(CAP * 4); private Cc = new Float32Array(CAP * 4); private M = new Float32Array(CAP * 4); private V = new Float32Array(CAP * 3); private D: { vx: number; vy: number; vz: number; t: number; life: number; s0: number; s1: number; a: number; g: number; drag: number; spin: number; rot: number; floor: boolean; late: number; x: number; y: number; z: number; r: number; gg: number; b: number; k: number; add: number; st: number }[] = Array.from({ length: CAP }, () => ({ vx: 0, vy: 0, vz: 0, t: 0, life: 0, s0: 0, s1: 0, a: 1, g: 0, drag: 0, spin: 0, rot: 0, floor: false, late: 0, x: 0, y: 0, z: 0, r: 1, gg: 1, b: 1, k: 0, add: 0, st: 0 })); level: Level | null = null; lit = { value: new THREE.Color(1, 1, 1) }; density = 1; private g = new THREE.InstancedBufferGeometry();
