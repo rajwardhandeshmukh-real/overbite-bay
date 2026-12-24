@@ -1,5 +1,6 @@
 // The one surface material everything is made of, with textures, bumps, wind, warm light spots, bending and hit flashes.
 import * as THREE from 'three';
+import { PUPIL } from './geo.ts';
 import { LAYERS, paintTiles, paintWater, TX } from './textures.ts';
 export const GLOWS = 12;
 /** Shared by every shader in the game. */
@@ -15,6 +16,16 @@ export function loadTiles(S: number) {
 export const GLSL_GLOW = `uniform vec4 uGlow[${GLOWS}]; uniform vec3 uGlowC[${GLOWS}];
 vec3 glowAt(vec3 p, vec3 n){ vec3 s=vec3(0.); for(int i=0;i<${GLOWS};i++){ vec3 d=uGlow[i].xyz-p; float r=uGlow[i].w, l=length(d); if(l<r){ float k=1.-l/r; s+=uGlowC[i]*k*k*(.45+.55*max(0.,dot(n,d/max(l,.001)))); } } return s; }`;
 export const GLSL_BUMP = `vec3 bumpN(vec3 N, vec3 P, vec2 uv, vec2 b){ vec3 q0=dFdx(P), q1=dFdy(P); vec2 s0=dFdx(uv), s1=dFdy(uv); vec3 a=cross(q1,N), c=cross(N,q0); vec3 T=a*s0.x+c*s1.x, B=a*s0.y+c*s1.y; float d=max(dot(T,T),dot(B,B)); float k=d<=0.?0.:inversesqrt(d); return normalize(T*k*b.x+B*k*b.y+N); }`;
+/** Eyes. `iris` paints what lies under the clear dome: it sits a little way in, so it slides about behind the glass when you look from the side. `shineOn` is what the wet surface reflects: a small bright window, the sky, and every lamp and sign nearby. */
+const GLSL_EYE = `
+vec3 iris(vec3 c, vec2 q, vec3 N, vec3 V, vec3 q0, vec3 q1, vec2 s0, vec2 s1){
+ vec3 a=cross(q1,N), b=cross(N,q0); vec3 T=normalize(a*s0.x+b*s1.x+1e-12), B=normalize(a*s0.y+b*s1.y+1e-12); float w=max(length(s0),length(s1)); vec2 e=q; q-=vec2(dot(V,T),dot(V,B))/max(dot(V,N),.4)*(.05+.17*(1.-min(1.,dot(q,q))));
+ float r=length(q), an=atan(q.y,q.x), k=1.-smoothstep(.02,.09,w), stroma=mix(.5,(sin(an*47.+sin(an*13.+r*5.)*1.7+r*3.)*.5+.5)*.55+(sin(an*90.+sin(an*31.)*2.-r*7.)*.5+.5)*.45,k);
+ vec3 o=c*(.5+1.35*stroma); o*=1.+.6*exp(-pow((r-${PUPIL + .1})/.06,2.)); o*=.72+.62*smoothstep(.5,-.9,e.y); // light falls in at the top and lights up the bottom
+ float limbal=smoothstep(.8,.95+w,max(r,length(e)*.98)); o=mix(o,c*.07,limbal*.94); float pupil=1.-smoothstep(${PUPIL}-w*.7,${PUPIL}+.02+w*.7,r); return mix(o,vec3(.0035,.003,.004),pupil); }
+vec3 shineOn(vec3 N, vec3 V, vec3 p, float cornea){
+ vec3 R=reflect(-V,N), up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float s=smoothstep(.962,.982,dot(R,normalize(vec3(-.42,.62,.66))))*(.5+.42*cornea); vec3 o=uSunC*s+uRim*smoothstep(.15,.95,dot(R,up))*(.12+.3*cornea);
+ for(int i=0;i<8;i++){ vec3 d=uGlow[i].xyz-p; float l=length(d), g=uGlow[i].w*1.4; if(l<g){ float f=1.-l/g; o+=uGlowC[i]*f*(pow(max(dot(R,normalize((viewMatrix*vec4(d,0.)).xyz)),0.),70.)*(.35+.75*cornea)); } } return min(o,vec3(1.6)); }`;
 export const GLSL_CAUS = `float caustic(vec3 p){ vec2 q=p.xz*.17; float t=uTime*.045; float a=texture2D(uWater,q+vec2(t,t*.6)).b, b=texture2D(uWater,q*1.13-vec2(t*.7,-t*.9)+.4).b; return pow(min(a,b)*2.2+a*b*2.,1.5); }`;
 export const GLSL_BEND = `uniform vec4 uBend,uJaw,uLimb; uniform float uWave;
 vec2 rt(vec2 v,float a){ float c=cos(a),s=sin(a); return vec2(v.x*c-v.y*s,v.x*s+v.y*c); }
@@ -64,13 +75,13 @@ ${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`
 #endif
  vGl=glowAt(vWP,wn); vGl/=1.+.34*max(vGl.r,vGl.g); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus, uSkin; uniform vec3 uRim,uSunC; uniform vec4 uFlash,uAura; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS}`)
+precision highp sampler2DArray; uniform sampler2DArray uCol, uNrm; uniform sampler2D uWater; uniform float uBump, uTime, uFade, uCaus, uSkin; uniform vec3 uRim,uSunC; uniform vec4 uFlash,uAura; varying vec3 vT; varying vec3 vWP; varying vec3 vGl; ${GLSL_BUMP} ${GLSL_CAUS} ${GLSL_GLOW} ${GLSL_EYE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'}`)
-      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.);`)
+vec4 tC=texture(uCol,vT), tN=texture(uNrm,vT); float eyeR=0., cornea=0.; vec3 eP0=dFdx(vViewPosition), eP1=dFdy(vViewPosition); vec2 eU0=dFdx(vT.xy), eU1=dFdy(vT.xy); if(vT.z>19.5){ tC=vec4(.5,.5,.5,1.); tN=vec4(.5,.5,1.,1.); eyeR=.2; if(vT.z<20.5){ eyeR=.05; cornea=1.; diffuseColor.rgb=iris(diffuseColor.rgb,vT.xy,normalize(vNormal),normalize(vViewPosition),-eP0,-eP1,eU0,eU1); } } { vec3 k=tC.rgb*2.; diffuseColor.rgb*=k*k*mix(.8,1.06,tN.b); } ${o.wet === false ? '' : 'float wetK=smoothstep(.28,-.05,vWP.y); diffuseColor.rgb*=1.-wetK*.4;'}`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*tC.a${o.wet === false ? '' : '*(1.-wetK*.55)'},.05,1.); if(eyeR>0.) roughnessFactor=eyeR;`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif(eyeR>0.) metalnessFactor=0.;')
       .replace('#include <normal_fragment_maps>', `normal=bumpN(normal,-vViewPosition,vT.xy,(tN.xy*2.-1.)*uBump);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance+=vGl*diffuseColor.rgb; if(abs(vT.z-${TX.skin}.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.115,.075)*uSkin*(1.35-min(1.1,dot(diffuseColor.rgb,vec3(.4,.6,.2))*1.5)); { vec3 Ve=normalize(vViewPosition); float eg=1.-clamp(dot(normal,Ve),0.,1.), top=.45+.55*clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+.35,0.,1.); ${o.alive ? 'totalEmissiveRadiance+=(diffuseColor.rgb*.75+.06)*uRim*pow(eg,2.6)*top; totalEmissiveRadiance+=uAura.rgb*uAura.a*(.05+pow(eg,1.7));' : `totalEmissiveRadiance+=(diffuseColor.rgb*.6+.035)*uRim*pow(eg,3.)*top*${o.fp ? '1.15' : '.4'};`} ${o.wetskin || o.fp ? `totalEmissiveRadiance+=uSunC*pow(max(dot(normal,normalize(Ve+normalize((viewMatrix*vec4(uSun,0.)).xyz))),0.),${o.fp ? '26.' : '46.'})*${o.fp ? '.03' : '.11'};` : ''} } ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`); air(s);
+totalEmissiveRadiance+=vGl*diffuseColor.rgb; if(eyeR>0.) totalEmissiveRadiance+=shineOn(normal,normalize(vViewPosition),vWP,cornea); if(abs(vT.z-${TX.skin}.)<.5) totalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.115,.075)*uSkin*(1.35-min(1.1,dot(diffuseColor.rgb,vec3(.4,.6,.2))*1.5)); { vec3 Ve=normalize(vViewPosition); float eg=1.-clamp(dot(normal,Ve),0.,1.), top=.45+.55*clamp(dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz)+.35,0.,1.); ${o.alive ? 'totalEmissiveRadiance+=(diffuseColor.rgb*.75+.06)*uRim*pow(eg,2.6)*top; totalEmissiveRadiance+=uAura.rgb*uAura.a*(.05+pow(eg,1.7));' : `totalEmissiveRadiance+=(diffuseColor.rgb*.6+.035)*uRim*pow(eg,3.)*top*${o.fp ? '1.15' : '.4'};`} ${o.wetskin || o.fp ? `totalEmissiveRadiance+=uSunC*pow(max(dot(normal,normalize(Ve+normalize((viewMatrix*vec4(uSun,0.)).xyz))),0.),${o.fp ? '26.' : '46.'})*${o.fp ? '.03' : '.11'};` : ''} } ${o.wet === false ? '' : 'if(vWP.y<.02) totalEmissiveRadiance+=diffuseColor.rgb*caustic(vWP)*uCaus*smoothstep(.05,-.5,vWP.y);'} totalEmissiveRadiance=mix(totalEmissiveRadiance,uFlash.rgb,uFlash.a); diffuseColor.rgb*=1.-uFlash.a;`); air(s);
   }; return m;
 }
 /** Shadow versions of swaying or bending things must move the same way. */

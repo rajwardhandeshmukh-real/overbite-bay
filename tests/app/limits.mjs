@@ -1,9 +1,9 @@
 // The drawing limits, in the worst case: the first frame after a fast turn, from everywhere you can stand, looking eight ways, on High.
 // Alone, then with three friends, twelve fish on the ground and the island's giant in the picture, and again with the widest view the settings allow in a wide window.
-// Everything is moved by the game's own per-frame code, and the finishing passes are counted too. limits.mjs [quality]
+// Everything is moved by the game's own per-frame code, and the finishing passes are counted too. limits.mjs [quality] [islands, for a quick look at one: 0,1,2]
 import { start, sleep } from './drive.mjs'; import { newRun, newSave } from '../../src/shared/save.ts';
 const TRIS = 250000, CALLS = 200, quality = +(process.argv[2] ?? 2); let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n} ${x}`); };
-for (const isle of [0, 1, 2]) {
+for (const isle of (process.argv[3] ?? '0,1,2').split(',').map(Number)) {
   const s = newSave('test-token-0000-abcdefabcdef'); s.run = { ...newRun(), isle, open: 3, quest: [2, 8, 13][isle], step: 1, beaten: [1, 1, 1] };
   const g = await start('limits', { keep: true, size: [1280, 800], save: s, settings: { quality }, nosound: true }); await g.click('Continue'); await sleep(3500);
   const scan = (crowd, fov, aspect) => g.page.evaluate(([crowd, fov, aspect]) => {

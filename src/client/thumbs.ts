@@ -5,6 +5,7 @@ import { FishBody } from './gfx/fish.ts';
 import { bobber, gear } from './gfx/gear.ts';
 import { U } from './gfx/mat.ts';
 import { mesh } from './gfx/mat.ts';
+import { base as steel } from './gfx/steel.ts';
 import { lookWear, npcWear, Person } from './gfx/people.ts';
 import type { Stage } from './gfx/stage.ts';
 const S = 256, Y = 500, PX = 30;
@@ -27,11 +28,10 @@ export class Thumbs {
   }
   private get(k: string, f: () => string) { let r = this.cache.get(k); if (!r) { r = f(); this.cache.set(k, r); } return r; }
   fish(i: number, gold = false) { return this.get(`f${i}${gold ? 'g' : ''}`, () => { const b = new FishBody(i, gold), L = b.f.L; b.jaw(.55); b.m.u.uLimb.value.y = .35; b.m.u.uLimb.value.w = .5; b.m.u.uBend.value.y = .35; b.o.position.y = Y; b.o.rotation.y = -1.05; b.o.castShadow = false; const s = 1 / Math.max(L, .72); b.o.scale.setScalar(s); const u = this.shoot(b.o, 0, .5, 4.4, 0, .02, 0, 34, true); b.dispose(); return u; }); }
-  private things(i: number, rod: number) { const g = gear(i, rod), o = new THREE.Group(); o.add(mesh(g.g)); if (g.mv) { const k = mesh(g.mv); k.position.set(...g.at); o.add(k); } o.traverse(x => { x.castShadow = false; }); return { o, g }; }
-  weapon(i: number, small = false) { return this.get('w' + i + (small ? 's' : ''), () => { const { o } = this.things(i + 1, 0), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); const w = new THREE.Group(); o.position.sub(c); w.add(o); w.position.y = Y; w.rotation.set(0, i === 0 ? .5 : 1.12, .12); w.scale.setScalar(1.02 / Math.max(z.x, z.y, z.z)); const u = this.shoot(w, 0, .34, 2.7, 0, 0, 0, 34, true, small ? PX : 0); this.free(o); return u; }); }
-  rod(i: number, small = false) { return this.get('r' + i + (small ? 's' : ''), () => { const { o } = this.things(0, i), w = new THREE.Group(); o.position.z = .42; if (small) o.scale.set(2.6, 2.6, 1); w.add(o); w.position.y = Y; w.rotation.set(0, 1.2, .55, 'ZYX'); w.scale.setScalar(.92); const u = this.shoot(w, .22, .5, 2.6, .22, .2, 0, 60, true, small ? PX : 0); this.free(o); return u; }); }
+  private things(i: number, rod: number) { const g = gear(i, rod), o = new THREE.Group(); const k = mesh(g.hi, steel()); o.add(k); o.traverse(x => { x.castShadow = false; }); return { o, g }; }
+  weapon(i: number, small = false) { return this.get('w' + i + (small ? 's' : ''), () => { const { o } = this.things(i + 1, 0), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); const w = new THREE.Group(); o.position.sub(c); w.add(o); w.position.y = Y; w.rotation.set(0, i === 0 ? .5 : 1.12, .12); w.scale.setScalar(1.02 / Math.max(z.x, z.y, z.z)); const u = this.shoot(w, 0, .34, 2.7, 0, 0, 0, 34, true, small ? PX : 0); return u; }); }
+  rod(i: number, small = false) { return this.get('r' + i + (small ? 's' : ''), () => { const { o } = this.things(0, i), w = new THREE.Group(); o.position.z = .42; if (small) o.scale.set(2.6, 2.6, 1); w.add(o); w.position.y = Y; w.rotation.set(0, 1.2, .55, 'ZYX'); w.scale.setScalar(.92); const u = this.shoot(w, .22, .5, 2.6, .22, .2, 0, 60, true, small ? PX : 0); return u; }); }
   lure(i: number) { return this.get('l' + i, () => { const o = mesh(bobber(i)); o.castShadow = false; o.position.y = Y + .06; o.scale.setScalar(2.6); const u = this.shoot(o, .5, .2, 2.4, 0, 0, 0, 40, true); o.geometry.dispose(); return u; }); }
-  private free(o: THREE.Object3D) { o.traverse(x => (x as THREE.Mesh).geometry?.dispose()); }
   private person(w: Parameters<typeof lookWear> extends never ? never : ReturnType<typeof lookWear>, full: boolean, item = -1) { const p = new Person(w); Object.assign(p.st, { x: 0, y: Y, z: 0, yaw: Math.PI - .32, item }); for (let i = 0; i < 40; i++) p.update(1 / 60); p.mesh.castShadow = false; p.root.updateMatrixWorld(true); const u = full ? this.shoot(p.root, 0, 1.3, 5.9, 0, 1.06, 0, 28, true) : this.shoot(p.root, 0, 1.84 * (w.tall ?? 1), 2.6, 0, 1.74 * (w.tall ?? 1), 0, 20); p.dispose(); return u; }
   npc(i: number) { return this.get('n' + i, () => this.person(npcWear(i), false)); }
   look(l: Look, id = 0, full = true) { return this.get(`p${l.skin}.${l.shirt}.${l.tie}.${l.hat}.${id}.${full ? 1 : 0}`, () => { if (this.cache.size > 160) for (const k of this.cache.keys()) if (k[0] === 'p') { this.cache.delete(k); break; } return this.person(lookWear(l, id), full, full ? 1 : -1); }); }
