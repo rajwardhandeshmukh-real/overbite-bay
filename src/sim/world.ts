@@ -124,12 +124,12 @@ export class World {
 
   // ------------------------------------------------------------ damage
   /** Hurt a fish or prop. Returns true if this finished it off. */
-  damage(e: Ent, dmg: number, by: number, dir: V3, kick: number, o: Blow & { quiet?: boolean; pierce?: boolean } = {}): boolean {
+  damage(e: Ent, dmg: number, by: number, dir: V3, kick: number, o: Blow & { quiet?: boolean; pierce?: boolean; /** One more moment of a fire, not another hit. */ burn?: boolean } = {}): boolean {
     if (e.kind === EK.prop) { if (kick) this.shove(e, dir.x, dir.y, dir.z, kick); if (e.sub === PROP.barrel && !(e.flags & EF.dead)) { e.hp -= dmg; if (e.hp <= 0) { e.flags |= EF.dead; e.ttl = .12; e.owner = by; } } return false; }
     if (e.kind !== EK.fish) return false; const s = this.species(e), F = e.fish!; if (kick) this.shove(e, dir.x, dir.y, dir.z, kick * (s.ai === AI.bounce ? 1.7 : 1)); if (this.dead(e)) return false;
     let k = 1; const f = qrot(e.q, { x: 0, y: 0, z: 1 }); if (!o.pierce && s.ai === AI.clam && !(e.flags & EF.puffed)) k = .08; if (!o.pierce && s.ai === AI.tank && f.x * dir.x + f.z * dir.z < -.35 && this.onFloor(e, .3)) k = .15; if (s.ai === AI.duel && F.mode === 4) k = 2; if (s.ai === AI.shark && F.mode === 3) k = 1.6;
     if (k < .5) { this.fx(FX.armor, e.x, e.y, e.z, by); if (kick > 5 && s.ai === AI.clam) F.t = 9; }
-    const d = dmg * k * (by >= 0 && (this.players.find(p => p.id === by)?.buff ?? 0) > 0 ? 1.25 : 1); const full = e.hp >= e.max && !F.hits; e.hp -= d; F.angry = 6; F.hits++; F.first ||= this.tick || 1; if (by >= 0 && !e.hitBy.includes(by)) e.hitBy.push(by); if (!o.quiet) this.fx(FX.hit, e.x, e.y + e.r, e.z, Math.max(1, d), by, k > 1 ? 1 : 0);
+    const d = dmg * k * (by >= 0 && (this.players.find(p => p.id === by)?.buff ?? 0) > 0 ? 1.25 : 1); const full = e.hp >= e.max && !F.hits; e.hp -= d; F.angry = 6; if (!o.burn) F.hits++; F.first ||= this.tick || 1; if (by >= 0 && !e.hitBy.includes(by)) e.hitBy.push(by); if (!o.quiet) this.fx(FX.hit, e.x, e.y + e.r, e.z, Math.max(1, d), by, k > 1 ? 1 : 0);
     if (s.ai === AI.bounce) e.flags |= EF.puffed; if (e.hp > 0) return false; this.kill(e, by, o, full); return true;
   }
   /** While a shot or a blast is still finding out how many it finished, the kills wait here. */
@@ -137,11 +137,12 @@ export class World {
   /** Everything finished off inside `f` counts as one blow. */
   oneBlow(f: () => void) { if (this.tally) return f(); const l: { e: Ent; p: Player; b: Blow; full: boolean; run: number }[] = []; this.tally = l; try { f(); } finally { this.tally = null; } for (const k of l) this.score(k.e, k.p, k.b, l.length, k.run, k.full); }
   private score(e: Ent, p: Player, b: Blow, n: number, run: number, full: boolean) {
-    e.styles = badges(this, e, p, b, n, run, full); e.mult *= worth(e.styles); this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, p.id); if (e.styles.length) this.fx(FX.tricks, e.x, e.y + .4, e.z, toMask(e.styles), p.id, e.id); this.onKill(e, p, e.styles);
+    const l = badges(this, e, p, b, n, run, full), had = e.styles; e.styles = [...new Set([...had, ...l])]; e.mult = worth(e.styles); this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, p.id); if (e.styles.length) this.fx(FX.tricks, e.x, e.y + .4, e.z, toMask(e.styles), p.id, e.id); this.onKill(e, p, l.filter(k => !had.includes(k)));
   }
-  kill(e: Ent, by: number, b: Blow = {}, full = false) {
+  /** `self`: it did this to itself. The player it was after still gets the credit, but there is nothing to show off and nothing left to sell. */
+  kill(e: Ent, by: number, b: Blow = {}, full = false, self = false) {
     e.hp = 0; e.fish!.t = 0; if (e.fish!.leap) this.solid(e, 'all'); this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, F = e.fish!; if (F.loot > 0) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 0, by); } F.loot = 0;
-    if (!p) { this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, null, []); return; } p.stats.kills++; p.run = this.tick - p.runT <= TRICK.rapid * TICK ? p.run + 1 : 1; p.runT = this.tick; if (this.tally) this.tally.push({ e, p, b, full, run: p.run }); else this.score(e, p, b, 1, p.run, full);
+    if (!p) { this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, null, []); return; } p.stats.kills++; if (self) { this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, p, []); return; } p.run = this.tick - p.runT <= TRICK.rapid * TICK ? p.run + 1 : 1; p.runT = this.tick; if (this.tally) this.tally.push({ e, p, b, full, run: p.run }); else this.score(e, p, b, 1, p.run, full);
   }
   explode(x: number, y: number, z: number, R: number, dmg: number, by: number, own = false, shot: Shot | null = null) {
     this.fx(FX.boom, x, y, z, R > 5.5 ? 2 : 1, y < this.sea(x, z) ? 1 : 0);
@@ -244,7 +245,7 @@ export class World {
       const i = this.tick % HIST; e.hist[i * 3] = e.x; e.hist[i * 3 + 1] = e.y; e.hist[i * 3 + 2] = e.z; e.quiet = Math.max(0, e.quiet - DT);
       if (e.kind === EK.proj) { this.projTick(e); continue; } const floor = this.onFloor(e, .12); if (floor && e.air > .35 && e.quiet <= 0) this.fx(FX.land, e.x, e.y - e.r, e.z, e.mass > 40 ? 3 : e.mass > 12 ? 2 : 1, e.kind === EK.fish ? 1 : 0); e.air = floor || e.wet > 0 || e.flags & EF.held ? 0 : e.air + DT; this.float(e);
       if (!(e.flags & EF.held && e.kind === EK.prop && e.sub === PROP.steak) && (e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }
-      if (e.burn > 0) { e.burn -= DT; e.flags |= EF.burning; e.cook += e.kind === EK.fish && this.dead(e) ? 0 : 0; if (this.tick % 15 === 0) this.damage(e, 5.5, e.burnBy, { x: 0, y: 0, z: 0 }, 0, { quiet: this.tick % 30 !== 0, pierce: true }); } else e.flags &= ~EF.burning;
+      if (e.burn > 0) { e.burn -= DT; e.flags |= EF.burning; e.cook += e.kind === EK.fish && this.dead(e) ? 0 : 0; if (this.tick % 15 === 0) this.damage(e, 5.5, e.burnBy, { x: 0, y: 0, z: 0 }, 0, { quiet: this.tick % 30 !== 0, pierce: true, burn: true }); } else e.flags &= ~EF.burning;
       this.alarm(e); if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); else this.slip(e); } }
       else if (e.home && e.sub !== PROP.barrel && !e.carriers.length && e.wet > 25) { this.sendHome(e); this.remove(e); }
       // things thrown hard enough hurt
@@ -261,7 +262,7 @@ export class World {
     if (e.sub === PROJ.flare) {
       const lag = Math.max(0, e.data - e.age * TICK), h = this.rayEnts({ x: ox, y: oy, z: oz }, d, l + .1, lag, [], .16), b = this.boss?.ray({ x: ox, y: oy, z: oz }, d, l + .2); if (b) { this.boss!.hit(b, 26 * e.size, e.owner, d); this.remove(e); return; }
       const q = e.mult === 2 ? this.up.find(o => Math.hypot(o.mv.x - e.x, o.mv.z - e.z) < .5 && e.y > o.mv.y && e.y < o.mv.y + P_HEIGHT) : undefined; if (q) { if (q.hp > 6) this.hurt(q, Math.min(4, q.hp - 2), d.x * 4, 2, d.z * 4); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; } /* one that came back off an islander */
-      if (h) { const p = this.players.find(q => q.id === e.owner), at = { x: ox + d.x * h.t, y: oy + d.y * h.t, z: oz + d.z * h.t }, back = e.mult === 2; h.e.burn = 4; h.e.burnBy = e.owner; if (p) this.damage(h.e, 26 * e.size, e.owner, d, 5, { shot: e.shot, far: back || !e.from ? undefined : dist(e.from, at), head: headAt(h.e, this.past(h.e, lag), at), styles: back ? [STYLE.bank] : [] }); else this.damage(h.e, 26 * e.size, e.owner, d, 5); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
+      if (h) { const p = this.players.find(q => q.id === e.owner), at = { x: ox + d.x * h.t, y: oy + d.y * h.t, z: oz + d.z * h.t }, back = e.mult === 2; h.e.burn = 4; h.e.burnBy = e.owner; if (p) this.damage(h.e, 26 * e.size, e.owner, d, 5, { shot: back && e.shot ? { ...e.shot, ads: true, quick: false } : e.shot, far: back || !e.from ? undefined : dist(e.from, at), head: headAt(h.e, this.past(h.e, lag), at), styles: back ? [STYLE.bank] : [] }); else this.damage(h.e, 26 * e.size, e.owner, d, 5); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
     } else { const p = this.up.find(q => Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < .55 && e.y > q.mv.y - .2 && e.y < q.mv.y + P_HEIGHT + .1); if (p) { this.hurt(p, e.data, d.x * 5, 3, d.z * 5); this.fx(FX.splash, e.x, e.y, e.z, 0); this.remove(e); return; } }
     const t = this.ray({ x: ox, y: oy, z: oz }, d, l + .05).t, n = t < l + .05 ? this.npcAt(ox + d.x * t, oy + d.y * t, oz + d.z * t, .08) : undefined;
     if (n) { const b = this.bounce(n, { x: ox + d.x * t, y: oy + d.y * t, z: oz + d.z * t }, d, e.owner), v = Math.hypot(e.vx, e.vy, e.vz) * .6; this.scare(n, 1, e.owner); this.fx(FX.rico, b.o.x, b.o.y, b.o.z, n.i, e.sub === PROJ.flare ? W.flare : -1); Object.assign(e, { x: b.o.x, y: b.o.y, z: b.o.z, vx: b.d.x * v, vy: b.d.y * v + 2, vz: b.d.z * v, mult: 2 }); return; }

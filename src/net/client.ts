@@ -36,7 +36,7 @@ export class GameClient {
     }
   }
   private price(f: number[]) {
-    const M = this.mult, id = f[6]!; if (f[0] === FX.tricks) M.set(id, worth(unmask(f[4]!))); else if (f[0] === FX.style && id > 0 && STYLES[f[4]!]) M.set(id, (M.get(id) ?? 1) * STYLES[f[4]!]!.mul); else return; while (M.size > 60) M.delete(M.keys().next().value!);
+    const M = this.mult, id = f[6]!; if (f[0] === FX.tricks) M.set(id, worth(unmask(f[4]!))); else if (f[0] === FX.tag) M.set(id, clamp(f[4]!, 0, 1e4)); else if (f[0] === FX.style && id > 0 && STYLES[f[4]!]) M.set(id, (M.get(id) ?? 1) * STYLES[f[4]!]!.mul); else return; while (M.size > 60) M.delete(M.keys().next().value!);
   }
   private snapshot(s: Snapshot) {
     const last = this.snaps[this.snaps.length - 1]; if (last && s.tick <= last.tick) return; // late or duplicated

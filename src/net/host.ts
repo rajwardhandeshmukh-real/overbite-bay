@@ -1,6 +1,6 @@
 // Owns the world and everyone connected to it. The host's own player joins through
 // an in-memory link, so solo play and online play run exactly the same code.
-import { GAME_VERSION, PROTOCOL, TICK, W, WEAPONS } from '../shared/content.ts';
+import { EF, EK, FX, GAME_VERSION, PROTOCOL, TICK, W, WEAPONS } from '../shared/content.ts';
 import { World, type Player } from '../sim/world.ts';
 import { Director } from '../sim/director.ts';
 import type { RunSave } from '../shared/save.ts';
@@ -49,7 +49,7 @@ export class GameHost {
       if (id === undefined) { const away = this.w.players.find(q => !q.online); if (away) { id = away.id; for (const [t, i] of this.tokens) if (i === id) this.tokens.delete(t); this.w.removePlayer(id); } } // a seat held for someone who left goes to whoever turns up
       if (id === undefined) return this.reject(c, 'full'); p = this.w.addPlayer(id, this.named(m.look, id)); this.tokens.set(m.token, id);
     }
-    c.player = p; c.token = m.token; this.send(c, { t: 'welcome', id: p.id, proto: PROTOCOL, ver: GAME_VERSION }); this.send(c, this.d.meta()); this.d.dirty = true; this.onRoster();
+    c.player = p; c.token = m.token; this.send(c, { t: 'welcome', id: p.id, proto: PROTOCOL, ver: GAME_VERSION }); this.send(c, this.d.meta()); const tags = this.w.ents.filter(e => e.mult !== 1 && e.kind === EK.fish && e.flags & EF.dead).map(e => [FX.tag, e.x, e.y, e.z, e.mult, 0, e.id]); if (tags.length) this.send(c, { t: 'fx', l: tags.slice(0, 60) }); this.d.dirty = true; this.onRoster();
   }
   private message(c: Conn, p: Player, m: ClientMsg) {
     switch (m.t) {

@@ -1,7 +1,7 @@
 // The kill bonuses: every one of them earned with a real shot, swing or blast.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { bare, rig, sp } from './rig.ts'; import { BT, EF, FX, GILD_PAY, PROJ, EK, QUESTS, SPECIES, STYLE, STYLES, TRICK, W, WEAPONS } from '../src/shared/content.ts';
-import { EYE } from '../src/shared/move.ts'; import { sorted, unmask, worth } from '../src/shared/tricks.ts'; import { weaponTick } from '../src/sim/weapons.ts'; import { fishPrice } from '../src/sim/director.ts'; import { tame } from '../src/net/protocol.ts';
+import { EYE } from '../src/shared/move.ts'; import { sorted, unmask, worth } from '../src/shared/tricks.ts'; import { weaponTick } from '../src/sim/weapons.ts'; import { badges } from '../src/sim/tricks.ts'; import { fishPrice } from '../src/sim/director.ts'; import { tame } from '../src/net/protocol.ts';
 import type { Ent, Player, World } from '../src/sim/world.ts';
 const S = STYLE, names = (l: number[]) => l.map(i => STYLES[i]!.name).join(', '), UP = { x: 0, y: 1, z: 0 };
 /** High above the island with nothing in the way: one fish, `d` metres in front of the player. `turn` 0 faces the player, 2 is tail first, 1 is side on. */
@@ -83,3 +83,22 @@ test('achievements: every badge is remembered, and a five times kill has one of 
   if (cleanSave) { const all = (2 ** STYLES.length) - 1; s.tally.styles = all; assert.equal(cleanSave(JSON.parse(JSON.stringify(s)), 'y'.repeat(20)).tally.styles, all, 'survives saving'); }
 });
 test('the Handbook lists every bonus', async () => { const { PAGES } = await import('../src/client/handbook.ts'); assert.ok(PAGES.some(p => p.bonuses)); });
+
+// ---- found by reading it again with fresh eyes (2.3.0)
+test('a Grenadier that blows itself up counts for the job, but earns no badges and shows no price', () => {
+  const d = duel({ fish: 'Grenadier', gold: true, d: 3 }), { w, p, e } = d; w.damage(e, 5, p.id, UP, 0, {}); w.fxq = []; e.fish!.dazed = 0; e.fish!.mode = 2; e.fish!.cool = .01; const kills = p.stats.kills; let told = 0; w.onKill = () => { told++; }; for (let i = 0; i < 30 && w.ents.includes(e); i++) w.step();
+  assert.ok(!w.ents.includes(e), 'it went off'); assert.equal(told, 1); assert.equal(p.stats.kills, kills + 1); assert.ok(!w.fxq.some(f => f[0] === FX.tricks || f[0] === FX.style)); assert.equal(p.run ?? 0, 0, 'nor does it start a double kill');
+});
+test('whoever joins later sees the same prices as everybody else', () => {
+  const r = rig(1, 3, { bots: false }); r.run(1); const w = r.host.w, e = w.spawnFish(sp('Barrelcuda'), 0, 3, 20); w.kill(e, 0, { head: true, blast: true }); assert.ok(e.mult > 1); r.run(.5); const [a] = r.clients, b = r.join(); r.run(1); assert.equal(b.id, 1); assert.ok(Math.abs(a!.mult.get(e.id)! - e.mult) < .01); assert.ok(Math.abs((b.mult.get(e.id) ?? 1) - e.mult) < .01, `${b.mult.get(e.id)} instead of ${e.mult}`);
+});
+test('a flare that comes back off an islander is neither point blank nor a quickscope', () => {
+  const { w, p, e } = duel({ gun: W.flare }); const l = badges(w, e, p, { shot: { w: W.flare, air: false, spin: false, ads: true, quick: false, last: false }, far: undefined, styles: [S.bank] }, 1, 1, false); assert.ok(!l.includes(S.close), names(l));
+});
+test('burning is one hit that goes on, not a dozen', () => {
+  const { w, p, e } = duel({ fish: 'Moral Hazard', gun: W.flare }); w.damage(e, 26, p.id, UP, 0, {}); for (let i = 0; i < 16; i++) w.damage(e, 1, p.id, { x: 0, y: 0, z: 0 }, 0, { quiet: true, pierce: true, burn: true }); assert.equal(e.fish!.hits, 1);
+});
+test('a team lift from before the kill stays in the badges and in the price', () => {
+  const r = rig(2, 5, { bots: false }); r.run(1); const w = r.host.w, [p, q] = w.players, e = w.spawnFish(sp('Minor Claim'), 0, 3, 20); e.thrown = { by: p!.id, x: 0, z: 20 } as never; e.air = 1; w.grab(q!, e); w.drop(q!); assert.ok(e.styles.includes(S.team)); let n: number[] = []; const old = w.onKill; w.onKill = (e, p, l) => { n = l; old(e, p, l); }; w.kill(e, p!.id, { head: true, shot: null });
+  assert.ok(e.styles.includes(S.team), names(e.styles)); assert.ok(Math.abs(e.mult - worth(e.styles)) < 1e-9); assert.ok(!n.includes(S.team), 'but it is not counted twice'); r.run(.5); for (const c of r.clients) assert.ok(Math.abs(c.mult.get(e.id)! - e.mult) < .01, 'and the label agrees');
+});

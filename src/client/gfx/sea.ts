@@ -26,6 +26,6 @@ float F=.03+.97*pow(1.-nv,5.); vec3 R=reflect(-V,N); R.y=abs(R.y)+.02; R=normali
 float s=max(dot(R,sSun),0.); float sp=pow(s,520.)*9.+pow(s,60.)*.32; float gl=pow(c.x*c.y*2.2,3.)*pow(s,18.)*4.5; col+=uSunC*(sp+gl)*.55; col+=glowAt(vP,N)*(.12+F*1.6);
 float fo=a.b*.6+c.b*.7, n=texture2D(uWater,q*.05).a; float sh=smoothstep(.62,.02,dep+(n-.5)*.5); float band=sin(dep*5.2-t*1.35+n*9.)*.5+.5; float lace=smoothstep(1.7,.25,dep)*smoothstep(.72,.98,band)*.8; float cap=smoothstep(.62,1.,vA+n*.35-.2)*smoothstep(.3,.5,uAmp)*smoothstep(2.5,5.,dep)*.75; float foam=clamp(sh*(.35+fo*1.3)+lace*(.25+fo)+cap*fo*1.5,0.,1.); foam*=smoothstep(140.,40.,dist)*.92;
 vec3 fc=(vec3(.93,.98,1.)*(uSunC*.24+skyBase(vec3(0.,1.,0.))*.35+.05)); col=mix(col,fc,foam); al=max(al,foam); al=max(al,F); al=mix(al,1.,smoothstep(30.,80.,dist)); al*=smoothstep(0.,.05,dep);
-float fg=hazeA(vP,fogN,fogF); vec3 hz=skyBase(normalize(vec3(-V.x,.02,-V.z))); col=mix(col,mix(fogC,hz,smoothstep(.4,1.,fg))+hazeC(vP)*.6,fg); if(!gl_FrontFacing){ col=mix(cShal,sHor,.4)*.7; al=.8; } gl_FragColor=vec4(col,al); }` });
+float fg=hazeA(vP,fogN,fogF); vec3 hz=skyBase(normalize(vec3(-V.x,.02,-V.z))); col=mix(col,mix(fogC+hazeC(vP)*.6,hz,smoothstep(.4,1.,fg)),fg); if(!gl_FrontFacing){ col=mix(cShal,sHor,.4)*.7; al=.8; } gl_FragColor=vec4(col,al); }` });
   const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 10; return o;
 }

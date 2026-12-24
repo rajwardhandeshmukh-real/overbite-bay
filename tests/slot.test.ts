@@ -45,3 +45,6 @@ test('the machine lights up, turns and pays in the real scene, on every island',
     for (let t = 0; t < 2; t += D) M.update(D, 3); assert.equal(M.act.mood, 'tense'); for (let t = 0; t < 1; t += D) M.update(D, 3); M.end(14); M.update(.1, 3); assert.equal(M.act.mood, 'jackpot'); assert.ok(sum() > idle * 1.2); for (let t = 0; t < 11; t += D) M.update(D, 3); assert.equal(M.act.mood, 'idle');
     const p = M.at(0, 0, 1), s = buildLevel(isle).spots.find(o => o.id === 'slots')!; assert.ok(Math.hypot(p.x - s.x, p.z - s.z) < .5, 'it faces the place you stand'); }
 });
+test('leaving while the reels turn still pays what was drawn', () => {
+  const r = rig(1, 4, { bots: false, run: { isle: 2, open: 3, coins: 5000 } }); r.run(.5); const d = r.host.d; let saved = 0; d.onSave = s => { saved = s.coins; }; for (let i = 0; i < 60; i++) { d.spin = null; const c = d.run.coins; d.spin = { t: 2, reels: [0, 0, 0], pay: 4, bet: 400, by: 0 } as never; d.flush(); assert.equal(saved, c + 1600); assert.equal(d.spin, null); break; }
+});
