@@ -1,7 +1,7 @@
 // What a fish does once it is on land and annoyed. One small brain per species.
 import { AI, DT, EF, EK, FX, GRAV, PROJ, SPECIES } from '../shared/content.ts';
 import { clamp, lookDir, qrot, wrapAngle, yawTo, type Rng, type V3 } from '../shared/math.ts';
-import { blocked, floorAt, P_RADIUS } from '../shared/move.ts';
+import { blocked, floorAt, P_HEIGHT, P_RADIUS } from '../shared/move.ts';
 import { groundAt, slopeAt } from '../shared/terrain.ts';
 import { clearSky, launchTo, type Ent, type Player, type World } from './world.ts';
 
@@ -21,7 +21,7 @@ export function fishThink(w: World, e: Ent): void {
   if (Math.floor(F.t * 5) !== Math.floor((F.t - DT) * 5)) {
     if (sees(w, e, p.mv) && !(p.mv.ground && p.mv.y > e.y + 1.5 && Math.hypot(p.mv.x - e.x, p.mv.z - e.z) < 7)) { F.shut = 0; if (Math.hypot(e.x - F.sx, e.z - F.sz) > .8 || s.ai === AI.spit || s.ai === AI.fly || Math.hypot(p.mv.x - e.x, p.mv.z - e.z) < 4.5) { F.sx = e.x; F.sz = e.z; F.still = 0; } else if ((F.still += .2) > 2.6 && floor) { F.still = 0; if (!leap(w, e, F, p)) room(w, e, F); return; } /* caught on something small: over it */ } else { if (!F.shut || Math.hypot(e.x - F.sx, e.z - F.sz) > 2.5) { F.sx = e.x; F.sz = e.z; F.still = 0; } F.shut += .2; F.still += .2; if ((F.still > SHUT || F.shut > 6 && !F.loot) && (floor || s.ai === AI.fly || F.still > 3.4)) { F.still = SHUT - .3; F.shut = 5.8; F.sx = e.x; F.sz = e.z; if (F.cramped || !leap(w, e, F, p)) room(w, e, F); return; } }
   }
-  const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), ax = qrot(e.q, { x: 0, y: 0, z: 1 }), near = clamp(dx * ax.x + dz * ax.z, -e.half, e.half), gap = Math.hypot(dx - ax.x * near, dz - ax.z * near) - e.r - P_RADIUS - Math.max(0, .7 * e.r - .06 * s.len * e.size) /* a big one's nose sticks out further */, touch = gap < .12 && p.mv.y < e.y + e.r + .3 && p.mv.y + 1.7 > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
+  const dx = p.mv.x - e.x, dz = p.mv.z - e.z, d = Math.hypot(dx, dz), want = yawTo(dx, dz), ax = qrot(e.q, { x: 0, y: 0, z: 1 }), near = clamp(dx * ax.x + dz * ax.z, -e.half, e.half), gap = Math.hypot(dx - ax.x * near, dz - ax.z * near) - e.r - P_RADIUS - Math.max(0, .7 * e.r - .06 * s.len * e.size) /* a big one's nose sticks out further */, touch = gap < .12 && p.mv.y < e.y + e.r + .3 && p.mv.y + P_HEIGHT > e.y - e.r, bite = (dmg: number, k: number, up: number) => { const l = d || 1; if (w.hurt(p, dmg, dx / l * k, up, dz / l * k, k > 9 ? .55 : 0)) { w.fx(FX.chomp, e.x, e.y, e.z, -1); return true; } return false; };
   e.flags &= ~(EF.angry | EF.shock);
   switch (s.ai) {
     case AI.flop: F.mode = 0; flop(w, e, F, floor, 1, p); if (touch && F.cool < 0) { F.cool = 1.1; bite(s.dmg, 3, 2); } break;
@@ -73,7 +73,7 @@ function around(w: World, e: Ent, F: FishState, yaw: number) {
   const L = w.level, r = e.r * .7, reach = e.r + e.half + .9, free = (a: number) => { const f = lookDir(a, 0); for (let d = .5; d <= reach; d += .3) if (blocked(L, e.x + f.x * d, e.y + .1, e.z + f.z * d, r)) return false; return true; };
   if (free(yaw)) return yaw; for (let k = 0; k < 2; k++) { for (const o of [.45, .9, 1.35, 1.8, 2.3]) if (free(yaw + o * F.side)) return yaw + o * F.side; F.side = -F.side; } return yaw + Math.PI;
 }
-const sees = (w: World, o: V3, m: V3) => { const x = m.x - o.x, y = m.y + 1.2 - (o.y + .1), z = m.z - o.z, l = Math.hypot(x, y, z) || 1; return w.ray({ x: o.x, y: o.y + .1, z: o.z }, { x: x / l, y: y / l, z: z / l }, l).t > l - .3; };
+const sees = (w: World, o: V3, m: V3) => { const x = m.x - o.x, y = m.y + 1.4 - (o.y + .1), z = m.z - o.z, l = Math.hypot(x, y, z) || 1; return w.ray({ x: o.x, y: o.y + .1, z: o.z }, { x: x / l, y: y / l, z: z / l }, l).t > l - .3; };
 /** A hop towards wherever there is most space. */
 function room(w: World, e: Ent, F: FishState) {
   let b = 0, bd = -1; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + F.t, f = lookDir(a, 0), t = w.ray({ x: e.x, y: e.y + .15, z: e.z }, f, 5).t + w.rng.next() * .8; if (t > bd) { bd = t; b = a; } } const f = lookDir(b, 0), v = clamp(bd * 1.3, 1.5, 4.5); F.cramped = false; w.heavy(e); w.vel(e, f.x * v, 4.2, f.z * v, true); F.dazed = .55; F.still = SHUT - .3;

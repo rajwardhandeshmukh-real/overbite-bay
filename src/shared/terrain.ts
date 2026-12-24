@@ -52,7 +52,9 @@ function raw(isle: number, x: number, z: number): number {
 }
 
 /** How much room an islander takes up. */
-export const BODY = { r: .3, h: 1.8 };
+export const BODY = { r: .3, h: 2.05 };
+/** How tall one islander stands. */
+export const bodyH = (i: number) => BODY.h * NPCS[i]!.tall;
 /** The part of each building you look at to use it: how far forward, how high, then half sizes. */
 const USE: Record<string, [number, number, number, number, number]> = { shop: [.7, 1.45, 2.6, 1.25, 1], grill: [0, .75, 1.12, .8, .62], slots: [0, 1.1, .62, 1.1, .52], bell: [0, 1.35, 1.15, 1.45, .3], boat: [0, 1.5, 1.3, 1.8, 2.5] };
 /** Trunks lean and rocks taper, so each is a stack of posts: sideways, forwards, bottom, top, radius. */
@@ -105,7 +107,7 @@ export function buildLevel(isle: number): Level {
   { const [px, pz, a, len] = P.pier, b = boatSpot(P.pier), c = Math.cos(a), sn = Math.sin(a), top = 1.45; L.structs.push({ t: 'pier', x: px, y: top, z: pz, yaw: a, s: len }); for (const p of pierParts(len)) L.solids.push({ k: p[0], x: px + p[1] * c + p[3] * sn, y: top + p[2], z: pz - p[1] * sn + p[3] * c, hx: p[4], hy: p[5], hz: p[0] === 'cyl' ? p[4] : p[6], yaw: a, mat: p[7] }); add('boat', b.x, b.z, b.yaw, 1, 0); }
   for (const [id, x, z, r] of P.spots) L.spots.push({ id, x, y: id === 'boat' ? 1.45 : g(x, z), z, r, label: LABEL[id] ?? '' });
   for (const s of L.spots) { const u = USE[s.id], b = L.structs.find(o => o.t === (s.id === 'shop' ? 'hut' : s.id)); if (u && b) s.box = { x: b.x + Math.sin(b.yaw) * u[0], y: b.y + u[1], z: b.z + Math.cos(b.yaw) * u[0], hx: u[2], hy: u[3], hz: u[4], yaw: b.yaw }; }
-  const mine = NPCS.map((n, i) => ({ n, i })).filter(q => q.n.isle === isle); mine.forEach((q, k) => { const [x, z, yaw] = P.npc[k]!, y = g(x, z) + (q.n.role === 'shop' ? .3 : 0); L.npcs.push({ i: q.i, x, y, z, yaw }); L.solids.push({ k: 'cyl', x, y: y + BODY.h / 2, z, hx: BODY.r, hy: BODY.h / 2, hz: BODY.r, yaw: 0, mat: 1, thin: true, who: q.i }); const s = L.spots.find(o => o.id === q.n.role); if (s) s.label = q.n.role === 'shop' ? `Shop with ${q.n.name}` : `${q.n.name}'s scale`; });
+  const mine = NPCS.map((n, i) => ({ n, i })).filter(q => q.n.isle === isle); mine.forEach((q, k) => { const [x, z, yaw] = P.npc[k]!, y = g(x, z) + (q.n.role === 'shop' ? .3 : 0); L.npcs.push({ i: q.i, x, y, z, yaw }); L.solids.push({ k: 'cyl', x, y: y + bodyH(q.i) / 2, z, hx: BODY.r, hy: bodyH(q.i) / 2, hz: BODY.r, yaw: 0, mat: 1, thin: true, who: q.i }); const s = L.spots.find(o => o.id === q.n.role); if (s) s.label = q.n.role === 'shop' ? `Shop with ${q.n.name}` : `${q.n.name}'s scale`; });
   for (let i = 0; i < 4; i++) { const a = i / 4 * 6.28 + .8, x = P.spawn[0] + Math.cos(a) * 1.3, z = P.spawn[1] + Math.sin(a) * 1.3; L.spawns.push({ x, y: g(x, z), z }); }
   // ---- trees and rocks, kept off paths, buildings and the arena
   const clear = (x: number, z: number, m: number) => pathDist(L, x, z) > 1.6 + m && !L.structs.some(s => Math.hypot(s.x - x, s.z - z) < (s.t === 'pier' ? 3 : 3.2 * s.s + m)) && !L.spots.some(s => Math.hypot(s.x - x, s.z - z) < s.r + m) && !L.npcs.some(s => Math.hypot(s.x - x, s.z - z) < 1.8 + m) && Math.hypot(P.spawn[0] - x, P.spawn[1] - z) > 5 && Math.hypot(L.arena.x - x, L.arena.z - z) > L.arena.r + 1 + m && !L.lava.some(l => Math.hypot(l.x - x, l.z - z) < l.r + 1.2) && !P.dent.some(d => Math.hypot(d[0] - x, d[1] - z) < 1.3 + m);

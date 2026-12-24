@@ -9,15 +9,33 @@ import { TX } from './textures.ts';
 export type Pose = 'cane' | 'hips' | 'cross' | 'counter' | 'hug' | 'brush' | 'case' | 'form';
 export interface Wear {
   skin: string; top: string; bottom: string; hat: number; tie?: string; mask?: string; hair?: string; cut?: 'short' | 'bob' | 'bun' | 'sides' | 'none'; beard?: string; tache?: string; apron?: string; coat?: string; glasses?: 'round' | 'cat' | 'square'; belly?: number; badge?: boolean; boots?: string;
-  /** Face: how wide, how heavy the jaw, which nose, eye colour, eyelid droop (0 wide awake), brow thickness, lipstick and eyeshadow. */
-  wide?: number; jaw?: number; nose?: 'bulb' | 'button' | 'long'; iris?: string; lids?: number; brow?: number; lips?: string; shadow?: string; oneTooth?: boolean;
+  /** Face: how wide, how heavy the jaw, which nose, eyelid droop (0 wide awake), brow thickness, lipstick and eyeshadow. */
+  wide?: number; jaw?: number; nose?: 'bulb' | 'button' | 'long'; lids?: number; /** The left eye is the smaller one. */ lefty?: boolean; brow?: number; lips?: string; shadow?: string; oneTooth?: boolean;
   long?: boolean; print?: 'flowers' | 'plaid'; braces?: string; scarf?: string; gloves?: string; ear?: string; tall?: number; pose?: Pose;
 }
-export const J = { hips: 0, torso: 1, head: 2, jaw: 3, tie: 4, armL: 5, foreL: 6, armR: 7, foreR: 8, legL: 9, shinL: 10, legR: 11, shinR: 12, footL: 13, footR: 14, fan: 15, lids: 16, browL: 17, browR: 18, gaze: 19, prop: 20 } as const;
-export const SH = { x: .245, y: 1.18 }, UP = .25, FO = .25, HIP = { x: .105, y: .76 }, TH = .34, SN = .33;
-const EY = 1.535, EX = .083, EZ = -.172, LIP = 1.376, HAT = 1.645, HS = 1.16;
+export const J = { hips: 0, torso: 1, head: 2, jaw: 3, tie: 4, armL: 5, foreL: 6, armR: 7, foreR: 8, legL: 9, shinL: 10, legR: 11, shinR: 12, footL: 13, footR: 14, fan: 15, lids: 16, browL: 17, browR: 18, gazeL: 19, prop: 20, gazeR: 21 } as const;
+type P3 = [number, number, number];
+/** People are drawn squat, on handy numbers, and then pulled out to full height: long legs, long arms, a thin neck and a smallish head. These are the squat numbers. */
+const SHD = { x: .245, y: 1.18 }, HIPD = { x: .105, y: .76 }, ARM = .25, EY = 1.555, EX = .094, EZ = -.212, LIP = 1.366, HAT = 1.66, HS = 1.16;
+/** And these are the real ones: shoulders, upper arm, forearm, hips, thigh, shin, the bottom of the ribs, and the top of the neck. */
+export const SH = { x: .226, y: 1.437 }, UP = .34, FO = .33, HIP = { x: .1, y: .955 }, TH = .435, SN = .43, RIBS = 1, NECK = 1.62;
+const HEAD: P3 = [.8, .88, .82], TRUNK: P3 = [.94, 1.15, .94];
+/** Where one point of the squat drawing goes, and how much it is stretched there. */
+function pull(b: number, x: number, y: number, z: number): [number, number, number, number, number, number] {
+  const s = x < 0 ? -1 : 1; switch (b) {
+    case J.head: case J.jaw: case J.lids: case J.browL: case J.browR: case J.gazeL: case J.gazeR: case J.fan: return [x * HEAD[0], NECK + (y - 1.27) * HEAD[1], z * HEAD[2], ...HEAD];
+    case J.armL: case J.armR: return [s * SH.x + (x - s * SHD.x) * .82, SH.y + (y - SHD.y) * (y > SHD.y ? .8 : UP / ARM), z * .82, .82, y > SHD.y ? .8 : UP / ARM, .82];
+    case J.foreL: case J.foreR: { const w = SHD.y - ARM * 2, k = lerp(1, .82, clamp((y - w) / .07, 0, 1)); return [s * SH.x + (x - s * SHD.x) * k, SH.y - UP - FO + (y - w) * (y > w ? FO / ARM : 1), z * k, k, y > w ? FO / ARM : 1, k]; } // hands and what hangs from them keep their size
+    case J.legL: case J.legR: case J.shinL: case J.shinR: { const k = (HIP.y - .09) / (HIPD.y - .09); return [s * HIP.x + (x - s * HIPD.x) * .86, .09 + (y - .09) * k, z * .88, .86, k, .88]; }
+    case J.footL: case J.footR: return [s * HIP.x + (x - s * HIPD.x), y, z, 1, 1, 1];
+    case J.prop: return [x, y * 1.24, z, 1, 1.24, 1];
+    default: return [x * TRUNK[0], RIBS + (y - .8) * TRUNK[1], z * TRUNK[2], ...TRUNK];
+  }
+}
+/** The same for a place in the air, like where a hand should go. */
+export const spot = (x: number, y: number, z: number): P3 => { const k = clamp((y - 1.2) / .12, 0, 1); return [x * .96, lerp(RIBS + (y - .8) * TRUNK[1], NECK + (y - 1.27) * HEAD[1], k), z]; };
 /** Where each joint rests: standing straight, arms down, facing -z. */
-export const REST: readonly [number, number, number][] = [[0, .76, 0], [0, .8, 0], [0, 1.27, 0], [0, 1.4, -.05], [0, 1.225, -.13], [-SH.x, SH.y, 0], [-SH.x, SH.y - UP, 0], [SH.x, SH.y, 0], [SH.x, SH.y - UP, 0], [-HIP.x, HIP.y, 0], [-HIP.x, HIP.y - TH, 0], [HIP.x, HIP.y, 0], [HIP.x, HIP.y - TH, 0], [-HIP.x, .09, 0], [HIP.x, .09, 0], [0, HAT + .24 * HS, -.06 * HS], [0, EY, EZ], [-EX, EY + .085, -.19], [EX, EY + .085, -.19], [0, EY, EZ], [0, 0, 0]];
+export const REST: readonly P3[] = ([[0, .76, 0], [0, .8, 0], [0, 1.27, 0], [0, 1.4, -.05], [0, 1.225, -.13], [-SHD.x, SHD.y, 0], [-SHD.x, SHD.y - ARM, 0], [SHD.x, SHD.y, 0], [SHD.x, SHD.y - ARM, 0], [-HIPD.x, HIPD.y, 0], [-HIPD.x, HIPD.y - .337, 0], [HIPD.x, HIPD.y, 0], [HIPD.x, HIPD.y - .337, 0], [-HIPD.x, .09, 0], [HIPD.x, .09, 0], [0, HAT + .24 * HS, -.06 * HS], [0, EY, EZ], [-EX, EY + .1, -.2], [EX, EY + .1, -.2], [-EX, EY, EZ], [0, 0, 0], [EX, EY, EZ]] as P3[]).map((p, b) => pull(b, ...p).slice(0, 3) as P3);
 
 // ------------------------------------------------------------------ outlines
 interface Slice { z: number; w: number; h: number; y: number; p: number }
@@ -54,8 +72,11 @@ export function hatOn(g: Geo, id: number, y = 1.46, bone = J.fan as number) {
 /** Hats that sit close to the head, so the hair under them must lie flat. */
 const SNUG = [1, 3, 4, 7, 8];
 
+/** How far back the eyelids are folded when the eyes are open. */
+const LID = 1.36;
 /** Flat list of joints, built at rest. */
-export function personGeo(w: Wear): Geo { const g = new Geo(.02); reseed(31); clothes(g, w); limbs(g, w); head(g, w); prop(g, w); return g; }
+export function personGeo(w: Wear): Geo { const g = new Geo(.02); reseed(31); clothes(g, w); limbs(g, w); head(g, w); prop(g, w); stretch(g); return g; }
+function stretch(g: Geo) { for (let i = 0; i < g.bon.length; i++) { const k = i * 3, x = g.pos[k]!, y = g.pos[k + 1]!, z = g.pos[k + 2]!, a = pull(g.bon[i]!, x, y, z), t = g.wgt[i]!; if (t > 0) { const b = pull(g.bo2[i]!, x, y, z); for (let q = 0; q < 6; q++) a[q] = lerp(a[q]!, b[q]!, t); } const nx = g.nor[k]! / a[3], ny = g.nor[k + 1]! / a[4], nz = g.nor[k + 2]! / a[5], l = Math.hypot(nx, ny, nz) || 1; g.pos[k] = a[0]; g.pos[k + 1] = a[1]; g.pos[k + 2] = a[2]; g.nor[k] = nx / l; g.nor[k + 1] = ny / l; g.nor[k + 2] = nz / l; } }
 
 // ------------------------------------------------------------------ head
 function head(g: Geo, w: Wear) {
@@ -83,16 +104,18 @@ function mouth(g: Geo, w: Wear, R: Slice[], chin: (x: number, y: number, z: numb
   const c = w.lips ?? blend(shade(w.skin, .78), '#b0483f', .25), r = w.lips ? .0125 : .0085, line = (o: number, k = 1): [number, number, number, number][] => Array.from({ length: 9 }, (_, i) => { const u = i / 4 - 1; return [u * W * 1.03, lip(u) + o, zed(Math.min(1, Math.abs(u)), .008), r * k * (1.1 - Math.abs(u) * .5)]; });
   g.tex(TX.skin, .2).bone(J.head).tube(line(.004), 6, c); g.skin = x => [J.head, J.jaw, open(Math.min(1, Math.abs(x) / W))]; g.tube(line(-.006, 1.25), 6, c); g.bone(J.head); void chin;
 }
+/** Two plain white balls with a flat black dot each, one a little bigger than the other. The dot belongs to the ball, so that turning the ball slides it about. */
+const ROUND = { sx: 1 / HEAD[0], sy: 1 / HEAD[1], sz: 1 / HEAD[2] }; // still a ball after the head has been pulled into shape
+export const eyeR = (w: Wear, s: number) => (w.mask ? .064 : .074) * (s > 0 === !!w.lefty ? .86 : 1);
 function eyes(g: Geo, w: Wear, R: Slice[]) {
-  const r = .057, r1 = r * 1.1, skin = w.skin, lid = w.shadow ?? blend(shade(skin, .9), '#d0705f', .12), iris = w.iris ?? '#4a3226', hairy = w.beard ?? w.tache ?? w.hair ?? '#4a3326', b = w.brow ?? 1;
-  const dome: [number, number][] = [[r1, 0], [r1 * .93, r1 * .37], [r1 * .72, r1 * .69], [r1 * .4, r1 * .915], [0, r1]];
+  const skin = w.skin, lid = w.shadow ?? blend(shade(skin, .9), '#d0705f', .12), hairy = w.beard ?? w.tache ?? w.hair ?? '#4a3326', b = w.brow ?? 1;
   for (const s of [1, -1]) {
-    g.bone(J.head).tex(TX.snowless).ball(r, 1, '#fffdf6', { x: s * EX, y: EY, z: EZ }); g.bone(J.gaze).ball(.0335, 1, iris, { x: s * (EX - .004), y: EY, z: EZ - r * .84, sz: .34 }).ball(.019, 0, '#120d18', { x: s * (EX - .004), y: EY, z: EZ - r * 1.015, sz: .3 }).ball(.008, 0, '#ffffff', { x: s * (EX - .004) - .011, y: EY + .013, z: EZ - r * 1.09, sz: .5 });
-    g.bone(J.lids).tex(TX.skin, .3).push({ x: s * EX, y: EY, z: EZ, rx: .78 }).lathe(dome, 12, lid); g.tex(TX.cloth, .1).tube(Array.from({ length: 7 }, (_, i) => { const a = .25 + i / 6 * 2.64; return [Math.cos(a) * r1, 0, -Math.sin(a) * r1, w.lips ? .0065 : .0042]; }), 4, w.lips ? '#2b1a22' : shade(hairy, .6)); if (w.lips && !plain()) for (const k of [0, 1, 2]) { const a = s > 0 ? .3 + k * .28 : Math.PI - .3 - k * .28; g.tube([[Math.cos(a) * r1, 0, -Math.sin(a) * r1, .005], [Math.cos(a) * r1 * 1.34, .014, -Math.sin(a) * r1 * 1.34, .0015]], 3, '#2b1a22'); } g.pop();
-    g.bone(J.head).tex(TX.skin, .3).lathe(dome, 12, shade(lid, .97), { x: s * EX, y: EY, z: EZ, rx: Math.PI - .62 });
-    const by = EY + .085, bz = (x: number) => Math.min(front(R, by, x), EZ - .02) - .008; g.bone(s > 0 ? J.browR : J.browL).tex(TX.cloth, .08).tube([[s * .032, by - .004, bz(.032), .009 * b], [s * .07, by + .009, bz(.07), .0145 * b], [s * .108, by + .004, bz(.108), .0115 * b], [s * .135, by - .012, bz(.135), .005 * b]], 6, hairy);
+    const r = eyeR(w, s), at = { x: s * EX, y: EY, z: EZ, ...ROUND }, cap = (q: number, a: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a * (1 - i / n); return [Math.sin(t) * q, Math.cos(t) * q]; });
+    g.bone(s > 0 ? J.gazeR : J.gazeL).tex(TX.snowless).push(at).ball(r, 2, '#fffef9').lathe(cap(r * 1.035, .43, 2), 22, '#08070b', { rx: -Math.PI / 2 }).pop();
+    g.bone(J.lids).tex(TX.skin, .3).push(at).push({ rx: LID }).lathe(cap(r * 1.07, Math.PI / 2, 4), 14, lid); if (w.lips) g.tex(TX.cloth, .1).tube(Array.from({ length: 7 }, (_, i) => { const a = .25 + i / 6 * 2.64; return [Math.cos(a) * r * 1.07, 0, -Math.sin(a) * r * 1.07, .006]; }), 4, '#2b1a22'); g.pop().pop();
+    if (!w.mask) { const by = EY + .1, bz = (x: number) => EZ - .05 + Math.abs(x - EX) * .3; g.bone(s > 0 ? J.browR : J.browL).tex(TX.cloth, .08).tube([[s * .03, by - .012, bz(.03), .009 * b], [s * .075, by + .006, bz(.075), .015 * b], [s * .125, by + .002, bz(.125), .012 * b], [s * .165, by - .016, bz(.165), .005 * b]], 6, hairy); }
   }
-  g.bone(J.head); if (w.glasses) { const z = EZ - r - .022, Q = w.glasses, c = Q === 'cat' ? '#b8323f' : '#2b2b33'; g.tex(TX.metal, .2); for (const s of [1, -1]) { const pts: [number, number, number, number][] = Array.from({ length: 17 }, (_, i) => { const a = i / 16 * 6.2832, x = Math.cos(a), y = Math.sin(a), q = Q === 'round' ? 1 : .72; const X = Math.sign(x) * Math.pow(Math.abs(x), q) * .072, Y = Math.sign(y) * Math.pow(Math.abs(y), q) * (Q === 'round' ? .07 : .056) + (Q === 'cat' && x > .1 ? x * .03 * Math.max(0, y + .4) : 0); return [s * (EX + X), EY + Y, z + Math.abs(EX + X - .09) * .12 + Math.max(0, EX + X - .1) * .5, .0075]; }); g.tube(pts, 5, c); g.tube([[s * (EX + .068), EY + .02, z + .03, .007], [s * .225, EY + .015, -.08, .006], [s * .222, EY, .02, .006]], 5, c); } g.tube([[-.018, EY + .012, z, .007], [0, EY + .022, z - .006, .007], [.018, EY + .012, z, .007]], 5, c); }
+  g.bone(J.head); void R; if (w.glasses) { const z = EZ - .1, Q = w.glasses, c = Q === 'cat' ? '#b8323f' : '#2b2b33'; g.tex(TX.metal, .2); for (const s of [1, -1]) { const pts: [number, number, number, number][] = Array.from({ length: 17 }, (_, i) => { const a = i / 16 * 6.2832, x = Math.cos(a), y = Math.sin(a), q = Q === 'round' ? 1 : .72; const X = Math.sign(x) * Math.pow(Math.abs(x), q) * .092, Y = Math.sign(y) * Math.pow(Math.abs(y), q) * (Q === 'round' ? .086 : .08) + (Q === 'cat' && x > .1 ? x * .03 * Math.max(0, y + .4) : 0); return [s * (EX + X), EY + Y, z + Math.abs(EX + X - .09) * .12 + Math.max(0, EX + X - .1) * .5, .0085]; }); g.tube(pts, 5, c); g.tube([[s * (EX + .09), EY + .02, z + .045, .007], [s * .232, EY + .015, -.08, .006], [s * .224, EY, .02, .006]], 5, c); } }
 }
 function hair(g: Geo, w: Wear, R: Slice[], hatted: boolean) {
   const H = w.hair, cut = w.cut ?? 'none'; if (!H || cut === 'none') return; const n = plain() ? 16 : 28, m = plain() ? 5 : 7, tone = (i: number, j: number) => shade(H, (i % 2 ? 1.06 : .92) * (1 - j * .012)); g.bone(J.head).tex(TX.cloth, .12);
@@ -108,8 +131,8 @@ function hair(g: Geo, w: Wear, R: Slice[], hatted: boolean) {
 }
 /** The crew's diving mask and snorkel. */
 function mask(g: Geo, w: Wear, R: Slice[]) {
-  const c = w.mask!, ring = (k: number, o: number, r: number): [number, number, number, number][] => Array.from({ length: 23 }, (_, i) => { const a = i / 22 * 6.2832, x = Math.cos(a), y = Math.sin(a), X = Math.sign(x) * Math.pow(Math.abs(x), .62) * .168 * k, Y = Math.sign(y) * Math.pow(Math.abs(y), .7) * .09 * k; return [X, EY + .002 + Y - (Math.abs(X) < .035 && y < 0 ? .0 : 0), front(R, EY + Y * .6, X) - o, r]; });
-  g.bone(J.head).tex(TX.snowless); sheet(g, (i, j) => { const u = i / 10 * 2 - 1, v = j / 4 * 2 - 1, X = u * .16 * (1 - Math.abs(v) ** 4 * .1), Y = v * .084 * (1 - Math.abs(u) ** 4 * .16); return [X, EY + Y, front(R, EY + Y * .6, X) - .012]; }, 10, 4, (_i, j) => ['#bfe3ee', '#cfeaf2', '#def3f8', '#ecfafc'][j]!, true);
+  const c = w.mask!, ring = (k: number, o: number, r: number): [number, number, number, number][] => Array.from({ length: 23 }, (_, i) => { const a = i / 22 * 6.2832, x = Math.cos(a), y = Math.sin(a), X = Math.sign(x) * Math.pow(Math.abs(x), .62) * .186 * k, Y = Math.sign(y) * Math.pow(Math.abs(y), .7) * .1 * k; return [X, EY + .002 + Y - (Math.abs(X) < .035 && y < 0 ? .0 : 0), front(R, EY + Y * .6, X) - o, r]; });
+  g.bone(J.head).tex(TX.snowless); sheet(g, (i, j) => { const u = i / 10 * 2 - 1, v = j / 4 * 2 - 1, X = u * .178 * (1 - Math.abs(v) ** 4 * .1), Y = v * .094 * (1 - Math.abs(u) ** 4 * .16); return [X, EY + Y, front(R, EY + Y * .6, X) - .012]; }, 10, 4, (_i, j) => ['#bfe3ee', '#cfeaf2', '#def3f8', '#ecfafc'][j]!, true);
   g.tex(TX.leather, .3).tube(ring(1, .016, .0215), 7, c).tube(ring(.97, .034, .009), 5, shade(c, 1.25)); { const N = front(R, 1.47); g.loft([{ z: -.03, y: 1.482, w: .062, h: .05, p: 2.6 }, { z: .012, y: 1.476, w: .054, h: .044, p: 2.4 }, { z: .04, y: 1.468, w: .046, h: .037 }, { z: .056, y: 1.464, w: .03, h: .024 }], 12, () => rgb(shade(c, .88)), { z: N - .012, ry: Math.PI }); }
   g.tube(Array.from({ length: 13 }, (_, i) => { const a = 1.05 + i / 12 * (Math.PI * 2 - 2.1), p = round(R, EY, a, .02); return [p[0], EY + .004, p[2], .0175]; }), 6, '#2b2b33'); for (const s of [1, -1]) g.box(.035, .06, .05, shade(c, .8), { x: s * .205, y: EY, z: -.09, ry: -s * .5 }, .01);
   g.tube([[.085, 1.388, front(R, 1.388, .085) - .012, .016], [.17, 1.375, -.15, .018], [.243, 1.44, -.07, .019], [.254, 1.6, -.03, .019], [.252, 1.86, -.01, .019]], 9, c).cyl(.0235, .0235, .075, 9, '#fff8ee', { x: .252, y: 1.855, z: -.01 }, 0).cyl(.024, .024, .03, 9, '#e8505b', { x: .253, y: 1.79, z: -.013 }, 0);
@@ -143,11 +166,11 @@ function clothes(g: Geo, w: Wear) {
 }
 function limbs(g: Geo, w: Wear) {
   const sk = w.skin, top = w.coat ?? w.top, full = w.long || !!w.coat; for (const s of [-1, 1]) {
-    const L = s < 0, x = s * SH.x, A = L ? J.armL : J.armR, F = L ? J.foreL : J.foreR, arm = (px: number, y: number): [number, number, number] => y > 1.03 ? [J.torso, A, Math.max(ss(.14, .235, Math.abs(px)), ss(1.13, 1.06, y))] : [A, F, ss(.99, .87, y)];
+    const L = s < 0, x = s * SHD.x, A = L ? J.armL : J.armR, F = L ? J.foreL : J.foreR, arm = (px: number, y: number): [number, number, number] => y > 1.03 ? [J.torso, A, Math.max(ss(.14, .235, Math.abs(px)), ss(1.13, 1.06, y))] : [A, F, ss(.99, .87, y)];
     g.bone(A).skin = arm; if (full) { g.tex(TX.cloth, .35).tube([[x - s * .1, 1.155, 0, .072], [x - s * .035, 1.168, 0, .076], [x + s * .004, 1.115, 0, .074], [x + s * .004, 1.04, 0, .066], [x + s * .003, .98, 0, .062], [x, .93, 0, .062], [x, .88, 0, .063], [x, .8, 0, .061], [x, .745, 0, .062]], 12, t => rgb(shade(top, t > .94 ? .85 : 1))); if (w.print === 'plaid') for (const y of [1.08, 1.0, .85, .78]) g.cyl(.068, .068, .018, 12, shade(top, .55), { x: x + s * .003, y }, 0); g.tex(TX.skin, .3).tube([[x, .76, 0, .04], [x, .7, 0, .037]], 9, w.gloves ?? sk); }
     else { g.tex(TX.skin, .3).tube([[x + s * .004, 1.09, 0, .058], [x + s * .004, 1.02, 0, .056], [x + s * .002, .97, 0, .052], [x, .93, 0, .05], [x, .89, 0, .053], [x, .82, 0, .054], [x, .75, 0, .044], [x, .7, 0, .039]], 11, sk); g.tex(TX.cloth, .35).tube([[x - s * .1, 1.155, 0, .074], [x - s * .035, 1.168, 0, .08], [x + s * .008, 1.115, 0, .082], [x + s * .014, 1.05, 0, .084], [x + s * .016, 1.0, 0, .086]], 12, top).tube([[x + s * .016, 1.012, 0, .09], [x + s * .017, .992, 0, .0905]], 12, shade(top, 1.12)); }
-    g.bone(F); hand(g, x, SH.y - UP - FO, 0, s, w.gloves ?? sk); if (L && w.tie) g.tex(TX.leather, .2).cyl(.049, .049, .026, 12, '#2b2b33', { x, y: .735 }).tex(TX.metal, .2).cyl(.027, .027, .014, 10, '#ffce4a', { x: x - .047, y: .735, rz: Math.PI / 2 }, 0).cyl(.021, .021, .016, 8, '#fff8ee', { x: x - .048, y: .735, rz: Math.PI / 2 }, 0);
-    const lx = s * HIP.x, U = L ? J.legL : J.legR, D = L ? J.shinL : J.shinR, leg = (_x: number, y: number): [number, number, number] => y > .56 ? [J.hips, U, ss(.79, .68, y)] : [U, D, ss(.48, .36, y)]; g.bone(U).skin = leg;
+    g.bone(F); hand(g, x, SHD.y - ARM * 2, 0, s, w.gloves ?? sk); if (L && w.tie) g.tex(TX.leather, .2).cyl(.049, .049, .026, 12, '#2b2b33', { x, y: .735 }).tex(TX.metal, .2).cyl(.027, .027, .014, 10, '#ffce4a', { x: x - .047, y: .735, rz: Math.PI / 2 }, 0).cyl(.021, .021, .016, 8, '#fff8ee', { x: x - .048, y: .735, rz: Math.PI / 2 }, 0);
+    const lx = s * HIPD.x, U = L ? J.legL : J.legR, D = L ? J.shinL : J.shinR, leg = (_x: number, y: number): [number, number, number] => y > .56 ? [J.hips, U, ss(.79, .68, y)] : [U, D, ss(.48, .36, y)]; g.bone(U).skin = leg;
     if (w.mask) { g.tex(TX.cloth, .4).tube([[lx, .77, 0, .094], [lx, .68, 0, .102], [lx + s * .006, .58, 0, .106], [lx + s * .01, .5, 0, .11]], 13, w.bottom).tube([[lx + s * .01, .515, 0, .113], [lx + s * .01, .492, 0, .114]], 13, shade(w.bottom, 1.25)); g.tex(TX.skin, .3).tube([[lx, .56, 0, .066], [lx, .47, 0, .063], [lx, .42, -.006, .06], [lx, .36, .002, .059], [lx, .28, .01, .06], [lx, .18, .004, .047], [lx, .1, 0, .043]], 11, sk); g.tex(TX.cloth, .2).tube([[lx, .275, .009, .0645], [lx, .2, .005, .054], [lx, .1, 0, .049]], 10, '#fff8ee').tube([[lx, .262, .009, .067], [lx, .244, .008, .0665]], 10, w.mask); }
     else g.tex(TX.cloth, .4).tube([[lx, .77, 0, .096], [lx, .68, 0, .1], [lx, .57, 0, .094], [lx, .48, 0, .086], [lx, .42, -.003, .083], [lx, .35, 0, .08], [lx, .24, .002, .078], [lx, .135, 0, .083]], 13, w.bottom).tube([[lx, .155, 0, .087], [lx, .128, 0, .088]], 13, shade(w.bottom, .8));
     g.bone(L ? J.footL : J.footR); if (w.mask) { const f = w.mask; g.tex(TX.leather, .3).loft([{ z: -.09, w: .054, h: .046 }, { z: 0, w: .064, h: .064, y: .012 }, { z: .1, w: .066, h: .046, y: -.005 }], 12, () => rgb(shade(f, .6)), { x: lx, y: .066, ry: Math.PI }).fin([[-.062, 0], [.062, 0], [.115, .26], [.07, .325], [.024, .298], [-.024, .325], [-.07, .298], [-.115, .26]], .02, (_x, y) => mix(rgb(shade(f, .82)), rgb(f), y * 4), { x: lx, y: .03, z: -.06, rx: -Math.PI / 2 }); for (const k of [-.042, 0, .042]) g.box(.011, .018, .24, shade(f, .62), { x: lx + k * 1.2, y: .047, z: -.2, ry: -k * 1.6 }, .003); }
@@ -164,24 +187,24 @@ function prop(g: Geo, w: Wear) {
     case 'brush': { const x = .4, z = -.17; g.bone(J.prop).tex(TX.snowless).box(.044, 1.36, .028, '#38b6c8', { x, y: .72, z }, .012).box(.05, .26, .032, '#fff8ee', { x, y: 1.0, z }, .012).box(.07, .27, .035, '#38b6c8', { x, y: 1.5, z }, .015); for (let i = 0; i < 6; i++) for (const k of [-.018, .018]) g.box(.026, .034, .085, i % 2 ? '#ffffff' : '#7fd8e6', { x: x + k, y: 1.4 + i * .04, z: z - .055 }, .004); g.ball(.05, 1, '#d6f4f0', { x, y: 1.52, z: z - .1, sy: 1.5, sz: .6 }).ball(.03, 0, '#ff6f91', { x: x + .01, y: 1.49, z: z - .118, sy: 2, sz: .5 }); break; }
     case 'hug': { const p = { x: .02, y: .95, z: -.28, rz: -.5 }; g.bone(J.torso).push(p).tex(TX.wood, .4).tube([[0, -.36, 0, .019], [.01, 0, 0, .017], [0, .36, 0, .019]], 8, '#b07a48').tex(TX.metal, .4).fin([[-.05, -.045], [.05, -.05], [.16, -.105], [.19, 0], [.16, .105], [.05, .05], [-.05, .045]], .03, (x) => mix(rgb('#8a3a34'), rgb('#dfe6ee'), (x - .08) * 14), { y: .32 }).pop(); break; }
     case 'form': g.bone(J.torso).push({ x: 0, y: 1.02, z: -.36, rx: -.7 }).tex(TX.wood, .3).box(.24, .32, .012, '#9a6b40', {}, .004).tex(TX.snowless).box(.21, .28, .006, '#fffdf4', { z: -.009 }, 0).tex(TX.metal, .2).box(.08, .03, .02, '#c9ced6', { y: .15, z: -.01 }, .004); for (let i = 0; i < 6; i++) g.tex(TX.snowless).box(i % 3 === 2 ? .1 : .17, .008, .004, '#8a93b5', { x: i % 3 === 2 ? -.035 : 0, y: .09 - i * .036, z: -.013 }, 0); g.box(.06, .03, .004, '#d8452f', { x: .06, y: -.115, z: -.013, rz: .2 }, 0).pop(); break;
-    case 'case': g.bone(J.foreL).tex(TX.leather, .3).box(.1, .24, .36, '#5a3626', { x: -SH.x, y: .46, z: 0 }, .02).box(.108, .02, .37, '#3a2218', { x: -SH.x, y: .5, z: 0 }, .004).tube([[-SH.x, .58, -.06, .011], [-SH.x, .625, -.05, .012], [-SH.x, .625, .05, .012], [-SH.x, .58, .06, .011]], 6, '#3a2218').tex(TX.metal, .2); for (const z of [-.1, .1]) g.box(.112, .034, .03, '#e8b23a', { x: -SH.x, y: .5, z }, .004); break;
+    case 'case': g.bone(J.foreL).tex(TX.leather, .3).box(.1, .24, .36, '#5a3626', { x: -SHD.x, y: .46, z: 0 }, .02).box(.108, .02, .37, '#3a2218', { x: -SHD.x, y: .5, z: 0 }, .004).tube([[-SHD.x, .58, -.06, .011], [-SHD.x, .625, -.05, .012], [-SHD.x, .625, .05, .012], [-SHD.x, .58, .06, .011]], 6, '#3a2218').tex(TX.metal, .2); for (const z of [-.1, .1]) g.box(.112, .034, .03, '#e8b23a', { x: -SHD.x, y: .5, z }, .004); break;
   }
 }
 
 // ------------------------------------------------------------------ who wears what
 export const HAIRS = ['#4a3326', '#2b2020', '#c98f4a', '#8a3a24', '#d9d2c4'];
-export const lookWear = (l: Look, id: number): Wear => ({ skin: SKINS[l.skin] ?? SKINS[0]!, top: SHIRTS[l.shirt]?.c ?? SHIRTS[0]!.c, bottom: '#4b5570', hat: HATS[l.hat] ? l.hat : 0, tie: TIES[l.tie] ?? TIES[0]!, mask: PCOLORS[id % 4]!, hair: HAIRS[(l.skin * 2 + l.shirt + id) % 5]!, cut: 'short', belly: [.2, .75, .4, .55][id % 4]!, wide: [1, 1.04, .97, 1.02][id % 4]!, jaw: [.95, 1.1, .88, 1][id % 4]!, nose: (['bulb', 'bulb', 'button', 'long'] as const)[id % 4]!, iris: ['#4a7a4a', '#4a3226', '#3f6f9a', '#6a4a86'][id % 4]! });
+export const lookWear = (l: Look, id: number): Wear => ({ skin: SKINS[l.skin] ?? SKINS[0]!, top: SHIRTS[l.shirt]?.c ?? SHIRTS[0]!.c, bottom: '#4b5570', hat: HATS[l.hat] ? l.hat : 0, tie: TIES[l.tie] ?? TIES[0]!, mask: PCOLORS[id % 4]!, hair: HAIRS[(l.skin * 2 + l.shirt + id) % 5]!, cut: 'short', belly: [.2, .75, .4, .55][id % 4]!, wide: [1, 1.04, .97, 1.02][id % 4]!, jaw: [.95, 1.1, .88, 1][id % 4]!, nose: (['bulb', 'bulb', 'button', 'long'] as const)[id % 4]!, lefty: id % 2 > 0 });
 const NX: Partial<Wear>[] = [
-  { beard: '#f6f3ea', tache: '#ffffff', cut: 'sides', hair: '#f2efe4', belly: .62, print: 'flowers', nose: 'bulb', wide: 1.02, brow: 1.45, iris: '#4f86a8', lids: .28, oneTooth: true, pose: 'cane', tall: .96 },
-  { hair: '#b0522e', cut: 'bob', apron: '#fff4e2', belly: .5, glasses: 'cat', lips: '#c8323f', shadow: '#7fc4c0', ear: '#ffce4a', nose: 'button', iris: '#3f7f6a', lids: .22, brow: .75, jaw: .92, pose: 'counter', tall: .95 },
+  { beard: '#f6f3ea', tache: '#ffffff', cut: 'sides', hair: '#f2efe4', belly: .62, print: 'flowers', nose: 'bulb', wide: 1.02, brow: 1.45, lids: .28, oneTooth: true, pose: 'cane' },
+  { hair: '#b0522e', cut: 'bob', apron: '#fff4e2', belly: .5, glasses: 'cat', lips: '#c8323f', shadow: '#7fc4c0', ear: '#ffce4a', nose: 'button', lids: .22, brow: .75, jaw: .92, pose: 'counter' },
   { tache: '#2b2020', hair: '#2b2020', cut: 'sides', belly: 1, apron: '#5a7d8a', nose: 'bulb', wide: 1.05, jaw: 1.14, brow: 1.35, lids: .2, pose: 'cross' },
-  { coat: '#f7f7f2', top: '#8fc7d6', tie: '#2f9f9a', hair: '#8f8f8f', cut: 'short', belly: .15, badge: true, nose: 'long', wide: .95, jaw: .86, brow: 1.1, iris: '#4f7f9a', pose: 'brush', tall: 1.03 },
-  { hair: '#2b2020', cut: 'bun', badge: true, belly: .2, scarf: '#d8703a', nose: 'button', iris: '#5a3a22', lips: '#a8463f', jaw: .9, brow: .95, boots: '#5b3d26', pose: 'hips', tall: 1 },
-  { hair: '#d9b25a', cut: 'bob', apron: '#fff4e2', belly: .5, glasses: 'cat', lips: '#c8323f', shadow: '#8aa8d8', ear: '#ffce4a', nose: 'button', iris: '#3f6f9a', lids: .22, brow: .75, jaw: .92, pose: 'counter', tall: .95 },
+  { coat: '#f7f7f2', top: '#8fc7d6', tie: '#2f9f9a', hair: '#8f8f8f', cut: 'short', belly: .15, badge: true, nose: 'long', wide: .95, jaw: .86, brow: 1.1, pose: 'brush' },
+  { hair: '#2b2020', cut: 'bun', badge: true, belly: .2, scarf: '#d8703a', nose: 'button', lips: '#a8463f', jaw: .9, brow: .95, boots: '#5b3d26', pose: 'hips' },
+  { hair: '#d9b25a', cut: 'bob', apron: '#fff4e2', belly: .5, glasses: 'cat', lips: '#c8323f', shadow: '#8aa8d8', ear: '#ffce4a', nose: 'button', lids: .22, brow: .75, jaw: .92, pose: 'counter' },
   { tache: '#4a3326', hair: '#4a3326', cut: 'sides', belly: 1, apron: '#6b4a34', nose: 'bulb', wide: 1.05, jaw: 1.14, brow: 1.35, lids: .2, pose: 'cross' },
-  { beard: '#c9702e', tache: '#d07a36', hair: '#c9702e', cut: 'short', belly: .8, long: true, print: 'plaid', braces: '#3a3f55', nose: 'bulb', wide: 1.06, jaw: 1.1, brow: 1.5, iris: '#4f86a8', boots: '#6a4526', pose: 'hug', tall: 1.07 },
-  { coat: '#33353f', top: '#f2efe4', tie: '#7d1f1f', hair: '#5d6068', cut: 'short', glasses: 'round', belly: .1, boots: '#1d1626', gloves: '#e9e4d8', nose: 'long', wide: .92, jaw: .82, brow: .9, iris: '#5d6068', lids: .32, tache: '#4a4c54', pose: 'case', tall: 1.06 },
-  { hair: '#4a3560', cut: 'bob', apron: '#8a4a3c', belly: .5, glasses: 'cat', lips: '#8a2a4a', shadow: '#9a78c4', ear: '#c9ced6', nose: 'button', iris: '#6a4a86', lids: .3, brow: .75, jaw: .92, pose: 'counter', tall: .95 },
+  { beard: '#c9702e', tache: '#d07a36', hair: '#c9702e', cut: 'short', belly: .8, long: true, print: 'plaid', braces: '#3a3f55', nose: 'bulb', wide: 1.06, jaw: 1.1, brow: 1.5, boots: '#6a4526', pose: 'hug' },
+  { coat: '#33353f', top: '#f2efe4', tie: '#7d1f1f', hair: '#5d6068', cut: 'short', glasses: 'round', belly: .1, boots: '#1d1626', gloves: '#e9e4d8', nose: 'long', wide: .92, jaw: .82, brow: .9, lids: .32, tache: '#4a4c54', pose: 'case' },
+  { hair: '#4a3560', cut: 'bob', apron: '#8a4a3c', belly: .5, glasses: 'cat', lips: '#8a2a4a', shadow: '#9a78c4', ear: '#c9ced6', nose: 'button', lids: .3, brow: .75, jaw: .92, pose: 'counter' },
   { tache: '#8a2f22', hair: '#8a2f22', cut: 'sides', belly: 1, apron: '#3a3a44', nose: 'bulb', wide: 1.05, jaw: 1.14, brow: 1.35, lids: .24, pose: 'cross' },
-  { coat: '#c06a9a', top: '#fff4e2', hair: '#2b2020', cut: 'bun', glasses: 'square', belly: .35, lips: '#b8385a', shadow: '#e09ac0', ear: '#ffce4a', nose: 'button', iris: '#4a3226', lids: .15, jaw: .94, badge: true, pose: 'form', tall: .97 }];
-export const npcWear = (i: number): Wear => { const n = NPCS[i]!; return { skin: n.skin, top: n.top, bottom: n.bottom, hat: n.hat, ...NX[i] }; };
+  { coat: '#c06a9a', top: '#fff4e2', hair: '#2b2020', cut: 'bun', glasses: 'square', belly: .35, lips: '#b8385a', shadow: '#e09ac0', ear: '#ffce4a', nose: 'button', lids: .15, jaw: .94, badge: true, pose: 'form' }];
+export const npcWear = (i: number): Wear => { const n = NPCS[i]!; return { skin: n.skin, top: n.top, bottom: n.bottom, hat: n.hat, tall: n.tall, ...NX[i] }; };

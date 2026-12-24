@@ -2,7 +2,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, W, WEAPONS } from '../shared/content.ts';
 import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
-import { BODY, buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
+import { BODY, bodyH, buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
 import { aimed, atGrill, canHold, nearestOn, PROPS, touch } from '../shared/reach.ts';
 import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
@@ -106,8 +106,8 @@ export class World {
   dead(e: Ent) { return (e.flags & EF.dead) !== 0; } species(e: Ent) { return SPECIES[e.sub]!; }
   /** Resting on something. A long fish on uneven ground may touch it only with its nose or tail, so then the physics is asked. */
   onFloor(e: Ent, extra = .16) {
-    const h = e.y - floorAt(this.level, e.x, e.z, .1, e.y + .3) - e.r; if (h < extra) return true; if (e.half < .3 || h > e.half + .5) return false; let on = false;
-    for (const b of [e.body, e.tail]) if (b && !on) for (let i = 0; i < b.numColliders() && !on; i++) { const c = b.collider(i); this.phys.contactPairsWith(c, o => { if (!on && o.parent()?.isFixed() !== false) this.phys.contactPair(c, o, m => { if (m.numContacts() > 0 && Math.abs(m.normal().y) > .4) on = true; }); }); } return on;
+    const h = e.y - floorAt(this.level, e.x, e.z, .1, e.y + .3) - e.r; if (h < extra) return true; const low = e.y - e.r - P_HEIGHT, hat = this.up.some(p => low > p.mv.y - .5 && low < p.mv.y + .3 && Math.hypot(p.mv.x - e.x, p.mv.z - e.z) < e.half * 2 + e.r + P_RADIUS); /* maybe on somebody's head */ if (!hat && (e.half < .3 || h > e.half + .5)) return false; let on = false;
+    for (const b of [e.body, e.tail]) if (b && !on) for (let i = 0; i < b.numColliders() && !on; i++) { const c = b.collider(i); this.phys.contactPairsWith(c, o => { if (!on && !o.parent()?.isDynamic()) this.phys.contactPair(c, o, m => { if (m.numContacts() > 0 && Math.abs(m.normal().y) > .4) on = true; }); }); } return on;
   }
   ray(o: V3, d: V3, max: number): { t: number; ent: null } { const h = this.phys.castRay(new RAPIER.Ray(o, d), max, true, undefined, RAY_STATIC); return { t: h ? h.timeOfImpact : max, ent: null }; }
   /** Where a thing was `lag` ticks ago, which is where the shooter saw it. */
@@ -147,13 +147,13 @@ export class World {
   // ------------------------------------------------------------ islanders
   private frights = new Map<number, number>();
   /** The islander whose body reaches this spot. */
-  npcAt(x: number, y: number, z: number, pad = 0) { return this.level.npcs.find(n => Math.hypot(n.x - x, n.z - z) < BODY.r + pad && y > n.y - pad && y < n.y + BODY.h + pad); }
+  npcAt(x: number, y: number, z: number, pad = 0) { return this.level.npcs.find(n => Math.hypot(n.x - x, n.z - z) < BODY.r + pad && y > n.y - pad && y < n.y + bodyH(n.i) + pad); }
   /** Give an islander a fright. `kind`: 0 swung at, 1 shot at, 2 something thrown, 3 a blast, 4 a live fish. They need a moment before the next one. */
   scare(n: { i: number; x: number; y: number; z: number }, kind: number, by = -1) { if (this.tick < (this.frights.get(n.i) ?? 0)) return; this.frights.set(n.i, this.tick + (kind === 4 ? 300 : 48)); this.fx(FX.scare, n.x, n.y + 1.5, n.z, n.i, kind, by); }
   /** Thrown things and angry fish near people. */
   private alarm(e: Ent) {
     const sp = Math.hypot(e.vx, e.vy, e.vz), flung = e.thrown !== null && this.tick - e.thrown.t < 200 || e.quiet > 0, live = e.kind === EK.fish && !this.dead(e); if (e.flags & EF.held || !(flung && sp > 2 || live && this.tick % 20 === 0)) return;
-    for (const n of this.level.npcs) { const d = Math.hypot(e.x - n.x, e.z - n.z), h = e.y - n.y; if (h < -.6 || h > 2.6) continue; if (flung && sp > 2 && d < BODY.r + e.r + .25 || flung && sp > 7 && d < 1.5) this.scare(n, 2, e.thrown?.by ?? -1); else if (live && e.fish!.dazed <= 0 && d < 3) this.scare(n, 4); }
+    for (const n of this.level.npcs) { const d = Math.hypot(e.x - n.x, e.z - n.z), h = e.y - n.y; if (h < -.6 || h > 2.9) continue; if (flung && sp > 2 && d < BODY.r + e.r + .25 || flung && sp > 7 && d < 1.5) this.scare(n, 2, e.thrown?.by ?? -1); else if (live && e.fish!.dazed <= 0 && d < 3) this.scare(n, 4); }
   }
 
   // ------------------------------------------------------------ carrying
@@ -254,7 +254,7 @@ export class World {
       const lag = Math.max(0, e.data - e.age * TICK), h = this.rayEnts({ x: ox, y: oy, z: oz }, d, l + .1, lag, [], .16), b = this.boss?.ray({ x: ox, y: oy, z: oz }, d, l + .2); if (b) { this.boss!.hit(b, 26 * e.size, e.owner, d); this.remove(e); return; }
       const q = e.mult === 2 ? this.up.find(o => Math.hypot(o.mv.x - e.x, o.mv.z - e.z) < .5 && e.y > o.mv.y && e.y < o.mv.y + P_HEIGHT) : undefined; if (q) { if (q.hp > 6) this.hurt(q, Math.min(4, q.hp - 2), d.x * 4, 2, d.z * 4); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; } /* one that came back off an islander */
       if (h) { const p = this.players.find(q => q.id === e.owner), far = e.age * 42 > 22 ? [STYLE.long] : []; h.e.burn = 4; h.e.burnBy = e.owner; this.damage(h.e, 26 * e.size, e.owner, d, 5, { styles: p ? far : [] }); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
-    } else { const p = this.up.find(q => Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < .55 && e.y > q.mv.y - .2 && e.y < q.mv.y + 1.85); if (p) { this.hurt(p, e.data, d.x * 5, 3, d.z * 5); this.fx(FX.splash, e.x, e.y, e.z, 0); this.remove(e); return; } }
+    } else { const p = this.up.find(q => Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < .55 && e.y > q.mv.y - .2 && e.y < q.mv.y + P_HEIGHT + .1); if (p) { this.hurt(p, e.data, d.x * 5, 3, d.z * 5); this.fx(FX.splash, e.x, e.y, e.z, 0); this.remove(e); return; } }
     const t = this.ray({ x: ox, y: oy, z: oz }, d, l + .05).t, n = t < l + .05 ? this.npcAt(ox + d.x * t, oy + d.y * t, oz + d.z * t, .08) : undefined;
     if (n) { const b = this.bounce(n, { x: ox + d.x * t, y: oy + d.y * t, z: oz + d.z * t }, d, e.owner), v = Math.hypot(e.vx, e.vy, e.vz) * .6; this.scare(n, 1, e.owner); this.fx(FX.rico, b.o.x, b.o.y, b.o.z, n.i, e.sub === PROJ.flare ? W.flare : -1); Object.assign(e, { x: b.o.x, y: b.o.y, z: b.o.z, vx: b.d.x * v, vy: b.d.y * v + 2, vz: b.d.z * v, mult: 2 }); return; }
     if (t < l + .05 || e.y < this.sea(e.x, e.z) - .2 && groundAt(L, e.x, e.z) < 0) { this.fx(e.sub === PROJ.flare ? FX.fire : FX.splash, e.x, Math.max(e.y, groundAt(L, e.x, e.z)), e.z, 0); this.remove(e); }

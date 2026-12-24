@@ -4,7 +4,7 @@ import { BT, DT, EK, FX, PROJ, STYLE, upgDmg, W, WEAPONS } from '../shared/conte
 import { clamp, lookDir, type V3 } from '../shared/math.ts';
 import { nearestOn } from '../shared/reach.ts';
 import { P_HEIGHT } from '../shared/move.ts';
-import { BODY, stuffAt } from '../shared/terrain.ts';
+import { BODY, bodyH, stuffAt } from '../shared/terrain.ts';
 import type { Ent, Player, World } from './world.ts';
 
 export function weaponTick(w: World, p: Player, buttons: number, down: number, up: number): void {
@@ -49,7 +49,7 @@ function swing(w: World, p: Player, home: boolean) {
   const inArc = (x: number, y: number, z: number, r: number, more = 0) => { const dx = x - o.x, dy = y - o.y, dz = z - o.z, l = Math.hypot(dx, dy, dz); return l < g.range + more + r && (dx * d.x + dy * d.y + dz * d.z) / Math.max(.01, l) > (l < .9 + r ? .25 : .74) && (l < .5 || w.ray(o, { x: dx / l, y: dy / l, z: dz / l }, l).t > l - r - .05); }, dmg = g.dmg * upgDmg(w.levels[W.case]!) * (home ? 2.4 : 1), kick = g.kick * (home ? 2.5 : 1), dir = { x: d.x, y: Math.max(home ? .62 : .32, d.y + (home ? .5 : .25)), z: d.z };
   for (const e of [...w.ents]) { if (e.kind === EK.proj) { if (e.sub === PROJ.spit && inArc(e.x, e.y, e.z, .8, .7)) { e.vx = d.x * 20; e.vy = d.y * 20 + 2; e.vz = d.z * 20; e.sub = PROJ.flare; e.owner = p.id; e.data = 0; any = true; } else if (e.sub === PROJ.fizz && inArc(e.x, e.y, e.z, .5, .7)) { w.vel(e, d.x * 17, d.y * 17 + 4, d.z * 17, true); any = true; } continue; } const c = nearestOn(e, w.past(e, p.lag), { x: o.x + d.x * 1.2, y: o.y + d.y * 1.2, z: o.z + d.z * 1.2 }); if (!inArc(c.x, c.y, c.z, e.r)) continue; any = true; w.fx(FX.bonk, e.x, e.y, e.z, p.id, home ? 2 : 1); w.damage(e, dmg, p.id, dir, kick, { styles: home ? [STYLE.home] : [] }); if (home && e.kind === EK.fish) e.thrown = { by: p.id, x: p.mv.x, z: p.mv.z, t: w.tick }; }
   for (const q of w.active) if (q !== p && inArc(q.mv.x, q.mv.y + .9, q.mv.z, .4)) { any = true; w.fx(FX.bonk, q.mv.x, q.mv.y + 1.2, q.mv.z, p.id, home ? 2 : .5); if (q.downT > 0) w.revive(q, p.id); else w.knock(q, d.x * (home ? 15 : 5), home ? 8 : 3, d.z * (home ? 15 : 5), home ? .6 : 0); }
-  for (const n of w.level.npcs) { const dx = n.x - o.x, dz = n.z - o.z, l = Math.hypot(dx, dz), y = clamp(o.y + d.y * l, n.y + .3, n.y + BODY.h - .1); if (inArc(n.x, y, n.z, BODY.r + .06)) { any = true; const k = (l - BODY.r) / (l || 1); w.fx(FX.bonk, o.x + dx * k, y, o.z + dz * k, p.id, home ? 2 : 1); w.knock(p, -dx / l * (home ? 9 : 4), home ? 4 : 0, -dz / l * (home ? 9 : 4)); w.scare(n, 0, p.id); } else if (l < g.range + 1.6 && Math.abs(n.y - p.mv.y) < 2 && (dx * d.x + dz * d.z) / (l || 1) > .55) w.scare(n, 0, p.id); }
+  for (const n of w.level.npcs) { const dx = n.x - o.x, dz = n.z - o.z, l = Math.hypot(dx, dz), y = clamp(o.y + d.y * l, n.y + .3, n.y + bodyH(n.i) - .1); if (inArc(n.x, y, n.z, BODY.r + .06)) { any = true; const k = (l - BODY.r) / (l || 1); w.fx(FX.bonk, o.x + dx * k, y, o.z + dz * k, p.id, home ? 2 : 1); w.knock(p, -dx / l * (home ? 9 : 4), home ? 4 : 0, -dz / l * (home ? 9 : 4)); w.scare(n, 0, p.id); } else if (l < g.range + 1.6 && Math.abs(n.y - p.mv.y) < 2 && (dx * d.x + dz * d.z) / (l || 1) > .55) w.scare(n, 0, p.id); }
   const b = w.boss?.ray(o, d, g.range + 1); if (b) { any = true; w.fx(FX.bonk, o.x + d.x * b.t, o.y + d.y * b.t, o.z + d.z * b.t, p.id, 1); w.boss!.hit(b, dmg, p.id, d); }
   if (!any) { const t = w.ray(o, d, g.range).t; if (t < g.range) { thud(w, o, d, t, 0); if (home && d.y < -.6) w.knock(p, 0, 9, 0); } }
 }

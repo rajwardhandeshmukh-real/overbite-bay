@@ -2,6 +2,7 @@
 import { DENTURE_PAY, DENTURES, EF, EK, FX, GILD_PAY, ISLES, LURES, NPCS, QUESTS, RODS, SPECIES, TICK, UPG_MAX, upgPrice, WEAPONS, type Goal, type Quest } from '../shared/content.ts';
 import { Rng } from '../shared/math.ts';
 import { onGrill } from '../shared/reach.ts';
+import { bodyH } from '../shared/terrain.ts';
 import { newRun, type RunSave } from '../shared/save.ts';
 import type { Meta, Phase } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
@@ -34,7 +35,7 @@ export class Director {
   }
   private storyNpc() { return this.w.level.npcs.find(n => NPCS[n.i]!.role === 'story')!; }
   private talk(i: number, p: Player) {
-    const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + 1.6, at.z, i, p.id);
+    const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + bodyH(i) - .2, at.z, i, p.id);
     if (n.role === 'story' && q && q.isle === this.run.isle) {
       if (this.run.step === 0) { const had = this.run.count; this.run.step = 1; this.run.count = 0; this.dirty = true; this.saveT = 1; if (q.goal === 'buy' && this.run.weapons.some((o, k) => o && WEAPONS[k]!.price > 0)) this.goal('buy', 1); else if (had) this.goal(q.goal, had, q.sp); this.onSay(p, i, had && q.goal !== 'buy' ? [...q.ask, had >= q.n ? 'Oh. You have done it already. Well then. Talk to me again.' : `You have made a start, I see. That is ${had} of ${q.n} already.`] : q.ask, 1); this.w.fx(FX.questNew, at.x, at.y + 2, at.z, 0); return; }
       if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = this.run.early.q === this.run.quest ? Math.min(QUESTS[this.run.quest]!.n, this.run.early.n) : 0; this.run.early = { q: -1, n: 0 }; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? ['Come back when you have shaken off the sand. I have something else.'] : [])], 2); this.dirty = true; this.saveT = .5; return; }
