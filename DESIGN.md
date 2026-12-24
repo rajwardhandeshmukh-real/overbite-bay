@@ -9,10 +9,16 @@ Everything here is original: premise, cast, islands, creatures, bosses, writing,
 **Premise.** A cargo ship carrying 40,000 dentures sank in the bay. The fish found them. Now everything bites.
 Bay Mutual Insurance sends its four worst claims adjusters (shirt, tie, snorkel mask, flippers) to settle the claim.
 
+**Tone (2.2.0).** For grown-ups: deadpan, dark office and insurance humour, never crude. Nobody in the bay is surprised by any of it. Mr. Gums is dead on paper,
+the scale is under investigation, and head office writes to you while you are lying on your back. Instructions stay plain: the joke is never in the way of what to press.
+**Look (2.2.0).** Overcast, washed out and dim. Tall, long-legged people with a flat mouth and two white googly eyes with a black dot. A name tag and a line under it over every head.
+Menus are the drowned filing room of a claims office: steel drawers, manila slips, tobacco yellow, dried-blood stamps.
+**Sound (2.2.0).** The menu and the first two islands play in minor keys, slower than before.
+
 **Loop.** Cast -> bite -> physical tug of war -> fish is yanked out of the sea -> shoot/bonk it mid-air for bonus -> it lands and fights back
 -> carry, throw or dunk it into the scale -> buy rods, lures, weapons -> quests -> giant -> next island.
 
-**Islands.** Milktooth Key (bright tropical day), Canine Cove (pine forest, golden evening, mist), Wisdom Rock (black volcanic, night, lava).
+**Islands.** Cavity Key (a tropical beach under a grey sky), Canine Cove (pine forest, last light, mist), Wisdom Rock (black volcanic, night, lava).
 **Giants.** Rent-Free Rita (hermit crab in a shipping container), The Long Goodbye (eel), The Chairman (colossal angler with gold dentures).
 **15 fish**, each with its own behaviour and a gold-toothed variant. **6 weapons**, **4 rods**, **3 lures**. Grill, slot machine (game coins only),
 hidden denture crates, quests, field guide, hats, 26 achievements.

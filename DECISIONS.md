@@ -26,6 +26,19 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - The slot machine uses game money only, and pays back a little less than it takes.
 - E acts on the thing under the crosshair, or failing that one you only just miss, so a ball at someone's feet does not stop you talking to them.
 
+## Less like a game for small children (2.2.0)
+- The request: more humour, goofy people with two white circles and a black dot for eyes, paler colours, a darker tone, name tags, and everyone taller.
+- "More humorous" was read as funnier for grown-ups, not sillier. The jokes are deadpan and a bit morbid: insurance, paperwork, bad management and death certificates. No crude or sexual jokes, no real people or brands.
+- Instructions were kept plain. A joke may follow what to do, but never replace it.
+- The eyes are the one goofy thing. Everything around them is played straight, because that is what makes them funny. The crew's mask covers their eyebrows, so the eyes do the work.
+- All paint goes through one function that takes out part of the colour, so nothing bright was missed. Things you need to spot stay a little stronger: floats, gold teeth, warnings and the four player colours.
+- Canine Cove came out nearly black at first. Its light was raised again: dark is a mood, not a reason to miss the fish.
+- People are taller in the rules too, not only in the drawing. Their hit shapes, the height you look from and the roofs were changed together.
+- Name tags on islanders hide behind walls and fade with distance. Tags on friends show up to 60 m away, because you need to find them. Tags are hidden while the island's name is on screen, because they overlapped.
+- Islanders mutter under their name now and then, and their job title comes back in between.
+- Six fish, one bait, one island and one person were renamed, because the old names sounded like toys: Minor Claim, Act of Cod, Inflated Claim, Moral Hazard, Flight Risk, Red Herring, Shiny Promise, Cavity Key and Mr. Gums (deceased). Saved games keep everything: they store numbers, not names.
+- The happy tunes were kept, but moved to minor chords and slowed down. The tune everyone hums is still in there.
+
 ## A fight goes on to the end (2.1.0)
 - A live fish that falls in the sea is only wet. It swims at anyone in the water, and jumps back out if nobody is. It leaves only when everyone is down or far away. You can finish it off in the water too.
 - Jobs that ask for finished fish also count the ones finished shortly before the job was taken. "A firm letter" looked stuck because its two fish had already been dealt with.
