@@ -10,7 +10,7 @@ const N = (v: unknown, a: number, b: number, d: number) => typeof v === 'number'
 const T = (v: unknown, n: number) => typeof v === 'string' ? v.slice(0, n) : '';
 export function cleanSettings(v: unknown): Settings {
   const s = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, d = defaults(), k = (s.keys && typeof s.keys === 'object' ? s.keys : {}) as Record<string, unknown>, t = (s.turn && typeof s.turn === 'object' ? s.turn : {}) as Record<string, unknown>, q = N(s.quality, -1, 2, -1);
-  for (const a of ACTIONS) if (typeof k[a] === 'string' && /^[A-Za-z0-9]{2,20}$/.test(k[a] as string)) d.keys[a] = k[a] as string;
+  for (const a of ACTIONS) if (typeof k[a] === 'string' && /^(?!Meta)[A-Za-z0-9]{2,20}$/.test(k[a] as string)) d.keys[a] = k[a] as string;
   return { sens: N(s.sens, .1, 4, 1), pad: N(s.pad, .2, 3, 1), invert: s.invert === true, fov: N(s.fov, 60, 105, 80), master: N(s.master, 0, 1, .8), sfx: N(s.sfx, 0, 1, .9), music: N(s.music, 0, 1, .7), quality: Math.round(q) as Settings['quality'], shake: N(s.shake, 0, 1, 1), marks: s.marks !== false, keys: d.keys, turn: { url: T(t.url, 200), user: T(t.user, 100), pass: T(t.pass, 200) } };
 }
 /** A TURN address the browser will accept, or null. */

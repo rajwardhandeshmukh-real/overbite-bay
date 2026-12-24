@@ -4,11 +4,11 @@ import type { Input } from '../shared/move.ts';
 import type { Action, Settings } from './settings.ts';
 
 export class Controls {
-  s: Settings; canvas: HTMLCanvasElement; down = new Set<string>(); tapped = new Set<string>(); yaw = 0; pitch = 0; slot = 0; owned: boolean[] = [true, true]; playing = false; zoom = 1; capture: ((code: string | null) => void) | null = null; padUsed = false; padSprint = false; private padPrev: boolean[] = []; private padBtn = 0; private padMx = 0; private padMz = 0; private padTap = 0; private navT = 0;
+  s: Settings; canvas: HTMLCanvasElement; down = new Set<string>(); tapped = new Set<string>(); yaw = 0; pitch = 0; slot = 0; owned: boolean[] = [true, true]; playing = false; zoom = 1; capture: ((code: string | null) => void) | null = null; padUsed = false; padSprint = false; private padPrev: boolean[] = []; /** Buttons held since a menu was open. They do nothing until let go. */ private padOld: number[] = []; private padBtn = 0; private padMx = 0; private padMz = 0; private padTap = 0; private navT = 0;
   onPause: () => void = () => {}; onLock: (on: boolean) => void = () => {}; onNav: (d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') => void = () => {}; onSlot: () => void = () => {}; onFirst: () => void = () => {}; force = false;
   constructor(canvas: HTMLCanvasElement, s: Settings) {
     this.canvas = canvas; this.s = s;
-    addEventListener('keydown', e => { this.onFirst(); if (this.capture) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) { const c = this.capture; this.capture = null; c(e.code === 'Escape' ? null : e.code); } return; } if (!this.playing) return; if (e.code === 'Escape') { if (!this.locked) this.onPause(); return; } if (e.metaKey) return; e.preventDefault(); if (!e.repeat) { this.lock(0); this.press(e.code); } }, true);
+    addEventListener('keydown', e => { this.onFirst(); if (this.capture) { e.preventDefault(); e.stopPropagation(); if (!e.repeat && !e.code.startsWith('Meta')) { /* Command and Windows keys belong to the computer */ const c = this.capture; this.capture = null; c(e.code === 'Escape' ? null : e.code); } return; } if (!this.playing) return; if (e.code === 'Escape') { if (!this.locked) this.onPause(); return; } if (e.metaKey) return; e.preventDefault(); if (!e.repeat) { this.lock(0); this.press(e.code); } }, true);
     addEventListener('keyup', e => { this.down.delete(e.code); if (e.key === 'Meta') this.down.clear(); }, true);
     addEventListener('mousedown', e => { this.onFirst(); if (this.capture && !(e.target as HTMLElement).closest?.('.key-cancel')) { e.preventDefault(); e.stopPropagation(); const c = this.capture; this.capture = null; c('Mouse' + e.button); this.swallow = true; return; } this.swallow = false; if (!this.playing) return; if (!this.locked) { this.lock(); return; } this.padUsed = false; this.press('Mouse' + e.button); }, true);
     addEventListener('click', e => { if (this.swallow) { this.swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
@@ -22,7 +22,7 @@ export class Controls {
   get locked() { return this.force || document.pointerLockElement === this.canvas; }
   /** Browsers refuse a new lock for about a second after Escape, so keep trying briefly. */
   lock(tries = 6) { if (this.force || !this.playing || this.locked) return; let r: unknown; try { r = this.canvas.requestPointerLock(); } catch { r = Promise.reject(); } if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { if (tries > 0) setTimeout(() => this.lock(tries - 1), 280); }); }
-  setPlaying(on: boolean) { if (this.playing === on) return; this.playing = on; this.down.clear(); this.tapped.clear(); this.padBtn = 0; if (on) this.lock(); else if (document.pointerLockElement) document.exitPointerLock(); }
+  setPlaying(on: boolean) { if (this.playing === on) return; this.playing = on; this.down.clear(); this.tapped.clear(); this.padBtn = 0; if (on) { this.padOld = Array(20).fill(1); this.lock(); } else if (document.pointerLockElement) document.exitPointerLock(); }
   private press(c: string) { this.down.add(c); this.tapped.add(c); const k = this.s.keys; for (let i = 0; i < 7; i++) if (c === k[`slot${i + 1}` as Action]) this.pick(i); }
   pick(i: number) { if (i === this.slot || !this.owned[i]) return; this.slot = i; this.onSlot(); }
   /** Next or previous thing you actually own. */
@@ -32,7 +32,7 @@ export class Controls {
 
   /** Read the gamepad once per frame. */
   poll(dt: number) {
-    const g = navigator.getGamepads?.().find(p => p && p.connected && p.mapping === 'standard') ?? null; this.padMx = this.padMz = 0; this.padBtn = 0; if (!g) { this.padPrev = []; return; } const b = g.buttons.map(x => x.pressed || x.value > .4), hit = (i: number) => !!b[i] && !this.padPrev[i]; if (b.some(x => x)) this.onFirst();
+    const g = navigator.getGamepads?.().find(p => p && p.connected && p.mapping === 'standard') ?? null; this.padMx = this.padMz = 0; this.padBtn = 0; if (!g) { this.padPrev = []; return; } const b = g.buttons.map(x => x.pressed || x.value > .4); if (this.playing) b.forEach((on, i) => { if (!on) this.padOld[i] = 0; else if (this.padOld[i]) b[i] = false; }); const hit = (i: number) => !!b[i] && !this.padPrev[i]; if (b.some(x => x)) this.onFirst();
     const dead = (x: number, y: number): [number, number] => { const l = Math.hypot(x, y); if (l < .16) return [0, 0]; const k = Math.min(1, (l - .16) / .8) / l; return [x * k, y * k]; }; const [lx, ly] = dead(g.axes[0] ?? 0, g.axes[1] ?? 0), [rx, ry] = dead(g.axes[2] ?? 0, g.axes[3] ?? 0); if (lx || ly || rx || ry || b.some(x => x)) this.padUsed = true;
     if (this.playing) {
       this.padMx = lx; this.padMz = ly; const cv = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 1.7), k = 3.4 * this.s.pad * dt * this.zoom; this.turn(-cv(rx) * k, -cv(ry) * k * .75 * (this.s.invert ? -1 : 1)); if (hit(10)) this.padSprint = !this.padSprint; if (Math.hypot(lx, ly) < .3) this.padSprint = false;
