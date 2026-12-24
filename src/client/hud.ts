@@ -88,7 +88,7 @@ export class Hud implements Voice {
   say(npc: number, lines: string[], kind: number) { if (npc < 0) { for (const l of lines) this.toast(l, 'tip', 4200); return; } const N = NPCS[npc]!; this.talk = { npc, lines, at: 0, i: 0, n: 0, kind }; this.e.talk!.replaceChildren(h('img', '', { src: this.g.thumbs.npc(npc), alt: '' }), h('div', '', null, h('b', '', null, N.name), h('p')), h('span', 'next', null, key(this.k('grab')), h('span'))); this.e.talk!.className = 'talk'; this.line(); }
   private line() { const T = this.talk!; T.at = 0; T.n = 0; this.e.talk!.querySelector('p')!.textContent = ''; this.e.talk!.querySelector('.next span')!.textContent = T.i < T.lines.length - 1 ? 'more' : T.kind === 1 ? 'got it' : 'close'; this.g.snd.chatter(NPCS[T.npc]!.voice, T.lines[T.i]!.length); }
   /** Finish the line, then the next line, then the conversation. */
-  next() { const T = this.talk; if (!T) return; const s = T.lines[T.i]!; if (T.n < s.length) { T.at = 99; return; } if (++T.i < T.lines.length) this.line(); else this.closeTalk(); }
+  next() { const T = this.talk; if (!T) return; const s = T.lines[T.i]!; if (T.n < s.length) { T.at = s.length; return; } if (++T.i < T.lines.length) this.line(); else this.closeTalk(); }
   closeTalk(quiet = false) { const T = this.talk; if (!T) { this.e.talk!.className = 'talk hide'; return; } this.talk = null; this.g.snd.hush(); this.e.talk!.className = 'talk hide'; if (!quiet) this.onTalkEnd(T.kind); }
 
   // ------------------------------------------------------------ every frame
