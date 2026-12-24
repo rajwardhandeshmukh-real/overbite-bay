@@ -43,7 +43,7 @@ export class Hud implements Voice {
   keyed(t: string): Kid[] { return t.split(/(\{\w+\})/).map(s => s[0] === '{' ? key(this.k(s.slice(1, -1) as Action)) : s); }
 
   // ---- things that pop up
-  toast(text: string, cls = '', ms = 3000) { const t = h('div', 'toast ' + cls, null, text), F = this.e.feed!; F.append(t); while (F.children.length > 4) F.firstElementChild!.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, ms); }
+  toast(text: string, cls = '', ms = 3000) { const t = h('div', 'toast ' + cls, null, text), F = this.e.feed!; F.append(t); while (F.children.length > 4) F.firstElementChild!.remove(); setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, text.length > 45 ? Math.max(ms, 800 + text.length * 48) : ms); /* long ones stay until they can be read */ }
   /** Explain something once per player, ever. One card at a time; the rest wait their turn. */
   once(id: TipId) { if (this.seen.has(id) || this.g.save.hints.includes(id)) return; const t: Tip = TIPS[id]; if (!this.lesson.done && t.later) return; this.seen.add(id); this.g.save.hints.push(id); this.g.store(); if (!this.lesson.done && t.drop) return; this.tips.push(t); }
   award(a: Award) { this.prizes.push(a); }

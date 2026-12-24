@@ -102,7 +102,7 @@ class App implements Game {
       (why: NetProblem) => { if (gone()) return; if (this.retries > 0 && (why === 'noroom' || why === 'offline')) { this.retries--; setTimeout(() => { if (!gone()) this.join(code); }, 2500); return; } this.retries = 0; const was = this.phase === 'lost'; if (this.phase !== 'title') this.toTitle(); this.menus.message(...PROBLEMS[was && why === 'noroom' ? 'lost' : why], code); });
   }
   cancelJoin() { this.joinTry++; this.retries = 0; this.teardown(); if (this.phase !== 'title') this.toTitle(); }
-  private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { this.hud.reset(); this.wv.reset(); this.snd.quiet(); this.snd.hush(); } }
+  private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { $('tags').style.visibility = 'hidden'; this.hud.reset(); this.wv.reset(); this.snd.quiet(); this.snd.hush(); } }
   leave() { this.joinTry++; this.retries = 0; this.teardown(); this.toTitle(); void this.store(true); }
   quit() { this.teardown(); void this.store(true).then(() => bridge.quit()); }
   private ended(r: EndReason, ver: string) {

@@ -7,6 +7,8 @@ import { newRun, type RunSave } from '../shared/save.ts';
 import type { Meta, Phase } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
 import type { Ent, Player, World } from './world.ts';
+/** After a job is paid, when there is another one on the same island. What to do comes first. */
+const MORE = ['Talk to me again for the next job. There is always a next job.', 'Talk to me again when you have your breath back. There is more.', 'Talk to me again. The next one is worse, but it pays.'];
 
 export const SPIN_COST = [20, 100, 400] as const;
 /** Three of a kind pays by symbol, two pays a little. Returns about 90% over time. */
@@ -37,8 +39,8 @@ export class Director {
   private talk(i: number, p: Player) {
     const n = NPCS[i]!, q = this.quest, at = this.w.level.npcs.find(o => o.i === i)!; this.w.fx(FX.talk, at.x, at.y + bodyH(i) - .2, at.z, i, p.id);
     if (n.role === 'story' && q && q.isle === this.run.isle) {
-      if (this.run.step === 0) { const had = this.run.count; this.run.step = 1; this.run.count = 0; this.dirty = true; this.saveT = 1; if (q.goal === 'buy' && this.run.weapons.some((o, k) => o && WEAPONS[k]!.price > 0)) this.goal('buy', 1); else if (had) this.goal(q.goal, had, q.sp); this.onSay(p, i, had && q.goal !== 'buy' ? [...q.ask, had >= q.n ? 'Oh. You have done it already. I had a whole speech. Talk to me again.' : `You have made a start, I see. That is ${had} of ${q.n} already.`] : q.ask, 1); this.w.fx(FX.questNew, at.x, at.y + 2, at.z, 0); return; }
-      if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = this.run.early.q === this.run.quest ? Math.min(QUESTS[this.run.quest]!.n, this.run.early.n) : 0; this.run.early = { q: -1, n: 0 }; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? ['Come back when the shaking stops. I have something else.'] : [])], 2); this.dirty = true; this.saveT = .5; return; }
+      if (this.run.step === 0) { const had = this.run.count; this.run.step = 1; this.run.count = 0; this.dirty = true; this.saveT = 1; if (q.goal === 'buy' && this.run.weapons.some((o, k) => o && WEAPONS[k]!.price > 0)) this.goal('buy', 1); else if (had) this.goal(q.goal, had, q.sp); this.onSay(p, i, had && q.goal !== 'buy' ? [...q.ask, had >= q.n ? 'Oh. You have done it already. You let me do the whole speech. Talk to me again to get paid.' : `You have made a start, I see. That is ${had} of ${q.n} already.`] : q.ask, 1); this.w.fx(FX.questNew, at.x, at.y + 2, at.z, 0); return; }
+      if (this.run.step === 2) { this.pay(q.pay); this.run.quest++; this.run.step = 0; this.run.count = this.run.early.q === this.run.quest ? Math.min(QUESTS[this.run.quest]!.n, this.run.early.n) : 0; this.run.early = { q: -1, n: 0 }; this.w.fx(FX.questDone, at.x, at.y + 2, at.z, q.pay, p.id); this.onSay(p, i, [...q.done, ...(QUESTS[this.run.quest]?.isle === this.run.isle ? [MORE[this.run.quest % MORE.length]!] : [])], 2); this.dirty = true; this.saveT = .5; return; }
       this.onSay(p, i, [q.hint + '.'], 0); return;
     }
     this.onSay(p, i, [this.rng.pick(n.idle)], 0);
@@ -51,7 +53,7 @@ export class Director {
   }
   private pull(p: Player) { const c = SPIN_COST[this.run.isle]!, s = this.w.level.spots.find(o => o.id === 'slots')!; if (this.spin) return; if (this.run.coins < c) { this.onSay(p, -1, [`The machine wants $${c}. It can smell that you do not have it.`], 0); return; } this.run.coins -= c; this.spin = { t: 2.3, ...spinResult(this.rng), by: p.id, bet: c }; this.dirty = true; this.w.fx(FX.spin, s.x, s.y + 1, s.z, this.spin.reels[0]! * 25 + this.spin.reels[1]! * 5 + this.spin.reels[2]!, p.id); this.goal('spin', 1); }
   private ring(p: Player) {
-    if (this.w.boss || this.travelT > 0) return; const q = this.quest, i = this.run.isle, ready = this.run.beaten[i]! > 0 || (q?.isle === i && q.goal === 'boss' && this.run.step === 1); if (!ready) { this.onSay(p, -1, ['The bell is cold. Better to ask around before you wake something with an opinion.'], 0); return; } const s = this.w.level.spots.find(o => o.id === 'bell')!; this.w.fx(FX.cooked, s.x, s.y + 2, s.z, 9); const b = this.w.boss = new BossFight(this.w, i); this.phase = 'boss'; this.dirty = true;
+    if (this.w.boss || this.travelT > 0) return; const q = this.quest, i = this.run.isle, ready = this.run.beaten[i]! > 0 || (q?.isle === i && q.goal === 'boss' && this.run.step === 1); if (!ready) { this.onSay(p, -1, [`The bell does nothing yet. It is the last job on this island, and ${NPCS.find(n => n.isle === i && n.role === 'story')!.name} hands out the jobs.`], 0); return; } const s = this.w.level.spots.find(o => o.id === 'bell')!; this.w.fx(FX.cooked, s.x, s.y + 2, s.z, 9); const b = this.w.boss = new BossFight(this.w, i); this.phase = 'boss'; this.dirty = true;
     b.onDead = () => { const first = this.run.beaten[i] === 0; this.run.beaten[i]!++; this.goal('boss', 1); const n = first ? 0 : [250, 900, 3000][i]!; if (n) this.pay(n); if (first && i + 1 < ISLES.length) this.run.open = Math.max(this.run.open, i + 2); this.endBoss(); if (first && i === ISLES.length - 1) { this.won = true; this.phase = 'victory'; this.endT = 6; this.onWin(); } this.saveT = .2; };
   }
   private endBoss() { this.w.boss = null; this.phase = 'play'; this.dirty = true; for (const e of [...this.w.ents]) if (e.kind === EK.prop && e.home === null && e.ttl < 60) e.ttl = Math.min(e.ttl, 20); }

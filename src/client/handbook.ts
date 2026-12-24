@@ -18,7 +18,7 @@ export const PAGES: readonly Page[] = [
   { id: 'pay', name: 'Getting paid', rows: [
     { icon: { pin: 'scale' }, title: 'The big scale', text: 'Pick up a finished fish with {grab}, carry it to the big yellow scale and put it on top. Hold {use} and let go to throw it instead.' },
     { icon: { pin: 'star' }, title: 'Tricks', text: 'Mid-air hits, long shots, full spins, home runs and slam dunks all raise the price of that fish. They add up, unlike Keith\'s books.' },
-    { icon: { pin: 'tooth' }, title: 'Gold teeth', text: 'Gold-toothed fish shine, and they are worth six times more. Better bait finds more of them. Try not to picture the dentist.' },
+    { icon: { pin: 'tooth' }, title: 'Gold teeth', text: 'Gold-toothed fish shine, and they are worth six times more. Better bait finds more of them. Nobody asks whose teeth they were.' },
     { icon: { pin: 'slot' }, title: 'The slot machine', text: 'Three of a kind pays well. Over time the machine wins. It has a bigger house than you.' },
   ] },
   { id: 'live', name: 'Staying alive', rows: [
@@ -31,7 +31,7 @@ export const PAGES: readonly Page[] = [
     { icon: { pin: 'coin' }, title: 'The shop', text: 'Gladys sells rods, bait and weapons from the hut with the striped awning. Each island has something new, and a different Gladys.' },
     { icon: { pin: 'crown' }, title: 'The bell', text: 'Every island has a giant. The last job on the island sends you to ring its bell. Red on the ground shows where it will hit.' },
     { icon: { pin: 'boat' }, title: 'The boat', text: 'Beat the giant and the boat at the pier takes the whole crew to the next island. You can always row back. The past is still there.' },
-    { icon: { pin: 'tooth' }, title: 'Lost dentures', text: 'Eight crates are hidden on every island. Walk into one to open it. The eighth pays a bonus. If they are chattering, you are close.' },
+    { icon: { pin: 'tooth' }, title: 'Lost dentures', text: 'Eight crates are hidden on every island. Walk into one to open it. The eighth pays a bonus. If you can see them chattering, you are close.' },
   ] },
   { id: 'crew', name: 'With friends', rows: [
     { icon: { pin: 'boat' }, title: 'Invite', text: 'In the pause menu choose "Invite friends", then "Open a room". Send your friends the code. They can be anywhere, on Mac or Windows.' },

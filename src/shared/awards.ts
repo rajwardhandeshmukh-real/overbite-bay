@@ -10,10 +10,10 @@ const bits = (n: number) => { let k = 0; for (; n; n &= n - 1) k++; return k; },
 const crates = (s: SaveData, m: Meta | null) => ISLES.map((_, i) => Math.max(bits(m?.dentures[i] ?? 0), bits(s.run?.dentures[i] ?? 0))), beaten = (k: number) => (s: SaveData, m: Meta | null) => Math.max(m?.beaten[k] ?? 0, s.run?.beaten[k] ?? 0);
 export const AWARDS: readonly Award[] = [
   { id: 'catch1', name: 'First claim', text: 'Land a fish', pin: 'fish', n: 1, of: kinds },
-  { id: 'kill1', name: 'Claim denied', text: 'Finish off a fish', pin: 'case', n: 1, of: s => s.tally.kill },
+  { id: 'kill1', name: 'File closed', text: 'Finish off a fish', pin: 'case', n: 1, of: s => s.tally.kill },
   { id: 'sell1', name: 'Paid by weight', text: 'Sell a fish at the big scale', pin: 'scale', n: 1, of: s => s.tally.sell },
   { id: 'eat1', name: 'Destroying the evidence', text: 'Grill a fish and eat it', pin: 'flame', n: 1, of: s => s.tally.eat },
-  { id: 'air', name: 'Hang time', text: 'Finish off a fish while it is in the air', pin: 'wing', n: 1, of: trick(STYLE.air) },
+  { id: 'air', name: 'Died in transit', text: 'Finish off a fish while it is in the air', pin: 'wing', n: 1, of: trick(STYLE.air) },
   { id: 'home', name: 'Out of the park', text: 'Finish off a fish with a home run swing', pin: 'case', n: 1, of: trick(STYLE.home) },
   { id: 'dunk', name: 'Nothing but scale', text: 'Throw a fish onto the big scale from five steps away', pin: 'scale', n: 1, of: trick(STYLE.dunk) },
   { id: 'wet', name: 'No swimming out of it', text: 'Finish off a fish in the water', pin: 'wave', n: 1, of: s => s.tally.wet },

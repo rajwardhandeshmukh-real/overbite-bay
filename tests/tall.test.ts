@@ -1,6 +1,6 @@
 // How people look: tall, grown-up proportions, two white googly eyes with a black dot each, and a body you bump into that is the size of the one you see.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { bare, sp } from './rig.ts'; import { NPCS, SPECIES } from '../src/shared/content.ts'; import { EYE, floorAt, P_HEIGHT } from '../src/shared/move.ts'; import { bodyH } from '../src/shared/terrain.ts';
+import { weaponTick } from '../src/sim/weapons.ts'; import { bare, sp } from './rig.ts'; import { BT, NPCS, SPECIES, W } from '../src/shared/content.ts'; import { EYE, floorAt, P_HEIGHT } from '../src/shared/move.ts'; import { bodyH, groundAt } from '../src/shared/terrain.ts';
 import { HIP, J, lookWear, npcWear, personGeo, REST, type Wear } from '../src/client/gfx/body.ts'; import { Person } from '../src/client/gfx/people.ts';
 
 const crew = [0, 1, 2, 3].map(i => ({ name: 'crew ' + i, w: lookWear({ name: '', skin: i, shirt: i, tie: i, hat: 0 }, i) })), folk = NPCS.map((n, i) => ({ name: n.name, w: npcWear(i) })), all = [...folk, ...crew];
@@ -24,4 +24,10 @@ test('a fright makes the eyes pop out', () => { const p = new Person(npcWear(0))
 test('a fish that comes down across somebody\'s head knows it is resting on something, and gets off', () => {
   const name = 'Jackhammerhead', { w, p, go } = bare(SPECIES[sp(name)]!.isle, 3); for (const e of [...w.ents]) w.remove(e);
   for (const [x, z, ox, oz] of [[-44.41, -18.16, .3, -.8], [-32.16, -21.59, .3, -.8], [-32.16, -21.59, 0, 0]] as const) { const y = floorAt(w.level, x, z, .2, 99), e = w.spawnFish(sp(name), x + ox, y + P_HEIGHT + 1.2, z + oz, 1.2); let hung = 0; go(8, () => { Object.assign(p.mv, { x, y: y + .02, z, vx: 0, vy: 0, vz: 0 }); p.hp = 100; p.downT = 0; if (Math.hypot(e.vx, e.vz) < .6 && Math.abs(e.vy) < .6) hung = Math.max(hung, e.air); }); w.remove(e); assert.ok(hung < 1.2, `lay across a head for ${hung.toFixed(1)} s and thought it was falling`); }
+});
+
+test('a tall adjuster can still hit a small fish on the ground from a step and a half away', () => {
+  /** The furthest a fish can lie on the beach and still be hit by a swing aimed straight at it. */
+  const reach = (k: number) => { const { w, p } = bare(0); for (const e of [...w.ents]) w.remove(e); let best = 0; for (let far = 1; far < 2.6; far += .05) { const x = -6, z = 33; Object.assign(p.mv, { x, z, y: groundAt(w.level, x, z), vx: 0, vy: 0, vz: 0 }); const e = w.spawnFish(k, x, groundAt(w.level, x, z - far), z - far, 1); const y = groundAt(w.level, x, z - far) + e.r; e.body!.setTranslation({ x, y, z: z - far }, true); Object.assign(e, { x, y, z: z - far, hp: 5000, max: 5000 }); e.fish!.dazed = 9; const o = w.eye(p), l = Math.hypot(e.x - o.x, e.y - o.y, e.z - o.z); Object.assign(p, { cd: 0, slot: W.case + 1, yaw: 0, pitch: Math.asin((e.y - o.y) / l), charge: 0 }); weaponTick(w, p, BT.use, BT.use, 0); if (e.hp < 5000) best = far; w.remove(e); } return best; };
+  for (const [k, want] of [[0, 1.7], [1, 1.85], [2, 1.85], [3, 1.9]] as const) assert.ok(reach(k) >= want, `${SPECIES[k]!.name}: ${reach(k).toFixed(2)} m, it was ${want} m before everyone grew`);
 });

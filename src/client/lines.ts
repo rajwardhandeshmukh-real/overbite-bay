@@ -30,10 +30,10 @@ export const MEMOS: readonly string[] = [
   'You are survived by your paperwork.',
   'The office held a minute of silence. It was a busy minute.',
   'Your last words were recorded for training purposes.',
-  'There will be cake. Not for you. There will just be cake.',
+  'The kettle is on. Not for you. It is just on.',
   'Lying down is not in your job description.',
   'We looked it up. This is your fault.',
-  'The sea sends its regards.',
+  'The sea would like to know if there are any more of you.',
 ];
 
 /** Pinned up on the first screen. */
@@ -42,7 +42,7 @@ export const NOTICES: readonly string[] = [
   'Notice: whoever is feeding the fish, stop. We found the shoes.',
   'Notice: swimming is permitted. Coming back is between you and them.',
   'Notice: the suggestion box has been eaten.',
-  'Notice: the wellness session is cancelled due to the wellness instructor.',
+  'Notice: the wellness session is cancelled. The instructor is no longer well.',
   'Notice: lost property now includes three left legs. No questions.',
   'Notice: the company picnic will go ahead, with fewer plates.',
   'Notice: days since the last incident. We ran out of zeros.',
