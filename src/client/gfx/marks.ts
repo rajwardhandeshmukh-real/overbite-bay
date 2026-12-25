@@ -31,6 +31,7 @@ export const MARKS = all({
 
   // machete: y 304 to 372, x 0 to 630
   initials: { at: [0, 304, 300, 68], say: 'O.B.  18 IN.', font: '700 48px Georgia', gap: '2px' },
+  issue: { at: [306, 318, 322, 40], say: 'RETURN TO HEAD OFFICE', font: '700 26px Arial', gap: '2px' },
 
   // grenade: y 376 to 452
   label: { at: [0, 376, 640, 74], say: 'PULL PIN. THROW. LEAVE.', font: '900 48px Arial', gap: '2px' },

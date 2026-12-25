@@ -30,7 +30,7 @@ export type Track = readonly (readonly [t: number, v: number])[];
 export type Foley = 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap' | 'draw' | 'home' | 'tap' | 'line' | 'sling' | 'blade' | 'wood';
 export interface Show { keys: readonly Key[]; /** Little noises, each on the frame of what makes it. */ snd: readonly (readonly [number, Foley])[]; /** Where the two hands go meanwhile, and what moves on the thing itself. */ left?: readonly Stop[]; right?: readonly Stop[]; rig?: Partial<Record<keyof Rig, Track>>; /** The magazine comes this far out of its place. */ slip?: Track; /** The line is let go here. */ pluck?: number; /** With no magazine in it there is nothing more to see after this. */ bare?: number; /** The fingers take a slightly better hold, one after another, from here on. */ shift: readonly number[] }
 /** What is going on with it now, reloads apart. `k`: 0 a shot, 1 a swing, 2 a home run, 3 a throw, and `act` the seconds since. `nth` counts swings, so that they can come from the other side. */
-export interface Now { t: number; act: number; k: number; nth: number; charge: number; ads: number; works: Works; mv: number }
+export interface Now { t: number; act: number; k: number; nth: number; /** What came before this, and how long that had been going when this began: a second cut starts where the first one is. */ was: number; wasK: number; wasNth: number; charge: number; ads: number; works: Works; mv: number; /** 1 at a full run. */ run: number; /** Where in a throw, on the clock of `throws`: 0 when there is none. */ toss: number }
 /** Where it is held this moment, still to be added to. `hide`: it has left the hand. `follow`: how far the elbow swings out with it. */
 export interface Pose { x: number; y: number; z: number; rx: number; ry: number; rz: number; hide: boolean; follow: number }
 /** Moves the parts of the model. */
@@ -58,6 +58,8 @@ export interface Play {
   /** Seconds after a shot at which the action is worked. */ cycle?: readonly { ev: Move; t: number }[];
   /** The small steps of a reload. */ moves?: (p: Plan) => { ev: Move; t: number }[];
   /** Swings, throws, and whatever else moves the whole thing. */ swing?: (n: Now, o: Pose) => void;
+  /** For things that are thrown. The clock runs while the button is held down and waits at `ready`, when everything is prepared; let go early, it gets there `hurry` times as fast; from there it runs on to `end` by itself. Its small steps are told on the pictures that show them, each once in every throw. */
+  throws?: { ready: number; hurry: number; end: number; steps: readonly { ev: Move; t: number }[] };
   /** Parts that move with it. */ works?: (n: Now, rig: Rig) => void;
   /** Hands that leave their place outside a reload. */ left?: (n: Now) => Go | null; right?: (n: Now) => Go | null;
   /** Puts every part where it is now. */ parts: (b: Bench, s: State) => void;
