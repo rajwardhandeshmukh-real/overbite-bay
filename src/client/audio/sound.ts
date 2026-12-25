@@ -6,7 +6,8 @@ import type { Foley } from '../gfx/motion.ts';
 import { BEATS, type BeatName } from '../../shared/reload.ts';
 import { MECH } from './mech.ts';
 import type { LunchSound } from '../lunch.ts';
-import { FX, NPCS, SPECIES, TRICK } from '../../shared/content.ts';
+import type { Meta } from '../../net/protocol.ts';
+import { FX, NPCS, QUESTS, SPECIES, TRICK } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
 import { payout, readReels, RUNG, rungs, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Tread } from '../steps.ts';
@@ -17,7 +18,7 @@ export type UiSound = 'move' | 'ok' | 'back' | 'error' | 'open' | 'swap' | 'join
 export type LoopName = 'reel' | 'sea' | 'wind' | 'birds' | 'lava' | 'fire' | 'zap' | 'sing' | 'heartbeat';
 
 const RATE = 44100, FADE = 1.5, VOICES = 28, SAME = 4, SAME_MS = 60, TUNE_BYTES = 80e6;
-/** The tune most likely to be needed next, rendered quietly in advance so a boss never waits for its band. */
+/** The tune most likely to be needed next, rendered quietly in advance so a boss never waits for its band: as soon as one may turn up, and not before, because it takes 24 MB. */
 const NEXT: Partial<Record<Tune, Tune>> = { key: 'boss1', cove: 'boss2', rock: 'boss3' };
 const LOOPS: Partial<Record<LoopName, string>> = { sea: 'sea', wind: 'wind', birds: 'birds', lava: 'lava', fire: 'fireloop', zap: 'zaploop', sing: 'linesing' };
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x, rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -31,8 +32,10 @@ interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boo
 
 /** The highest pitch that gets through: everything on land, half of it with your ears in the waves, hardly any under water. Danger dulls the world too. */
 export const cutoff = (under: boolean, swim: number, danger: number) => under ? 520 - 90 * danger : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
+/** May a boss turn up soon? Its job is on, or you have beaten it before and are near the bell (`d` metres away). `was`: the last answer. */
+export const bossSoon = (m: Pick<Meta, 'isle' | 'quest' | 'step' | 'beaten'> | null, d: number, was: boolean): boolean => { if (!m) return false; const q = QUESTS[m.quest]; return q?.isle === m.isle && q.goal === 'boss' && m.step === 1 || (m.beaten[m.isle] ?? 0) > 0 && d < (was ? 70 : 45); };
 export class Sound {
-  muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  /** A boss may turn up soon, so its band gets ready. */ soon = false; muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private duck!: GainNode; private tone!: BiquadFilterNode; private dry!: GainNode; private sends: GainNode[] = []; private room: ConvolverNode | null = null; private space: AudioBuffer | null = null;
   private bank = new Map<string, AudioBuffer[]>(); private bag = new Bag(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
   private tunes = new Map<Tune, Loaded>(); private want: Tune | null = null; private deck: Deck | null = null; private leaving: Deck[] = [];
@@ -121,7 +124,7 @@ export class Sound {
   /** Quiet moments are for homework: the fight layer first, then the boss. */
   private next() {
     if (this.job || this.leaving.length || this.banking) return; const t = this.want; if (!t) return; const got = this.tunes.get(t); if (!got) { this.fetch(); return; } if (this.deck?.tune !== t) return;
-    if (!got.asked && (t === 'key' || t === 'cove' || t === 'rock')) { got.asked = true; this.render(t, true); return; } const n = NEXT[t]; if (n && !this.tunes.has(n)) this.render(n, false);
+    if (!got.asked && (t === 'key' || t === 'cove' || t === 'rock')) { got.asked = true; this.render(t, true); return; } const n = NEXT[t]; if (n && this.soon && !this.tunes.has(n)) this.render(n, false); if (n && !this.soon && !this.busy(n)) this.tunes.delete(n);
   }
   private size() { let b = 0; for (const t of this.tunes.values()) b += (t.calm.length + (t.heat?.length ?? 0)) * 8; return b; }
   private busy(t: Tune) { return this.deck?.tune === t || this.leaving.some(d => d.tune === t); }

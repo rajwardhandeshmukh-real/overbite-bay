@@ -22,8 +22,13 @@ let light = false; export function lighter<T>(f: () => T): T { const s = seed; l
 /** True while the simpler model is being built: skip anything too small to see from a distance. */
 export const plain = () => light;
 const few = (n: number) => light ? Math.max(4, Math.ceil(n * .5)) : n, ends = <T>(l: T[]) => light && l.length > 4 ? l.filter((_, i) => i % 2 === 0 || i === l.length - 1) : l;
-const cache = new Map<string, Raw>();
-const prim = (k: string, f: () => Raw) => { let r = cache.get(k); if (!r) { r = f(); cache.set(k, r); } return r; };
+/** Building blocks that are used again and again while something is built. When it is full it starts afresh: they are quick to make, and thousands of them add up. */
+export class Shelf {
+  private m = new Map<string, Raw>(); /** How many numbers lie on it, and how many fit. */ size = 0; private max: number;
+  constructor(max: number) { this.max = max; }
+  get(k: string, f: () => Raw): Raw { let r = this.m.get(k); if (r) return r; r = f(); const n = r.p.length + r.n.length + r.u.length; if (this.size + n > this.max) { this.m.clear(); this.size = 0; } if (n <= this.max) { this.m.set(k, r); this.size += n; } return r; }
+}
+const shelf = new Shelf(3e5), prim = (k: string, f: () => Raw) => shelf.get(k, f);
 const raw = (): Raw => ({ p: [], n: [], u: [] });
 const tri = (r: Raw, v: [number, number, number][], n: [number, number, number][], u: [number, number][]) => { for (let i = 0; i < 3; i++) { r.p.push(...v[i]!); r.n.push(...n[i]!); r.u.push(...u[i]!); } };
 const quad = (r: Raw, v: [number, number, number][], n: [number, number, number][], u: [number, number][]) => { tri(r, [v[0]!, v[1]!, v[2]!], [n[0]!, n[1]!, n[2]!], [u[0]!, u[1]!, u[2]!]); tri(r, [v[0]!, v[2]!, v[3]!], [n[0]!, n[2]!, n[3]!], [u[0]!, u[2]!, u[3]!]); };
@@ -163,6 +168,8 @@ export class Geo {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.setAttribute('aT', new THREE.Float32BufferAttribute(this.uvl, 3)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.swy, 1));
     if (this.bon.some(b => b)) { const n = this.bon.length, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = this.bon[i]!; si[i * 4 + 1] = this.bo2[i]!; sw[i * 4] = 1 - this.wgt[i]!; sw[i * 4 + 1] = this.wgt[i]!; } g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); } g.computeBoundingSphere(); return g;
   }
+  /** Once built, the lists are only read. They share the finished model's numbers from here on, a fifth of the size. */
+  pack(g: THREE.BufferGeometry) { const of = (n: string) => g.getAttribute(n).array as unknown as number[]; this.pos = of('position'); this.nor = of('normal'); this.col = of('color'); this.uvl = of('aT'); this.swy = Float32Array.from(this.swy) as unknown as number[]; /* the finished one has shading mixed into it */ this.bon = []; this.bo2 = []; this.wgt = []; return this; }
 }
 const subV = (a: T3, b: T3): T3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crossV = (a: T3, b: T3): T3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unitV = (a: T3): T3 => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 /** A smooth curved sheet through a grid of points. `flip` turns it round, `shift` moves it along its own normal. Squares painted null are holes. */
@@ -175,4 +182,14 @@ export function sheet(g: Geo, f: (i: number, j: number) => T3, ni: number, nj: n
   g.add({ p, n, u }, (_x, _y, _z, q) => C[q]!);
 }
 /** Canvas-drawn picture. */
-export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')!); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+function drop(this: THREE.BufferAttribute) { this.array = new (this.array.constructor as Float32ArrayConstructor)(0); }
+/** For shapes that are built fresh whenever they are needed: once the graphics chip has them, the page keeps no copy. */
+export function chipOnly(o: THREE.Object3D) { o.traverse(k => { const g = (k as THREE.Mesh).geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a && 'onUpload' in a && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) (a as THREE.BufferAttribute).onUpload(drop); }); }
+const painted = new Set<() => void>();
+/** The graphics chip has forgotten everything: paint every sheet again. */
+export const repaint = () => { for (const f of painted) f(); };
+/** A picture painted in code. Its canvas is given back as soon as the graphics chip has the picture, unless you mean to write on it again (`keep`). */
+export function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, keep = false): THREE.CanvasTexture {
+  const cv = document.createElement('canvas'), go = () => { cv.width = w; cv.height = h; draw(cv.getContext('2d', { willReadFrequently: true })!); }; go(); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  if (!keep) { const again = () => { go(); t.needsUpdate = true; }; painted.add(again); t.onUpdate = () => { cv.width = cv.height = 1; }; t.addEventListener('dispose', () => { painted.delete(again); }); } return t;
+}
