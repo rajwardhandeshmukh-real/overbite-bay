@@ -139,6 +139,8 @@ export class Molar {
   /** The knob in the hand: the same one, drawn `k` times as big and as far from the eye. */
   hold(eye: THREE.Vector3, k: number) { const o = this.knob; o.visible = k > 0; if (!k) return; this.lever.updateMatrix(); const e = this.root.worldToLocal(V.copy(eye)); o.matrix.makeTranslation(e.x, e.y, e.z).multiply(M4.makeScale(k, k, k)).multiply(M4.makeTranslation(-e.x, -e.y, -e.z)).multiply(this.lever.matrix).multiply(M4.makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z)); o.matrixWorldNeedsUpdate = true; }
   end(pay: number) { this.act.end(pay); this.board.end(pay); this.pay = pay; if (pay) this.hopper.pour(tier(pay)); }
+  /** As if nobody had ever pulled: for a new game on the same island. */
+  rest() { this.act = new Act(); this.board = new Board(); this.pay = 0; this.hopper.empty(); this.swallow(); }
   get gloom() { return this.act.gloom; }
   get ticks() { return this.act.reels.ticks; }
   private show(n: number) { if (this.shown === n) return; this.shown = n; if (this.cup) { this.cup.removeFromParent(); this.cup.geometry.dispose(); } this.cup = new THREE.Mesh(trophy(n).build(), this.C.bits); this.prize.add(this.cup); }

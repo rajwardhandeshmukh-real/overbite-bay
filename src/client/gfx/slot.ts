@@ -85,8 +85,8 @@ const GLOOM = .25;
 /** What the machine paid, kept back until its last reel stands still: the host counts the time a little ahead of the picture. */
 export class Late {
   private q: number[][] = [];
-  /** True if this one has to wait. */
-  keep(f: number[], turning: boolean) { if (!turning || f[0] !== FX.win && !(f[0] === FX.lose && f[5]! >= 0)) return false; this.q.push(f); return true; }
+  /** What to tell now that this has happened: nothing yet if it is a result and the reels still turn. A new pull first lets out the old result. */
+  take(f: number[], turning: boolean): number[][] { if (f[0] === FX.spin) return [...this.q.splice(0), f]; if (!turning || f[0] !== FX.win && !(f[0] === FX.lose && f[5]! >= 0)) return [f]; this.q.push(f); return []; }
   due(turning: boolean) { return turning ? [] : this.q.splice(0); }
   clear() { this.q.length = 0; }
 }
@@ -127,6 +127,7 @@ export class Hopper {
   private floor: (x: number, z: number) => number; /** `floor` is how high the ground is out there, in the same metres. */ constructor(floor: (x: number, z: number) => number = () => 0) { this.floor = floor; }
   static readonly MOST = 92; coins: Coin[] = Array.from({ length: Hopper.MOST }, () => ({ on: false, p: [0, 0, 0], v: [0, 0, 0], tilt: 0, roll: 0, turn: 0, spin: 0, age: 0, size: 1 })); private due = 0; private left = 0; private rate = 0; private k = 0; private next = 0; private t = 0;
   get busy() { return this.left > 0 || this.coins.some(c => c.on); }
+  empty() { this.left = this.due = 0; for (const c of this.coins) c.on = false; }
   pour(k: number) { this.k = k; this.left = [0, 11, 46, Hopper.MOST][k]!; this.rate = this.left / [1, .35, 1.5, 2.6][k]!; this.due = 0; this.t = 0; }
   update(dt: number) {
     dt = Math.min(dt, .05); this.t += dt; this.due += this.left > 0 ? this.rate * dt : 0;

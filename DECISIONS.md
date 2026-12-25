@@ -210,7 +210,7 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **The knob is drawn in your hand while you pull.** A real arm is too short to reach a machine from where you stand. The knob in the hand covers exactly the same part of the picture as the one on the machine.
 - **It takes fish.** Hold a dead one, point at the machine and press E: it swallows the fish and spins for what the scale would have paid.
 - **It says nothing before the last reel has stopped.** Win, badge, coins and sound all wait for the picture, also for friends who watch.
-- **Only the one who pulls gets the darkened island and the closer view.** Friends beside the machine see and hear it, and their own picture is left alone.
+- **Only the one who pulls is shaken and drawn closer.** Friends see and hear it, and their picture stays still. The light around the machine does go down for a friend who is looking at it, because it is part of the show, and not for one who looks away.
 - **It is our own machine.** A crab crown, not a "Krab" one, and a molar on top.
 
 ## Hands, water and feet (2.4.0)
