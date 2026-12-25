@@ -2,7 +2,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { AI, BT, DT, EF, EK, FS, FX, GRAV, PF, PROJ, PROP, SPECIES, STYLE, STYLES, TICK, TRICK, W, WEAPONS } from '../shared/content.ts';
 import { clamp, dist, lookDir, qrot, qyaw, Rng, wrapAngle, type Q4, type V3 } from '../shared/math.ts';
-import { BODY, bodyH, buildLevel, groundAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
+import { BODY, bodyH, buildLevel, groundAt, slopeAt, N, SIZE, waveAt, type Level } from '../shared/terrain.ts';
 import { aimed, atGrill, canHold, headAt, nearestOn, PROPS, touch } from '../shared/reach.ts';
 import { EYE, floorAt, newMove, P_HEIGHT, P_RADIUS, stepMove, type Input, type MoveState } from '../shared/move.ts';
 import type { ESnap, Look, PSnap, ShoalSnap } from '../net/protocol.ts';
@@ -259,7 +259,7 @@ export class World {
       if (e.kind === EK.proj) { this.projTick(e); continue; } const floor = this.onFloor(e, .12); if (floor && e.air > .35 && e.quiet <= 0) this.fx(FX.land, e.x, e.y - e.r, e.z, e.mass > 40 ? 3 : e.mass > 12 ? 2 : 1, e.kind === EK.fish ? 1 : 0); e.air = floor || e.wet > 0 || e.flags & EF.held ? 0 : e.air + DT; this.float(e);
       if (!(e.flags & EF.held && e.kind === EK.prop && e.sub === PROP.steak) && (e.ttl -= DT) <= 0) { if (e.kind === EK.prop && e.sub === PROP.barrel) { const { x, y, z, owner } = e; if (e.home) this.sendHome(e); this.remove(e); this.explode(x, y, z, 5, 85, owner); } else this.remove(e); continue; }
       if (e.burn > 0) { e.burn -= DT; e.flags |= EF.burning; e.cook += e.kind === EK.fish && this.dead(e) ? 0 : 0; if (this.tick % 15 === 0) this.damage(e, 5.5, e.burnBy, { x: 0, y: 0, z: 0 }, 0, { quiet: this.tick % 30 !== 0, pierce: true, burn: true }); } else e.flags &= ~EF.burning;
-      this.alarm(e); if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); else this.slip(e); } }
+      this.alarm(e); if (e.kind === EK.fish) { if (!this.dead(e)) fishThink(this, e); if (this.dead(e)) this.limp(e, floor); if (this.dead(e) && !e.carriers.length && e.age > 0) { e.fish!.t += DT; if (e.fish!.t > 150) this.remove(e); else this.slip(e); } }
       else if (e.home && e.sub !== PROP.barrel && !e.carriers.length && e.wet > 25) { this.sendHome(e); this.remove(e); }
       // things thrown hard enough hurt
       if (!(e.flags & EF.held) && e.thrown && this.tick - e.thrown.t < 150 && Math.hypot(e.vx, e.vy, e.vz) > 7) for (const o of this.ents) if (o !== e && o.kind === EK.fish && !this.dead(o) && dist(nearestOn(o, o, e), e) < o.r + e.r + .15) { const sp = Math.hypot(e.vx, e.vy, e.vz); this.damage(o, sp * Math.sqrt(e.mass) * .7, e.thrown.by, { x: e.vx / sp, y: .5, z: e.vz / sp }, 6, { styles: [STYLE.bank] }); this.fx(FX.bonk, o.x, o.y, o.z, e.thrown.by, 1); e.thrown.t = -999; break; }
@@ -291,6 +291,8 @@ export class World {
     if (wet && this.blastT <= 0 && !this.boss) { this.blastT = 14; const n = 1 + this.rng.int(3); for (let i = 0; i < n; i++) { const p = this.players.find(q => q.id === owner); if (p) { const f = this.spawnFish(this.pickSpecies(1), x + this.rng.range(-1, 1), .6, z + this.rng.range(-1, 1), this.rng.range(.75, 1.1)); launchTo(this, f, p, .5); p.stats.caught++; this.onCatch(f.sub, false, owner, f.size); } } }
   }
   /** A finished fish on a roof slides off, and one behind the counter is thrown back over it. Nothing you have earned may lie where you cannot get it. */
+  /** To the physics a fish is a smooth round log, which would roll down any beach. A finished one lies like a sack: on dry ground it stops rolling almost at once, and then stays there until something moves it, unless the ground is steep. Through the air, in the water and in your hands it moves freely. */
+  private limp(e: Ent, floor: boolean) { const lies = floor && e.wet <= 0 && e.quiet <= 0 && !(e.flags & EF.held) && e.y - e.r - groundAt(this.level, e.x, e.z) < .35; /* not on a roof: it has to come down from there */ e.body?.setAngularDamping(lies ? 40 : 1.4); e.tail?.setAngularDamping(lies ? 40 : 2.2); const F = e.fish!; if (F.rest) { if (e.body?.isSleeping()) return; F.rest = false; F.still = 0; } /* something ran into it */ if (!lies || F.still < .25) return; const k = slopeAt(this.level, e.x, e.z); if (Math.hypot(k.x, k.z) < .9) { e.body?.sleep(); e.tail?.sleep(); F.rest = true; } }
   private slip(e: Ent) {
     const F = e.fish!; if (e.flags & EF.held || e.air > .3 || Math.hypot(e.vx, e.vy, e.vz) > .7) { F.still = 0; return; } F.still += DT; if (F.still < 1.6) return; F.still = .6;
     for (const s of this.level.structs) { const top = HIGH[s.t]; if (!top) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), y = e.y - s.y; if (d > 5 * s.s) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), x = dx * c - dz * n, z = dx * n + dz * c;
