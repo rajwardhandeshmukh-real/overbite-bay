@@ -172,8 +172,9 @@ else {
   app.on('window-all-closed', () => app.quit());
   app.on('activate', () => { if (!win && app.isReady()) createWindow(); });
   // Lets the page clear its own leftovers right after loading an island, which keeps memory well down on small computers.
-  // The workspace for new data stays at 4 MB a piece: the engine would take up to 16 and keep them, 140 MB in all for a page that needs 35.
-  app.commandLine.appendSwitch('js-flags', '--expose-gc --max-semi-space-size=4');
+  // The workspace for new data stays at 4 MB a piece; the engine would take up to 16 and keep them. And it cleans up when its data has grown by a quarter, not when it has doubled.
+  // Together: a page of 330 MB that stays level, instead of one that climbs past 500 within a minute and a half.
+  app.commandLine.appendSwitch('js-flags', '--expose-gc --max-semi-space-size=4 --heap-growing-percent=25');
   void app.whenReady().then(() => {
     const allowed = new Set(['pointerLock', 'fullscreen']);
     session.defaultSession.setPermissionRequestHandler((_wc, perm, cb) => cb(allowed.has(perm)));

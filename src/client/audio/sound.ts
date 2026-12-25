@@ -134,7 +134,8 @@ export class Sound {
   /** Quiet moments are for homework: the fight layer first, then the boss. */
   private next() {
     if (this.job || this.leaving.length || this.banking || this.away > this.ctx!.currentTime) return; const t = this.want; if (!t) return; const got = this.tunes.get(t); if (!got) { this.fetch(); return; } if (this.deck?.tune !== t) return;
-    if (!got.asked && (t === 'key' || t === 'cove' || t === 'rock')) { got.asked = true; this.render(t, true); return; } const n = NEXT[t]; if (n && this.soon && !this.tunes.has(n)) this.render(n, false); if (n && !this.soon && !this.busy(n)) this.tunes.delete(n);
+    if (NEXT[t]) for (const k of [...this.tunes.keys()]) if (k !== NEXT[t] && !this.busy(k)) this.tunes.delete(k); /* the last island's, the title's */
+    if (!got.asked && NEXT[t]) { got.asked = true; this.render(t, true); return; } const n = NEXT[t]; if (n && this.soon && !this.tunes.has(n)) this.render(n, false); if (n && !this.soon && !this.busy(n)) this.tunes.delete(n);
   }
   private size() { let b = 0; for (const t of this.tunes.values()) b += (t.calm.length + (t.heat?.length ?? 0)) * 8; return b; }
   private busy(t: Tune) { return this.deck?.tune === t || this.leaving.some(d => d.tune === t); }
