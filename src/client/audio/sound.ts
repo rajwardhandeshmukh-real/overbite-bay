@@ -32,8 +32,10 @@ interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boo
 
 /** The highest pitch that gets through: everything on land, half of it with your ears in the waves, hardly any under water. Danger dulls the world too. */
 export const cutoff = (under: boolean, swim: number, danger: number) => under ? 520 - 90 * danger : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
-/** May a boss turn up soon? Its job is on, or you have beaten it before and are near the bell (`d` metres away). `was`: the last answer. */
-export const bossSoon = (m: Pick<Meta, 'isle' | 'quest' | 'step' | 'beaten'> | null, d: number, was: boolean): boolean => { if (!m) return false; const q = QUESTS[m.quest]; return q?.isle === m.isle && q.goal === 'boss' && m.step === 1 || (m.beaten[m.isle] ?? 0) > 0 && d < (was ? 70 : 45); };
+/** How far the one who is nearest is from the bell: anybody can ring it. */
+export const nearest = (all: readonly { x: number; z: number }[], b: { x: number; z: number } | undefined): number => b ? all.reduce((d, p) => Math.min(d, Math.hypot(p.x - b.x, p.z - b.z)), 1e3) : 1e3;
+/** May a boss turn up soon? Its job is on, or you have beaten it before and somebody is near the bell (`d` metres away). `was`: the last answer. */
+export const bossSoon = (m: Pick<Meta, 'isle' | 'quest' | 'step' | 'beaten'> | null, d: number, was: boolean): boolean => { if (!m) return false; const q = QUESTS[m.quest]; return q?.isle === m.isle && q.goal === 'boss' && m.step === 1 || (m.beaten[m.isle] ?? 0) > 0 && d < (was ? 80 : 60); };
 export class Sound {
   /** A boss may turn up soon, so its band gets ready. */ soon = false; muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private duck!: GainNode; private tone!: BiquadFilterNode; private dry!: GainNode; private sends: GainNode[] = []; private room: ConvolverNode | null = null; private space: AudioBuffer | null = null;
