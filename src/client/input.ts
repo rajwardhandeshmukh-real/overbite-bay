@@ -43,9 +43,10 @@ export class Controls {
     } else { this.navT -= dt; const dir = b[12] || ly < -.6 ? 'up' : b[13] || ly > .6 ? 'down' : b[14] || lx < -.6 ? 'left' : b[15] || lx > .6 ? 'right' : null; if (!dir) this.navT = 0; else if (this.navT <= 0) { this.navT = this.navT === 0 ? .32 : .16; this.onNav(dir); } if (hit(0)) this.onNav('ok'); if (hit(1) || hit(9)) this.onNav('back'); }
     this.padPrev = b;
   }
+  /** Buttons that went down while your hands were in the water: they mean nothing until they have been let go. */ private soaked = 0;
   /** One fixed input tick. Taps shorter than a tick still count. */
   take(): Omit<Input, 'seq' | 'vt'> {
     let buttons = 0, mx = 0, mz = 0; if (this.playing) { const f = (a: Action, v: number) => { if (this.is(a)) buttons |= v; }; f('jump', BT.jump); f('sprint', BT.sprint); f('grab', BT.grab); f('use', BT.use); f('aim', BT.aim); f('emote', BT.emote); f('reload', BT.reload); buttons |= this.padBtn | this.padTap; mx = (this.is('right') ? 1 : 0) - (this.is('left') ? 1 : 0) + this.padMx; mz = (this.is('back') ? 1 : 0) - (this.is('fwd') ? 1 : 0) + this.padMz; /* forward is -z, as in stepMove */ const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; } }
-    if (this.stowed) buttons &= ~(BT.use | BT.aim | BT.reload); this.padTap = 0; this.tapped.clear(); return { buttons, mx, mz, yaw: this.yaw, pitch: this.pitch, slot: this.slot };
+    const B = BT.use | BT.aim | BT.reload; if (this.stowed) this.soaked = B; else this.soaked &= buttons; buttons &= ~this.soaked; this.padTap = 0; this.tapped.clear(); return { buttons, mx, mz, yaw: this.yaw, pitch: this.pitch, slot: this.slot };
   }
 }

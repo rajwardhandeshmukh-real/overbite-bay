@@ -1,6 +1,6 @@
 // The ground, grass, trees, rocks and lava of an island.
 import * as THREE from 'three';
-import { CELL, grassy, groundAt, HALF, N, pathDist, slopeAt, type Level } from '../../shared/terrain.ts';
+import { CELL, grassy, groundAt, HALF, layers, N, pathDist, slopeAt, type Level } from '../../shared/terrain.ts';
 import { clamp, fbm, lerp, smoothstep } from '../../shared/math.ts';
 import { faded, blend, Geo, mix, reseed, rgb, rnd, type RGB, shade } from './geo.ts';
 import { bladesWithin, type Turf } from './budget.ts';
@@ -27,7 +27,7 @@ export function maskTex(L: Level): THREE.DataTexture {
 export function makeGround(L: Level): THREE.Mesh[] {
   const n = N + 1, pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), w = new Float32Array(n * n * 4), I = L.isle, H = (i: number, j: number) => L.h[clamp(j, 0, N) * n + clamp(i, 0, N)]!;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = i * CELL - HALF, z = j * CELL - HALF, y = H(i, j), nx = H(i - 1, j) - H(i + 1, j), nz = H(i, j - 1) - H(i, j + 1), l = Math.hypot(nx, 2 * CELL, nz); pos.set([x, y, z], k * 3); nor.set([nx / l, 2 * CELL / l, nz / l], k * 3);
-    const s = slopeAt(L, x, z), st = Math.hypot(s.x, s.z), pd = pathDist(L, x, z), gr = grassy(L, x, z), q = fbm(x * .09, z * .09, 3, 71); let rock = smoothstep(.62, 1.05, st + q * .25) * smoothstep(-.5, 1.2, y), dirt = I === 0 ? smoothstep(2.3, .8, pd) * smoothstep(1.4, 2.1, y) * .8 : smoothstep(2.4, 1, pd) * .95 + (I === 1 ? smoothstep(.05, .5, q) * .6 * smoothstep(1.2, 2, y) : smoothstep(.9, 2.2, y) * smoothstep(-.35, .25, q)); for (const p of L.pads) if (p.k > 0) dirt = Math.max(dirt, smoothstep(p.r * 1.1, p.r * .8, Math.hypot(x - p.x, z - p.z)) * (I === 1 && p.r > 15 ? .55 : .95)); if (I === 2 && y > 6) rock = Math.max(rock, .7); const sand = smoothstep([2.1, 1.7, 1.5][I]!, [1.1, .9, .6][I]!, y) + .02; if (I === 2) dirt *= .8; const v = [(sand + (I === 2 ? .35 : 0)) * (1 - rock), gr * 1.25 * (1 - rock) + (I === 1 ? .16 : 0), dirt * (1 - rock * .7), rock * 1.4], t = v[0]! + v[1]! + v[2]! + v[3]! || 1; w.set(v.map(o => o / t), k * 4); }
+    w.set(layers(L, x, z, y), k * 4); }
   const B = 4, ix: number[][] = Array.from({ length: B * B }, () => []); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = j * n + i; if (Math.max(L.h[a]!, L.h[a + 1]!, L.h[a + n]!, L.h[a + n + 1]!) < -3.4) continue; ix[Math.floor(j * B / N) * B + Math.floor(i * B / N)]!.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
   const aP = new THREE.BufferAttribute(pos, 3), aN = new THREE.BufferAttribute(nor, 3), aW = new THREE.BufferAttribute(w, 4); const G = GROUND[I]!, m = new THREE.MeshStandardMaterial({ roughness: 1 }); const abyss = seaU.cDeep.value.clone().multiplyScalar(.6); let pk = 0; for (let k = 0; k < n * n; k++) if (L.h[k]! > L.h[pk]!) pk = k; const peak = new THREE.Vector3((pk % n) * CELL - HALF, L.h[pk]!, Math.floor(pk / n) * CELL - HALF); m.customProgramCacheKey = () => 'ground';
   m.onBeforeCompile = s => {

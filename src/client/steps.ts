@@ -2,7 +2,7 @@
 import { strike } from './foley.ts'; import { eight, Gait } from './gfx/motion.ts';
 /** What a foot, or a hand in the water, just did. */
 export interface Tread { /** heel comes down, toe pushes off, land is both feet after a drop, stroke is an arm in the water. */ part: 'heel' | 'toe' | 'land' | 'stroke'; surf: number; /** 0 dry to 1 soaked, for sand and stone near the sea. */ wet: number; side: -1 | 1; /** How fast the foot came down, metres a second: this alone decides how loud it is. */ hit: number; /** 0 to 1: how much what you carry is thrown about. */ rattle: number; loud: number; pitch: number; /** Nothing above this many hertz. */ cut: number }
-export interface Feet { x: number; y: number; z: number; yaw: number; ground: boolean; swim: boolean; vy: number; /** Aiming is this game's way of being careful. */ aim: boolean }
+export interface Feet { x: number; y: number; z: number; yaw: number; ground: boolean; swim: boolean; /** Deep enough that the arms are out in the water, even with a foot on the ground. */ wet?: boolean; vy: number; /** Aiming is this game's way of being careful. */ aim: boolean }
 export type Probe = (x: number, z: number, y: number) => { surf: number; wet: number };
 /** No two footfalls closer than this, whatever happens. */
 const REST = .2, QUARTER = Math.PI / 4, clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
@@ -16,6 +16,7 @@ export class Steps {
   update(dt: number, m: Feet, probe: Probe): Tread[] {
     const out: Tread[] = []; if (!(this.lx === this.lx)) { this.lx = m.x; this.lz = m.z; } const dx = m.x - this.lx, dz = m.z - this.lz, h = Math.min(dt, .05), d = Math.min(Math.hypot(dx, dz), 10 * h); this.lx = m.x; this.lz = m.z; if (dt <= 0) return out; this.since += dt; const v = d / h; this.speed += (v - this.speed) * (1 - Math.exp(-dt * 14)); { const w = d / (Math.hypot(dx, dz) || 1) / h, k = 1 - Math.exp(-dt * 14), ax = (dx * w - this.vx) * k, az = (dz * w - this.vz) * k; this.vx += ax; this.vz += az; this.jerk = Math.max(Math.hypot(ax, az) / h, this.jerk * Math.exp(-dt * 5)); }
     if (m.swim) { this.air = this.drop = 0; this.skip = true; const s0 = this.stroke; this.stroke += h * (.42 + Math.min(this.speed, 5) * .1); if (s0 % 1 < .25 && this.stroke % 1 >= .25) { this.strokeSide = -this.strokeSide as 1 | -1; out.push({ part: 'stroke', surf: 4, wet: 1, side: this.strokeSide, hit: 0, rattle: 0, loud: clamp(.28 + this.speed * .13, .28, 1), pitch: this.wander(), cut: 4200 + this.speed * 1600 }); } if (this.stroke > 64) this.stroke -= 64; return out; }
+    if (m.wet) this.stroke = (this.stroke + h * .42) % 64; /* treading water, without a splash */
     if (!m.ground) { this.air += dt; this.drop = Math.max(this.drop, -m.vy); if (this.air > .12) return out; } else {
       const fell = this.drop, was = this.air; this.air = this.drop = 0; if (was > .12 && fell > 2.2 && this.since >= REST) { this.gait.ph = at(fall(this.ph)) + Math.PI / 2; this.skip = true; this.since = 0; this.still = 0; out.push(this.tread('land', m, 0, 0, fell, 1, 5200 + fell * 500, probe)); return out; }
     }
