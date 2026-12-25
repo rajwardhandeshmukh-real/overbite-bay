@@ -75,10 +75,10 @@ export interface Ring { z: number; x?: number; y?: number; w: number; h: number;
 /** Which way a triangle faces, for corners that came without a direction of their own. */
 function facing(r: Raw, i: number): THREE.Vector3 { const q = (o: number) => new THREE.Vector3(r.p[(i + o) * 3]!, r.p[(i + o) * 3 + 1]!, r.p[(i + o) * 3 + 2]!), a = q(0), n = q(1).sub(a).cross(q(2).sub(a)); return n.lengthSq() > 1e-18 ? n.normalize() : n.set(0, 1, 0); }
 export type Paint = string | ((x: number, y: number, z: number, i: number) => RGB);
-/** Texture number of the coloured part of an eye, and one more for the white of it. Neither is a picture: mat.ts works them out. */
+/** Texture number of the coloured part of an eye, one more for the white of it, and two more for the wet line on the lower lid. None is a picture: mat.ts works them out. */
 export const EYE = 20;
-/** How far the iris reaches round the ball (in radians), how wide the pupil is compared with it, and how far the clear dome stands out. */
-export const IRIS = .44, PUPIL = .6, DOME = .075;
+/** How far the mesh of the iris reaches round the ball (in radians), where in it the coloured ring ends and turns into white, how wide the pupil is compared with that ring (small, as in daylight), and how far the clear dome stands out. */
+export const IRIS = .47, LIMB = .92, PUPIL = .24, DOME = .075;
 export class Geo {
   pos: number[] = []; nor: number[] = []; col: number[] = []; uvl: number[] = []; swy: number[] = []; bon: number[] = []; bo2: number[] = []; wgt: number[] = []; jitter: number; layer: number = TX.snowless; scale = 1; b = 0; fixed = false; sway: ((x: number, y: number, z: number) => number) | null = null; /** Shared between two joints, for skin that bends smoothly: first joint, second joint, how much of the second. */ skin: ((x: number, y: number, z: number, i: number) => [number, number, number]) | null = null; private stack: THREE.Matrix4[] = []; private neg = false;
   constructor(jitter = .03) { this.jitter = jitter; }
@@ -133,13 +133,27 @@ export class Geo {
   tooth(r: number, h: number, t?: Tf, color = '#fff6de', loose = false) { const l = this.layer, s = this.scale; this.tex(TX.snowless); this.lathe([...loose ? [[0, 0] as [number, number]] : [], [r * .92, 0], [r, h * .3], [r * .68, h * .72], [r * .2, h * .97], [0, h]], 7, (_x, y) => mix(rgb(shade(color, .74)), rgb(color), y / h * 1.7), t); this.layer = l; this.scale = s; return this; }
   /** The coloured front of an eye under its clear dome, looking along -z. The two texture numbers say how far out a point is, from 0 in the middle to 1 at the rim; the colour is that of the iris, and mat.ts draws the rest. */
   iris(r: number, color: string, t: Tf = {}, a = IRIS) {
-    const n = few(20), m = light ? 1 : 3, o = raw(), w = [this.layer, this.scale, this.fixed] as const, at = (i: number, k: number) => { const s = i / m, q = a * s, c = Math.cos(k / n * Math.PI * 2), d = Math.sin(k / n * Math.PI * 2), R = r * (1.012 + DOME * (1 - s * s)), tilt = 2 * DOME * s / a, x = Math.sin(q), z = Math.cos(q), nx = x + z * tilt, nz = z - x * tilt, l = Math.hypot(nx, nz); return { p: [x * c * R, x * d * R, -z * R] as T3, n: [nx / l * c, nx / l * d, -nz / l] as T3, u: [s * c, s * d] as [number, number] }; };
+    const n = few(20), m = light ? 1 : 3, o = raw(), w = [this.layer, this.scale, this.fixed] as const, at = (i: number, k: number) => { const s = i / m, q = a * s, c = Math.cos(k / n * Math.PI * 2), d = Math.sin(k / n * Math.PI * 2), R = r * (1.0005 + DOME * (1 - s * s)), tilt = 2 * DOME * s / a, x = Math.sin(q), z = Math.cos(q), nx = x + z * tilt, nz = z - x * tilt, l = Math.hypot(nx, nz); return { p: [x * c * R, x * d * R, -z * R] as T3, n: [nx / l * c, nx / l * d, -nz / l] as T3, u: [s * c, s * d] as [number, number] }; };
     for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const A = at(i, k), B = at(i, k + 1), C = at(i + 1, k + 1), D = at(i + 1, k); tri(o, [A.p, C.p, D.p], [A.n, C.n, D.n], [A.u, C.u, D.u]); if (i) tri(o, [A.p, B.p, C.p], [A.n, B.n, C.n], [A.u, B.u, C.u]); }
     this.tex(EYE); this.fixed = true; this.add(o, color, t); [this.layer, this.scale, this.fixed] = w; return this;
   }
+  /** The white of an eye, from the edge of its iris to `end` radians round the ball. Its texture numbers go on counting where those of the iris stop, so mat.ts knows how far back every spot is. */
+  white(r: number, t: Tf = {}, end = Math.PI, a = IRIS) {
+    const n = few(20), m = light ? 3 : r < .06 ? 3 : Math.max(4, Math.round((end - a) / .37)), o = raw(), w = [this.layer, this.scale, this.fixed] as const, at = (i: number, k: number) => { const q = a + (end - a) * i / m, c = Math.cos(k / n * Math.PI * 2), d = Math.sin(k / n * Math.PI * 2), x = Math.sin(q), z = Math.cos(q), R = r * 1.0005, s = q / a; return { p: [x * c * R, x * d * R, -z * R] as T3, n: [x * c, x * d, -z] as T3, u: [s * c, s * d] as [number, number] }; };
+    for (let i = 0; i < m; i++) for (let k = 0; k < n; k++) { const A = at(i, k), B = at(i, k + 1), C = at(i + 1, k + 1), D = at(i + 1, k); tri(o, [A.p, B.p, C.p], [A.n, B.n, C.n], [A.u, B.u, C.u]); if (i < m - 1 || end < 3.1) tri(o, [A.p, C.p, D.p], [A.n, C.n, D.n], [A.u, C.u, D.u]); }
+    this.tex(EYE + 1); this.fixed = true; this.add(o, '#fffef9', t); [this.layer, this.scale, this.fixed] = w; return this;
+  }
+  /** The lower lid: a roll of skin round the front of a ball, `low` radians under the middle, and on it a thin wet hollow where it meets the eye. */
+  lower(r: number, low: number, lid: string) {
+    const n = 8, on = (i: number, q: number, R: number, m = .16): T3 => { const a = m + i / n * (Math.PI - 2 * m); return [Math.cos(a) * R, -Math.sin(a) * Math.sin(q) * R, -Math.sin(a) * Math.cos(q) * R]; }, d = (i: number) => .35 + .65 * Math.sin(i / n * Math.PI), w = [this.layer, this.scale, this.fixed] as const;
+    this.tube(Array.from({ length: n + 1 }, (_, i): [number, number, number, number] => [...on(i, low + .03, r * 1.035), r * .085 * d(i)]), 4, lid);
+    /* and the skin it hangs on, back under the ball */ { const s = raw(), at = (i: number, j: number) => { const q = low + .03 + j * .62, p = on(i, q, r * (1.055 - j * .008), .02); return { p, n: on(i, q, 1, .02), u: [p[0], p[1]] as [number, number] }; }; for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const A = at(i, j), B = at(i + 1, j), C = at(i + 1, j + 1), D = at(i, j + 1); tri(s, [A.p, C.p, B.p], [A.n, C.n, B.n], [A.u, C.u, B.u]); tri(s, [A.p, D.p, C.p], [A.n, D.n, C.n], [A.u, D.u, C.u]); } this.add(s, lid); }
+    const o = raw(); for (let i = 0; i < n; i++) { const top = (j: number) => ({ p: on(j, low - .1 * d(j), r * 1.004), n: on(j, low - .5, 1), u: [j / n, 0] as [number, number] }), bot = (j: number) => ({ p: on(j, low - .035, r * (1.035 + .06 * d(j))), n: on(j, low - 1.5, 1), u: [j / n, 1] as [number, number] }), A = top(i), B = top(i + 1), C = bot(i + 1), D = bot(i); tri(o, [A.p, C.p, B.p], [A.n, C.n, B.n], [A.u, C.u, B.u]); tri(o, [A.p, D.p, C.p], [A.n, D.n, C.n], [A.u, D.u, C.u]); }
+    this.tex(EYE + 2); this.fixed = true; this.add(o, '#e9cfc8'); [this.layer, this.scale, this.fixed] = w; return this;
+  }
   /** An eye looking along -z of its own frame. */
   eye(r: number, t: Tf, lid?: string, mortal = false, iris = '#8a5a1c') {
-    const l = this.layer, s = this.scale, sw = this.sway, part = sw ? sw(0, 0, 0) : 0; /* a quarter under the part number is only drawn while alive, a quarter over only when finished */ this.tex(EYE + 1); this.push(t); this.ball(r, r < .06 ? 1 : 2, '#fffef9');
+    const l = this.layer, s = this.scale, sw = this.sway, part = sw ? sw(0, 0, 0) : 0; /* a quarter under the part number is only drawn while alive, a quarter over only when finished */ this.push(t); this.white(r, {}, Math.PI, .5);
     if (mortal) { this.tex(TX.snowless); this.sway = () => part + .25; for (const a of [.785, -.785]) this.box(r * 1.55, r * .36, r * .3, '#08070b', { z: -r * .92, rz: a }, 0); this.sway = () => part - .25; }
     this.iris(r, iris, {}, .5); this.sway = sw;
     if (lid) { this.tex(TX.skin); this.lathe([[r * 1.16, 0], [r * 1.09, r * .45], [r * .75, r * .9], [0, r * 1.16]], 12, lid, { rx: .3 }); } this.layer = l; this.scale = s; return this.pop();

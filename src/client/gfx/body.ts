@@ -3,7 +3,7 @@ import { HATS, NPCS, PCOLORS, SHIRTS, SKINS, TIES } from '../../shared/content.t
 import { clamp, lerp, smooth } from '../../shared/math.ts';
 import type { Look } from '../../net/protocol.ts';
 import { star } from './fish.ts';
-import { EYE, blend, Geo, mix, plain, rgb, reseed, shade, sheet } from './geo.ts';
+import { blend, Geo, mix, plain, rgb, reseed, shade, sheet } from './geo.ts';
 import { TX } from './textures.ts';
 
 export type Pose = 'cane' | 'hips' | 'cross' | 'counter' | 'hug' | 'brush' | 'case' | 'form';
@@ -105,14 +105,14 @@ function mouth(g: Geo, w: Wear, R: Slice[], chin: (x: number, y: number, z: numb
   g.tex(TX.skin, .2).bone(J.head).tube(line(.004), 6, c); g.skin = x => [J.head, J.jaw, open(Math.min(1, Math.abs(x) / W))]; g.tube(line(-.006, 1.25), 6, c); g.bone(J.head); void chin;
 }
 /** Two white balls, one a little bigger than the other, each with a dark iris under a clear dome. The iris belongs to the ball, so that turning the ball slides it about. */
-const IRISES = ['#4c2a12', '#33505e', '#3f5a34', '#5e3c14', '#3a4150', '#5a5222'];
+const IRISES = ['#4a3220', '#33505e', '#3f5a34', '#5c4526', '#3a4150', '#565027'];
 const ROUND = { sx: 1 / HEAD[0], sy: 1 / HEAD[1], sz: 1 / HEAD[2] }; // still a ball after the head has been pulled into shape
 export const eyeR = (w: Wear, s: number) => (w.mask ? .064 : .074) * (s > 0 === !!w.lefty ? .86 : 1);
 function eyes(g: Geo, w: Wear, R: Slice[]) {
   const skin = w.skin, lid = w.shadow ?? blend(shade(skin, .9), '#d0705f', .12), hairy = w.beard ?? w.tache ?? w.hair ?? '#4a3326', b = w.brow ?? 1, tint = IRISES[[...w.skin + (w.hair ?? '') + w.top + w.bottom].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % IRISES.length]!;
   for (const s of [1, -1]) {
     const r = eyeR(w, s), at = { x: s * EX, y: EY, z: EZ, ...ROUND }, cap = (q: number, a: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a * (1 - i / n); return [Math.sin(t) * q, Math.cos(t) * q]; });
-    g.bone(s > 0 ? J.gazeR : J.gazeL).tex(EYE + 1).push(at).ball(r, 2, '#fffef9').iris(r, tint).pop();
+    g.bone(s > 0 ? J.gazeR : J.gazeL).push(at).white(r, {}, 2.3).iris(r, tint).pop(); if (!plain() && !w.mask) g.bone(J.head).tex(TX.skin, .3).push(at).lower(r, .98, lid).pop();
     g.bone(J.lids).tex(TX.skin, .3).push(at).push({ rx: LID }).lathe(cap(r * 1.07, Math.PI / 2, 4), 14, lid); if (w.lips) g.tex(TX.cloth, .1).tube(Array.from({ length: 7 }, (_, i) => { const a = .25 + i / 6 * 2.64; return [Math.cos(a) * r * 1.07, 0, -Math.sin(a) * r * 1.07, .006]; }), 4, '#2b1a22'); g.pop().pop();
     if (!w.mask) { const by = EY + .1, bz = (x: number) => EZ - .05 + Math.abs(x - EX) * .3; g.bone(s > 0 ? J.browR : J.browL).tex(TX.cloth, .08).tube([[s * .03, by - .012, bz(.03), .009 * b], [s * .075, by + .006, bz(.075), .015 * b], [s * .125, by + .002, bz(.125), .012 * b], [s * .165, by - .016, bz(.165), .005 * b]], 6, hairy); }
   }
