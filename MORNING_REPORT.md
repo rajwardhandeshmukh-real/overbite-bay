@@ -1,8 +1,20 @@
 # Report: Overbite Bay
 
-Version 2.5.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
+
+## New in version 2.6.0
+| You said | Now |
+|---|---|
+| I should be able to buy ammo from the shop | The shop has an Ammo page: one box, a full bag, or everything at once. Flares are 12 for $6, staples 72 for $14, shredder shells 10 for $40 and harpoons 6 for $90 |
+| In the lunch break menu, things go into the table when I stop pointing at them | They land on the table with a small knock. Every one of the twelve things used to dip, the receipt by 22 mm. None does now |
+
+**This changes how the game plays.** Reloading used to be free for ever, so there was nothing to buy. Now every gun has a bag of spare rounds (48 flares, 360 staples, 50 shells, 24 harpoons), and reloading takes from it. New guns, your existing save and friends who join start with a full bag. The briefcase never runs out and Fizz Bombs still refill by themselves, so you can never be left with nothing. By your belt, the big number is what is in the gun and the small one what is in your bag. The crew shares the money, but everybody has their own bag.
+
+**Also fixed:** a reload that was cut short just before the slide went home left the gun dead for as long as you held the trigger. Holding it now finishes the reload and goes on firing. That could have happened to you in 2.5.0 too.
+
+**Everyone needs 2.6.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.5.0
 | Your brief | Now |
@@ -26,8 +38,6 @@ Version 2.5.0 is finished and runs on this Mac, alone and online. The Windows ve
 - **The thud of a footstep has no random delay.** Only the grit and the rattle of your gear do. A late thud makes walking feel slow.
 - **In a big window or full screen the picture is a little softer** than before: 1920 by 1200 points at most, stretched to fit. More would break your memory limit. At normal window size nothing changes.
 - **It is a crab with a crown,** and the rest of the machine is this game's own too.
-
-**Everyone needs 2.5.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.4.0
 | Your brief | Now |
@@ -171,6 +181,16 @@ All measured on the finished 2.5.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.6.0:** one review with fresh eyes, and 21 games by robots with limited ammo.
+- Two robot games got stuck, both with a gun whose reload had been cut short (see above).
+- With an empty gun and an empty bag, holding the trigger clicked 60 times a second. It clicks once now.
+- With a controller, filling a bag threw you back to the Weapons page on the next press.
+- Leaving with a full gun, one in the chamber and a full bag lost that one round.
+- When you reloaded a gun that was not empty, the old magazine turned empty in your hand.
+- The Ammo page popped up without its little drop.
+
+All are fixed, and each has its own test now.
+
 **2.5.0:** five reviews with fresh eyes, one after another, and much stricter memory tests. The ones you would have noticed:
 - **Memory went over your limit of 1.2 GB (1,228 MB), and my old test could not see it.** Right after starting a new game it reached 1,460 MB. In a window nearly as big as the screen it reached 1,321 MB, and that was so in earlier versions too, which I had told you were fine. My ten-minute test used a smaller window and looked only twice a minute. Now it looks about once a second, and another test covers the big window, starting on every island and sailing. The table above has what they say now.
 - The first of my repairs for that made the first stop for lunch stick for 0.4 seconds. The second made badges stutter as they slid in. The first is fixed, the second taken back.
