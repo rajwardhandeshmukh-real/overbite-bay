@@ -11,6 +11,8 @@ import { SKY_GLSL, skyU } from './sky.ts';
 export const SIDES = [{ n: 64, every: 2 }, { n: 128, every: 1 }, { n: 256, every: 1 }] as const;
 /** The most triangles the small copy of an island may have. */
 export const PROBE_TRIS = 9000;
+/** Its smaller copies, which rough metal looks into, are made for all six sides at once and cost more than drawing a side. So they are made after every third side, not after each. */
+const COPIES = 3;
 /** What built things are made of, by the number the physics uses: cloth, wood, stone, iron. */
 const STUFF: Record<number, RGB> = { 0: rgb('#cdbb92'), 1: rgb('#b9a68c'), 2: rgb('#8a6a48'), 3: rgb('#8d8a84'), 5: rgb('#7c6256') };
 type V3 = { x: number; y: number; z: number };
@@ -89,10 +91,10 @@ export class Probe {
   /** What is inside it, for the still picture the rest of the island looks into. */
   get set(): THREE.Scene { return this.scene; }
   /** Draw the next side, if it is time. Says what that cost. */
-  step(r: THREE.WebGLRenderer, p: V3): { calls: number; tris: number } { if (!this.cube || !this.isle || this.turn++ % SIDES[this.q]!.every) return this.none; this.side(r, p, this.at); this.at = (this.at + 1) % 6; return Object.assign(this.last, this.cost); }
+  step(r: THREE.WebGLRenderer, p: V3): { calls: number; tris: number } { if (!this.cube || !this.isle || this.turn++ % SIDES[this.q]!.every) return this.none; this.side(r, p, this.at, this.at % COPIES === COPIES - 1); this.at = (this.at + 1) % 6; return Object.assign(this.last, this.cost); }
   /** All six at once: a new island, or a changed setting. */
-  fresh(r: THREE.WebGLRenderer, p: V3): { calls: number; tris: number } { if (!this.cube || !r.render) return this.none; this.stale = false; for (let f = 0; f < 6; f++) this.side(r, p, f); const c = this.cost; return Object.assign(this.last, { calls: c.calls * 6, tris: c.tris * 6 }); }
-  private side(r: THREE.WebGLRenderer, p: V3, f: number) { const E = this.eye!, was = r.getRenderTarget(), ac = r.autoClear; E.position.set(p.x, p.y, p.z); E.updateMatrixWorld(true); r.autoClear = true; r.setRenderTarget(this.cube, f); r.render(this.scene, E.children[f] as THREE.Camera); r.setRenderTarget(was); r.autoClear = ac; }
+  fresh(r: THREE.WebGLRenderer, p: V3): { calls: number; tris: number } { if (!this.cube || !r.render) return this.none; this.stale = false; for (let f = 0; f < 6; f++) this.side(r, p, f, f === 5); const c = this.cost; return Object.assign(this.last, { calls: c.calls * 6, tris: c.tris * 6 }); }
+  private side(r: THREE.WebGLRenderer, p: V3, f: number, copies: boolean) { const E = this.eye!, T = this.cube!.texture, was = r.getRenderTarget(), ac = r.autoClear; E.position.set(p.x, p.y, p.z); E.updateMatrixWorld(true); r.autoClear = true; r.setRenderTarget(this.cube, f); /* only now: it is set up here for the first time, and must be told that there will be copies */ T.generateMipmaps = copies; r.render(this.scene, E.children[f] as THREE.Camera); T.generateMipmaps = true; r.setRenderTarget(was); r.autoClear = ac; }
   /** The graphics chip has forgotten everything. */
   lost() { this.cube = null; this.quality(this.q); }
 }
