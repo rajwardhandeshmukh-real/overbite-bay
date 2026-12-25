@@ -29,11 +29,11 @@ function armGeo(w: Wear, s: number): THREE.BufferGeometry {
   skinned([[.1465, 0, 0, .044, .0405], [.1475, 0, 0, .0495, .0455], [.156, 0, 0, .0525, .0485], [.176, 0, 0, .0535, .0495], [.1795, 0, 0, .0505, .0465], [.183, 0, 0, .0535, .049], [.22, 0, 0, .0565, .053], [FORE, 0, 0, .0585, .057], [.32, 0, 0, .0575, .0585], [.4, 0, 0, .063, .064], [.5, 0, 0, .0715, .071], [FORE + UPPER + .34 /* on past the shoulder, so that its end is always behind you */, 0, 0, .078, .078]], 11, t => t < .1 ? edge : t < .36 ? cuff : t < .42 ? edge : top);
   const o = g.build(); o.userData.nails = nails; o.userData.pads = [pad0, pad1]; return o;
 }
-const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Zv = new THREE.Vector3(0, 0, 1), P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), C2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1);
+const X = new THREE.Vector3(1, 0, 0), Yv = new THREE.Vector3(0, 1, 0), Zv = new THREE.Vector3(0, 0, 1), P = new THREE.Vector3(), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), C2 = new THREE.Vector3(), Q = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), Q3 = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), PAD = new THREE.Vector3(1, 1, 1); let T21: number[] = [];
 /** Left is right in a mirror. */
 export const mirror = (q: THREE.Quaternion) => q.set(q.x, -q.y, -q.z, q.w);
 export class Arm extends THREE.SkinnedMesh {
-  s: number; elbow = new THREE.Vector3(); shoulder = new THREE.Vector3(); /** Where the shoulder is when it is at ease. */ home: THREE.Vector3; private rest: THREE.Vector3[] = []; private swivel = 0; private geoR: THREE.BufferGeometry;
+  /** How hard it holds on, 0 to 1: the pads of the fingers go flat and wide. */ grip = 0; private last: number[] = Array(21).fill(0); s: number; elbow = new THREE.Vector3(); shoulder = new THREE.Vector3(); /** Where the shoulder is when it is at ease. */ home: THREE.Vector3; private rest: THREE.Vector3[] = []; private swivel = 0; private geoR: THREE.BufferGeometry;
   constructor(w: Wear, s: number, mat: Mat | THREE.Material = new THREE.MeshBasicMaterial()) {
     const g = armGeo(w, s), bones = Array.from({ length: N }, () => new THREE.Bone()); super(g, mat as THREE.Material); this.geoR = g; this.s = s; this.home = new THREE.Vector3(.185 * s, -.27, .03);
     const at: P3[] = [[0, 0, 0]]; for (let i = 0; i < 4; i++) { let z = KNUCKLE[i]![2]; for (let j = 0; j < 3; j++) { at.push([KNUCKLE[i]![0], KNUCKLE[i]![1], z]); z -= LEN[i]![j]!; } } { let z = THUMB.at[2]; for (let j = 0; j < 3; j++) { at.push([THUMB.at[0], THUMB.at[1], z]); z -= THUMB.len[j]!; } } at.push([0, 0, 0], [0, 0, 0], [0, 0, FORE]);
@@ -49,11 +49,13 @@ export class Arm extends THREE.SkinnedMesh {
     { const [lo, hi] = g.userData.pads as [number, number], sw = g.getAttribute('skinWeight'), M = new THREE.Matrix4().multiplyMatrices(this.skeleton.bones[T0]!.matrixWorld, this.skeleton.boneInverses[T0]!), I = new THREE.Matrix4(), N3 = new THREE.Matrix4(); for (let i = lo; i < hi; i++) { const w = sw.getY(i); if (si.getY(i) !== T0 || w <= 0) continue; for (let k = 0; k < 16; k++) N3.elements[k] = I.elements[k]! * (1 - w) + M.elements[k]! * w; N3.invert(); A.fromBufferAttribute(p, i).applyMatrix4(N3); p.setXYZ(i, A.x, A.y, A.z); A.fromBufferAttribute(n, i).transformDirection(N3); n.setXYZ(i, A.x, A.y, A.z); } p.needsUpdate = true; }
     n.needsUpdate = true;
   }
-  private set(n: number, x: number, y: number, z: number, q: THREE.Quaternion) { if (this.s < 0) mirror(q); this.skeleton.bones[n]!.matrixWorld.compose(A.set(x * this.s, y, z), q, ONE); }
-  /** Bend the fingers. */
+  private set(n: number, x: number, y: number, z: number, q: THREE.Quaternion) { if (this.s < 0) mirror(q); this.skeleton.bones[n]!.matrixWorld.compose(A.set(x * this.s, y, z), q, this.fit); } private fit: THREE.Vector3 = ONE;
+  squash(k: number) { this.grip = k; this.bend(this.last); }
+  /** Bend the fingers. A tight grip closes the two outer joints a hair more, and presses their pads flat. */
   bend(p: Pose) {
-    for (let i = 0; i < 4; i++) { const c = finger(i, p); let b = 0; for (let j = 0; j < 3; j++) { b += p[i * 4 + 1 + j]!; const a = c[j]!.a; this.set(F0 + i * 3 + j, a[0], a[1], a[2], Q.setFromAxisAngle(Yv, p[i * 4]!).multiply(Q2.setFromAxisAngle(X, -b))); } }
-    const c = finger(4, p); let b = 0; for (let j = 0; j < 3; j++) { if (j) b += p[18 + j]!; const a = c[j]!.a; this.set(T0 + j, a[0], a[1], a[2], Q.setFromAxisAngle(Yv, p[16]!).multiply(Q2.setFromAxisAngle(X, -p[17]!)).multiply(Q2.setFromAxisAngle(Zv, p[18]!)).multiply(Q2.setFromAxisAngle(X, -b))); }
+    const L = this.last, g = this.grip; if (p !== L) for (let i = 0; i < 21; i++) L[i] = p[i]!; if (g > .004) { T21 = L.map((v, i) => i < 16 ? i % 4 > 1 && v > .04 ? v + .034 * g : v : i > 18 && v > .02 ? v + .03 * g : v); p = T21; } const pad = PAD.set(1 + .1 * g, 1 - .15 * g, 1 + .07 * g);
+    for (let i = 0; i < 4; i++) { const c = finger(i, p); let b = 0; for (let j = 0; j < 3; j++) { b += p[i * 4 + 1 + j]!; const a = c[j]!.a; if (j === 2) this.fit = pad; this.set(F0 + i * 3 + j, a[0], a[1], a[2], Q.setFromAxisAngle(Yv, p[i * 4]!).multiply(Q2.setFromAxisAngle(X, -b))); this.fit = ONE; } }
+    const c = finger(4, p); let b = 0; for (let j = 0; j < 3; j++) { if (j) b += p[18 + j]!; const a = c[j]!.a; if (j === 2) this.fit = pad; this.set(T0 + j, a[0], a[1], a[2], Q.setFromAxisAngle(Yv, p[16]!).multiply(Q2.setFromAxisAngle(X, -p[17]!)).multiply(Q2.setFromAxisAngle(Zv, p[18]!)).multiply(Q2.setFromAxisAngle(X, -b))); this.fit = ONE; }
   }
   /** Put the wrist here, turned like this, and let the arm follow: shoulder, elbow and wrist make a triangle whose elbow hangs down and out, swung round as far as the wrist needs. `out` lifts the elbows sideways. `dt` 0 settles at once. */
   place(at: THREE.Vector3, q: THREE.Quaternion, dt: number, out = 0) {

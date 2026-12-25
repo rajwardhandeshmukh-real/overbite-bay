@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { paint, type Geo } from './geo.ts';
 import { air, GLSL_BUMP, GLSL_GLOW, U } from './mat.ts';
+import { RIPPLE } from './motion.ts';
 import { TX } from './textures.ts';
 /** Numbers from here up in the texture slot of a model mean one of these materials. */
 export const HARD = 32;
@@ -111,6 +112,8 @@ void peer(vec3 o, vec3 d, inout vec3 c){
  float top=uMag.x+uMag.z, R=uMag.w*.52, t=.0012; bool hit=false; vec2 n=vec2(0.); float idx=0.; vec3 q=o; for(int i=0;i<14;i++){ q=o+d*t; float k=clamp(floor((top-q.y)/uMag.w),0.,max(0.,uRounds-1.)); float sd=mod(k,2.)*2.-1.; vec2 m=vec2(sd*.0034,top-(k+.5)*uMag.w); float l=length(q.xy-m)-R; if(l<.0003&&uRounds>.5){ hit=true; n=normalize(q.xy-m); idx=k; break; } t+=max(l,.0005); if(t>.05) break; }
  gR=.3; float fr=q.z-uMag.y; vec3 smoke=c; if(hit&&abs(fr)<.024){ float cop=smoothstep(-.0075,-.0085,fr), rim=smoothstep(.0205,.0212,fr)*smoothstep(.0226,.0219,fr); c=mix(vec3(.80,.56,.22),vec3(.72,.36,.2),cop)*(1.-rim*.75)*.62; gM=1.; gR=.24; gN=normalize(vec3(n,cop*-.5)); } else { float fl=top-uRounds*uMag.w; c=q.y<fl&&q.y>fl-.007?vec3(.42,.1,.06):vec3(.012,.013,.016); gN=vec3(0.); gR=.8; /* the spring: nine turns of steel wire, squeezed into whatever room the rounds leave it */ float bot=uMag.x-uMag.z, pt=max(.0012,(fl-.007-bot)/9.); for(int j=0;j<2;j++){ float x0=j==0?-.0062:.0062, u=(x0-o.x)/(abs(d.x)<1e-4?1e-4:d.x); vec3 w=o+d*u; if(u>0.&&u<.06&&w.y<fl-.006&&w.y>bot&&abs(w.z-uMag.y)<.0165){ float v=(w.y-bot)/pt+(w.z-uMag.y)*(j==0?14.:-14.), a=(fract(v)-.5)*pt; if(abs(a)<.0007){ c=vec3(.5,.5,.48)*(j==0?1.:.7); gM=1.; gR=.28; gN=normalize(vec3(sign(-d.x),a/.0009,0.)); break; } } } } c=mix(c,smoke,.24); gK=1.; gKr=.09; }`;
 
+/** A number the way a shader wants it. */
+const n = (x: number) => x.toFixed(5);
 export type Hard = THREE.MeshPhysicalMaterial & { u: { uBend: { value: THREE.Vector4 }; uPart: { value: THREE.Matrix4[] }; uSoot: { value: THREE.Vector4[] }; uOil: { value: THREE.Vector4[] }; uMag: { value: THREE.Vector4 }; uRounds: { value: number }; uSag: { value: number } } };
 /** 1 when the picture is drawn with several samples per pixel, so that fine print can fade at its edges. */
 export const SOFT = { value: 1 };
@@ -128,7 +131,7 @@ attribute vec3 aT; attribute float aSway; varying vec3 vT,vWP,vObj,vRay; varying
  vec3 objectTangent=vec3(tangent.xyz);
 #endif`)
       .replace('#include <begin_vertex>', `vT=aT; vObj=position; vRay=position-(inverse(modelMatrix*pm)*vec4(cameraPosition,1.)).xyz; vec3 transformed=(pm*vec4(position,1.)).xyz;
-${o.bend ? `if(abs(aT.z-${FIN.line}.)<.5) transformed.y-=uSag*aT.y; { vec3 p=transformed; float L=uBend.z, z0=-L*.06, d=z0-p.z; if(d>0.){ float k=clamp(d/L,0.,1.), ay=uBend.y*k, ax=uBend.x*k; transformed=vec3(p.x*cos(ay)-d*sin(ay*.6),p.y*cos(ax)-d*sin(ax*.6),z0-d*cos(ay*.6)*cos(ax*.6)); } }` : ''}`)
+${o.bend ? `if(abs(aT.z-${FIN.line}.)<.5) transformed.y-=uSag*aT.y; { vec3 p=transformed; float L=uBend.z, z0=-L*.06, d=z0-p.z; if(d>0.){ float k=clamp(d/L,0.,1.), ay=uBend.y*k, ax=uBend.x*k; transformed=vec3(p.x*cos(ay)-d*sin(ay*.6),p.y*cos(ax)-d*sin(ax*.6),z0-d*cos(ay*.6)*cos(ax*.6)); if(uBend.w>=0.) transformed.y+=${n(RIPPLE.size)}*(.35+.65*k)*smoothstep(0.,1.,k*6.)*smoothstep(0.,1.,(uBend.w*${n(RIPPLE.speed)}-k)*5.)*exp(-uBend.w*${n(RIPPLE.die)})*sin(k*${n(RIPPLE.waves)}-uBend.w*${n(RIPPLE.turn)}); } }` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 ${o.fp ? 'gl_Position.z=(gl_Position.z+gl_Position.w)*.05-gl_Position.w;' : ''}`).replace('#include <fog_vertex>', '#include <fog_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>

@@ -18,7 +18,7 @@ export function plan(id: number, g: Works): Plan | null {
   const mag = WEAPONS[id]?.mag ?? 0, more = g.rounds < mag;
   if (id === W.staple) {
     if (!g.seated) return g.ready ? P('finish', .84, ['in', .46]) : P('finish', 1.3, ['in', .46], ['rack', .98]);
-    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 1.84, ['release', .22], ['out', .43], ['in', 1], ['rack', 1.5]);
+    if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 2.14, ['release', .38], ['out', .59], ['in', 1.16], ['rack', 1.78]); /* a look at the open slide first, and a slap under the magazine after it is in */
   }
   if (id === W.harpoon) {
     if (!g.seated) return g.ready ? P('finish', 1.1, ['in', .62]) : P('finish', 1.72, ['in', .62], ['close', 1.32]);

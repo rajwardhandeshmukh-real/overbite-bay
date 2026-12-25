@@ -1,7 +1,7 @@
 // Made by scripts/bake-grips.ts from the models themselves. Do not edit: change the models or the script and run it again.
 // Where the wrist is on each thing, how it is turned, and how far every joint is bent when it touches. A left hand is stored as its mirror image.
 import type { P3 } from './grasp.ts';
-export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
+export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat' | 'open'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
 /** Where the trigger finger goes, and the whole hand while it lies along the frame, rests on the trigger, squeezes it, and lets the magazine or the barrel go. `meet`: how far on its way to the catch the finger (0) or the thumb (4) first touches it. */
 export interface Target { item: number; at: P3; frame: number[]; on: number[]; pull: number[]; press?: { limb: 0 | 4; meet: number; pose: number[] } }
 export const GRIPS: Record<string, Grip> = {
@@ -18,6 +18,7 @@ export const GRIPS: Record<string, Grip> = {
   "3.Socket_LeftHand_Support": {"item":3,"side":-1,"mode":"wrap","at":[0.03765,-0.06959,-0.13324],"q":[-0.01457,0.08555,-0.70691,0.70196],"pose":[0.05,0.355,1.475,0.26,0.01,0.63,1.525,0.51,-0.03,0.555,1.475,0.435,-0.07,0.255,1.375,0.11,0.72,-0.12,1.1,0.02,0.16]},
   "3.Socket_LeftHand_Mag": {"item":3,"side":-1,"mode":"wrap","on":"mag","at":[0.03769,-0.08905,-0.13334],"q":[-0.0095,0.09058,-0.70698,0.70134],"pose":[0.05,0.33,1.5,0.11,0.01,0.63,1.525,0.46,-0.03,0.38,1.6,0.06,-0.07,0.33,1.35,0.06,0.36,-0.03,1.1,0.02,0.02]},
   "3.Socket_LeftHand_Rack": {"item":3,"side":-1,"mode":"pinch","on":"slide","at":[0.12877,0.16026,-0.18488],"q":[0.01946,0.28052,-0.29389,0.91354],"pose":[0.15,1.124,0.289,0.031,-0.007,1.235,0.532,0.202,-0.04,0.8,0.7,0.35,-0.1,0.95,0.75,0.35,0.052,0.99,0.75,0.078,0.036]},
+  "3.Socket_LeftHand_Tap": {"item":3,"side":-1,"mode":"open","on":"mag","at":[0.025,-0.1547,-0.14054],"q":[0.32381,-0.04711,0.9448,0.01674],"pose":[0.04,0.02,0.05,0.03,0,0.03,0.05,0.03,-0.03,0.04,0.05,0.03,-0.07,0.05,0.06,0.04,0.5,0.16,1,0.04,0.03]},
   "3.Socket_LeftHand_Slide": {"item":3,"side":-1,"mode":"wrap","on":"slide","at":[0.04463,0.14153,-0.03766],"q":[-0.04028,0.66105,0.04631,0.74783],"pose":[0.05,0.68,1,0.085,0.01,0.83,0.85,0.06,-0.03,0.53,1.15,0.11,-0.07,0.205,1.175,0.085,0.27,-0.12,1.1,0.23,1]},
   "4.Socket_RightHand_Primary": {"item":4,"side":1,"mode":"wrap","at":[0.05846,-0.04111,0.06142],"q":[-0.16188,0.12981,-0.68332,0.70002],"pose":[0.05,-0.4,0.05,0.055,-0.155,-0.095,0.1,1.35,-0.135,0.13,1.225,0.41,-0.115,0.18,0.5,0.96,0.81,-0.3,0.6,0.02,0.02]},
   "4.Socket_LeftHand_Support": {"item":4,"side":-1,"mode":"wrap","on":"pump","at":[0.03493,-0.09485,-0.24754],"q":[0.486,-0.03994,0.87286,0.01818],"pose":[-0.28,0.105,1.025,0.685,-0.26,0.305,0.775,0.11,-0.24,0.455,0.575,0.06,-0.22,0.655,1.075,0.06,0.81,0.33,1.1,0.02,0.09]},
@@ -25,6 +26,7 @@ export const GRIPS: Record<string, Grip> = {
   "5.Socket_RightHand_Primary": {"item":5,"side":1,"mode":"wrap","at":[0.0588,-0.04196,0.07152],"q":[-0.1485,0.13971,-0.62857,0.75056],"pose":[0.04,-0.42,0.165,0.1,0.01,-0.295,0.125,0.06,-0.03,0.03,0.975,0.835,-0.07,0.18,0.2,1.085,1.26,-0.03,1.1,0.02,0.02]},
   "5.Socket_LeftHand_Support": {"item":5,"side":-1,"mode":"wrap","at":[0.03943,-0.07662,-0.29367],"q":[0.50477,-0.19216,0.83761,0.08175],"pose":[-0.005,0.53,0.125,0.085,0.01,0.705,0.1,0.235,-0.03,0.805,0.125,0.135,-0.07,0.88,0.1,0.11,0.72,0.42,1.1,0.16,0.44]},
   "5.Socket_LeftHand_Mag": {"item":5,"side":-1,"mode":"wrap","on":"mag","at":[0.03072,-0.06338,-0.12642],"q":[0.37974,-0.06548,0.92264,0.01541],"pose":[0.05,0.455,0.3,0.11,0.01,0.155,1.3,0.06,-0.03,0.73,0.8,0.06,-0.07,1.28,0.1,0.11,0.27,0.33,0.6,0.02,0.02]},
+  "5.Socket_LeftHand_Tap": {"item":5,"side":-1,"mode":"open","on":"mag","at":[0.02572,-0.06024,-0.12533],"q":[0.41055,-0.03668,0.91106,-0.00815],"pose":[0.04,0.02,0.05,0.03,0,0.03,0.05,0.03,-0.03,0.04,0.05,0.03,-0.07,0.05,0.06,0.04,0.5,0.16,1,0.04,0.03]},
   "5.Socket_RightHand_Bolt": {"item":5,"side":1,"mode":"pinch","on":"slide","at":[0.14276,0.09791,0.02836],"q":[-0.07578,0.32373,-0.35842,0.87235],"pose":[0.294,1.11,0.475,0.581,-0.103,1.18,0.862,0.491,-0.04,0.8,0.7,0.35,-0.1,0.95,0.75,0.35,0.668,1.046,0.75,0.56,0.408]},
   "6.Socket_RightHand_Primary": {"item":6,"side":1,"mode":"wrap","at":[0.07286,-0.03066,0.03562],"q":[0.06125,0.06265,-0.71227,0.69642],"pose":[0.05,0.605,0.225,0.61,0.01,0.78,0.225,0.66,-0.03,0.755,0.25,0.56,-0.07,0.755,0.175,0.285,1.08,0.15,0.6,0.02,0.09]},
 };
