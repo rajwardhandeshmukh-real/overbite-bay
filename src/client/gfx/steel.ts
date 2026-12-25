@@ -2,7 +2,7 @@
 // Only hardware uses this. Islands, fish and people keep their soft painted look (mat.ts).
 import * as THREE from 'three';
 import { paint, type Geo } from './geo.ts';
-import { air, GLSL_BUMP, GLSL_GLOW, U } from './mat.ts';
+import { air, cold, GLSL_BUMP, GLSL_GLOW, U } from './mat.ts';
 import { RIPPLE } from './motion.ts';
 import { TX } from './textures.ts';
 /** Numbers from here up in the texture slot of a model mean one of these materials. */
@@ -161,7 +161,7 @@ ${bare ? '' : `material.clearcoat=gK; material.clearcoatRoughness=clamp(gKr+geom
  { vec3 H=normalize(up*.8+Ve); float d=dot(T,H); gl=pow(max(0.,1.-d*d),24.); reflectedLight.indirectSpecular+=uRim*gl*.34*length(gTh)*(gC*1.6+.1)*ao; } }
  /* many coats on the glass: it throws back magenta when you look straight at it and green when you look along it */ if(gF==${FIN.lens}){ float e=1.-clamp(dot(nonPerturbedNormal,Ve),0.,1.); /* dished: every spot of it looks at another part of the sky */ vec2 q=(vObj.xy-vec2(0.,.15))/.019; vec3 Rv=inverseTransformDirection(reflect(-Ve,normalize(nonPerturbedNormal+vec3(q*.42,0.))),viewMatrix), R2=inverseTransformDirection(reflect(-Ve,normalize(nonPerturbedNormal-vec3(q*.9,0.))),viewMatrix); float sky1=smoothstep(-.05,.5,Rv.y), sky2=smoothstep(.1,.35,R2.y)*smoothstep(.75,.45,R2.y), r=length(q); vec3 mag=vec3(.62,.05,.42), eme=vec3(.03,.6,.24); totalEmissiveRadiance+=uRim*(mag*sky1*(.10+.5*e)*smoothstep(1.05,.2,r)+eme*(sky2*.34+.16*smoothstep(.45,1.,r+e*.4))); clearcoatSpecularIndirect*=mix(mag,eme,smoothstep(.3,.9,r))*1.4+.12; reflectedLight.indirectSpecular*=.2; }
  `} float eg=1.-clamp(dot(normal,Ve),0.,1.); totalEmissiveRadiance+=(gC*.35+.03)*uRim*pow(eg,3.4)*ao; if(gF==${FIN.glow}) totalEmissiveRadiance+=vColor.rgb; if(gF==${FIN.line}) totalEmissiveRadiance+=vColor.rgb*.22; ${M?.light ?? ''} }`);
-    air(s);
+    air(s); if (!M) cold(s);
   }; return m;
 }
 let shared: Hard | null = null;
