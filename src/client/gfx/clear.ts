@@ -1,0 +1,41 @@
+// A hand on its way from one place to another goes round the thing it belongs to, not through it.
+// Each thing is kept as a coarse map: for every square centimetre seen from the side, how far it reaches to the left and to the right.
+import * as THREE from 'three';
+import { gear, PARTS, type Part } from './gear.ts';
+import { finger, PALM, type Pose } from './grasp.ts';
+import type { Place } from './choreo.ts';
+const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const D = .01, Y0 = -.16, NY = 40, F0 = -.42, NF = 146, AIR = .011, STEP = .004, FAR = .15;
+interface Map2 { part: number; x: Float32Array }
+const maps = new Map<string, Map2[]>(), P = new THREE.Vector3(), Q = new THREE.Vector3(), M = new THREE.Matrix4(), Mi = new THREE.Matrix4(), E = new THREE.Vector3();
+/** Parts that come off or fold away, and do not count as something in the way. */
+const LOOSE = new Set<number>((['round', 'cover', 'latch', 'trigger'] as Part[]).map(p => PARTS[p])), OWN = new Set<number>([PARTS.barrel, PARTS.mag]);
+function chart(item: number): Map2[] {
+  const key = String(item); let L = maps.get(key); if (L) return L; L = []; maps.set(key, L); const g = gear(item, 0).lo, p = g.getAttribute('position'), s = g.getAttribute('aSway'), of = new Map<number, Map2>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    const n = Math.floor(s.getX(i) + .001); if (LOOSE.has(n)) continue; const k = OWN.has(n) ? n : 0; let m = of.get(k); if (!m) { m = { part: k, x: new Float32Array(NY * NF * 2) }; for (let j = 0; j < m.x.length; j += 2) { m.x[j] = 9; m.x[j + 1] = -9; } of.set(k, m); L.push(m); }
+    a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); const N = Math.ceil(Math.max(a.distanceTo(b), a.distanceTo(c), b.distanceTo(c)) / .006) || 1;
+    for (let u = 0; u <= N; u++) for (let v = 0; v <= N - u; v++) { const w = N - u - v, x = (a.x * u + b.x * v + c.x * w) / N, y = (a.y * u + b.y * v + c.y * w) / N, f = -(a.z * u + b.z * v + c.z * w) / N, iy = Math.floor((y - Y0) / D), jf = Math.floor((f - F0) / D); if (iy < 0 || jf < 0 || iy >= NY || jf >= NF) continue; const o = (jf * NY + iy) * 2; if (x < m.x[o]!) m.x[o] = x; if (x > m.x[o + 1]!) m.x[o + 1] = x; }
+  } return L;
+}
+const taken = (m: Map2, p: THREE.Vector3): boolean => { const iy = Math.floor((p.y - Y0) / D), jf = Math.floor((-p.z - F0) / D); if (iy < 0 || jf < 0 || iy >= NY || jf >= NF) return false; const o = (jf * NY + iy) * 2; return p.x > m.x[o]! - AIR && p.x < m.x[o + 1]! + AIR; };
+const dots: Float32Array = new Float32Array(3 * 40);
+/** How far a hand here must move this way until no part of it is in the thing. All in the space of the thing. */
+export function escape(item: number, parts: readonly THREE.Matrix4[], at: THREE.Vector3, q: THREE.Quaternion, pose: Pose, left: boolean, dir: THREE.Vector3, held = false): number {
+  let n = 0; const e = left ? -1 : 1, put = (x: number, y: number, z: number) => { P.set(x * e, y, z).applyQuaternion(q).add(at); dots[n++] = P.x; dots[n++] = P.y; dots[n++] = P.z; }; for (let f = 0; f < 5; f++) for (const c of finger(f, pose)) { put((c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2); put(c.b[0], c.b[1], c.b[2]); } for (const c of PALM.slice(0, 5)) put((c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, (c.a[2] + c.b[2]) / 2);
+  let far = 0; for (const m of chart(item)) { if (m.part === PARTS.mag && held || m.part && Math.abs(parts[m.part]!.determinant()) < 1e-6) continue; /* it is in the hand, or gone */ if (m.part) Mi.copy(parts[m.part]!).invert(); E.copy(dir); if (m.part) E.transformDirection(Mi); for (let i = 0; i < n; i += 3) { Q.set(dots[i]!, dots[i + 1]!, dots[i + 2]!); if (m.part) Q.applyMatrix4(Mi); for (let s = FAR; s >= far; s -= STEP) { P.copy(Q).addScaledVector(E, s); if (taken(m, P)) { far = Math.min(FAR, s + STEP); break; } } } } return far;
+}
+const FREE = (p: Place, item: number) => p === 'away' || item === 4 && p === 'mag';
+/** 0 at a place where the hand is meant to touch, 1 on the way. */
+export function between01(a: Place, b: Place, u: number, item: number): number { if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * 1.6 : u), FREE(b, item) ? 0 : near(1 - u)); }
+/** Which way out: from under a gun downwards, otherwise to the hand's own side. */
+export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
+/** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */
+export class Dodge {
+  private at = new THREE.Vector3(); private want = new THREE.Vector3(); private dir = new THREE.Vector3(); private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion();
+  /** `hold`: where the thing is. Moves `h` out of it. `w` is how much this matters now. */
+  run(dt: number, item: number, parts: readonly THREE.Matrix4[], hold: THREE.Matrix4, h: { p: THREE.Vector3; q: THREE.Quaternion; pose: Pose }, a: Place, b: Place, u: number, left: boolean, w: number, held = false): void {
+    const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
+    const more = this.want.lengthSq() > this.at.lengthSq(); this.at.lerp(this.want, dt > 0 ? 1 - Math.exp(-dt * (more ? 140 : 16)) : 1); if (k < 1e-3 || this.at.lengthSq() < 1e-7) return; /* exactly there on arrival, however late the rest is */ h.p.add(this.p.copy(this.at).multiplyScalar(1 - (1 - k) ** 2).applyQuaternion(this.r.setFromRotationMatrix(hold)));
+  }
+}
