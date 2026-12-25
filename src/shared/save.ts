@@ -1,10 +1,10 @@
 // What is kept between sessions. Every field is checked when loaded; anything odd falls back to a safe value.
 import { HATS, ISLES, LURES, QUESTS, RODS, SHIRTS, SKINS, SPECIES, TIES, UPG_MAX, WEAPONS } from './content.ts';
 import { cleanName, type Look } from '../net/protocol.ts';
-import { AWARDS, TALLY, type Tally } from './awards.ts';
+import { AWARDS, TALLY, type Tally } from './awards.ts'; import { fullOf } from './reload.ts';
 export interface GuideEntry { c: number; g: number; best: number }
 export interface RunSave { coins: number; isle: number; open: number; quest: number; step: number; count: number; rods: boolean[]; lures: boolean[]; weapons: boolean[]; levels: number[]; dentures: number[]; beaten: number[]; earned: number; /** Work done towards a job nobody has given you yet: which one, and how much. */ early: { q: number; n: number }; /** All the rounds the host carries for each gun, in it and in the bag. */ rounds: number[] }
-const ALL = WEAPONS.map(w => w.mag + w.bag);
+const ALL = WEAPONS.map(w => w.mag + w.bag), MOST = WEAPONS.map((w, i) => fullOf(i) + w.bag); /* one more fits in a gun with a chamber */
 export interface SaveData { v: 2; look: Look; token: string; run: RunSave | null; guide: GuideEntry[]; gear: { rod: number; lure: number }; tricks: number; wins: number; hints: string[]; awards: string[]; tally: Tally }
 export const newRun = (): RunSave => ({ coins: 0, isle: 0, open: 1, quest: 0, step: 0, count: 0, rods: RODS.map(r => r.price === 0), lures: LURES.map(r => r.price === 0), weapons: WEAPONS.map(w => w.price === 0), levels: WEAPONS.map(() => 0), dentures: ISLES.map(() => 0), beaten: ISLES.map(() => 0), earned: 0, early: { q: -1, n: 0 }, rounds: [...ALL] });
 export const newLook = (): Look => ({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 });
@@ -17,7 +17,7 @@ const ints = (v: unknown, n: number, hi: number) => Array.from({ length: n }, (_
 const O = (v: unknown): Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
 export function cleanRun(v: unknown): RunSave | null {
   if (v === null || typeof v !== 'object') return null; const r = O(v), n = newRun(), open = I(r.open, 1, ISLES.length, 1);
-  return { coins: I(r.coins, 0, 1e8, 0), isle: I(r.isle, 0, open - 1, 0), open, quest: I(r.quest, 0, QUESTS.length, 0), step: I(r.step, 0, 2, 0), count: I(r.count, 0, 1e7, 0), rods: flags(r.rods, n.rods), lures: flags(r.lures, n.lures), weapons: flags(r.weapons, n.weapons), levels: ints(r.levels, WEAPONS.length, UPG_MAX), dentures: ints(r.dentures, ISLES.length, 255), beaten: ints(r.beaten, ISLES.length, 1e6), earned: I(r.earned, 0, 1e9, 0), early: { q: I(O(r.early).q, -1, QUESTS.length, -1), n: I(O(r.early).n, 0, 1e7, 0) }, rounds: ALL.map((n, i) => I(Array.isArray(r.rounds) ? r.rounds[i] : n, 0, n, n)) };
+  return { coins: I(r.coins, 0, 1e8, 0), isle: I(r.isle, 0, open - 1, 0), open, quest: I(r.quest, 0, QUESTS.length, 0), step: I(r.step, 0, 2, 0), count: I(r.count, 0, 1e7, 0), rods: flags(r.rods, n.rods), lures: flags(r.lures, n.lures), weapons: flags(r.weapons, n.weapons), levels: ints(r.levels, WEAPONS.length, UPG_MAX), dentures: ints(r.dentures, ISLES.length, 255), beaten: ints(r.beaten, ISLES.length, 1e6), earned: I(r.earned, 0, 1e9, 0), early: { q: I(O(r.early).q, -1, QUESTS.length, -1), n: I(O(r.early).n, 0, 1e7, 0) }, rounds: ALL.map((n, i) => I(Array.isArray(r.rounds) ? r.rounds[i] : n, 0, MOST[i]!, n)) };
 }
 export function cleanLook(v: unknown): Look { const l = O(v); return { name: l.name ? cleanName(l.name) : '', skin: I(l.skin, 0, SKINS.length - 1, 0), shirt: I(l.shirt, 0, SHIRTS.length - 1, 0), tie: I(l.tie, 0, TIES.length - 1, 0), hat: I(l.hat, 0, HATS.length - 1, 0) }; }
 export function cleanSave(v: unknown, token: string): SaveData {

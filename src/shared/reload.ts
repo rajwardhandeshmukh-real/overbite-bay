@@ -46,6 +46,8 @@ export class ReloadClock {
 export function going(id: number, t: number, from: Works): Going | null { const p = t > 0 ? plan(id, from) : null; return p ? { id, t, plan: p, u: Math.min(1, t / p.end), from } : null; }
 /** How many a fresh magazine holds, for a reload that began like this. */
 export const coming = (id: number, from: Works) => Math.min(WEAPONS[id]!.mag, (from.spare ?? Infinity) + (from.seated ? from.rounds - (from.ready ? 1 : 0) : 0));
+/** How many rounds are to be seen in the magazine: the old one keeps what was in it until it is out of the picture, a fresh one already has what it will bring. */
+export const inMag = (id: number, now: Works, from?: Works, fresh = false) => { if (fresh && from) return coming(id, from); const g = from?.seated && !now.seated ? from : now; return g.rounds - (g.ready ? 1 : 0); };
 /** One step happens. What goes into the gun comes out of the bag, and what was left in the old magazine goes back into it. */
 export function turn(id: number, g: Works, ev: BeatName): void {
   const mag = WEAPONS[id]!.mag, take = (n: number) => { const k = Math.min(n, g.spare ?? Infinity); g.rounds += k; if (g.spare !== undefined) g.spare -= k; };

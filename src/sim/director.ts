@@ -8,6 +8,7 @@ import type { Meta, Phase, Ware } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
 import type { Ent, Player, World } from './world.ts';
 import { packReels, spinEnd, SPIN_COST, spinResult } from '../shared/slots.ts';
+import { fullOf } from '../shared/reload.ts';
 /** After a job is paid, when there is another one on the same island. What to do comes first. */
 const MORE = ['Talk to me again for the next job. There is always a next job.', 'Talk to me again when you have your breath back. There is more.', 'Talk to me again. The next one is worse, but it pays.'];
 
@@ -64,9 +65,9 @@ export class Director {
 
   // ------------------------------------------------------------ shop and travel
   /** The player this save belongs to finds the guns and the bag as they were left. */
-  moveIn(p: Player) { this.host = p; WEAPONS.forEach((g, i) => { if (!g.mag) return; const n = this.run.rounds[i]!; p.ammo[i] = Math.min(g.mag, n); p.spare[i] = n - p.ammo[i]!; p.ready[i] = !g.box || p.ammo[i]! > 0; }); }
+  moveIn(p: Player) { this.host = p; WEAPONS.forEach((g, i) => { if (!g.mag) return; const n = this.run.rounds[i]!; p.spare[i] = Math.min(g.bag, Math.max(0, n - g.mag)); p.ammo[i] = n - p.spare[i]!; /* first a full magazine, then the bag, and what is left over goes into the chamber */ p.ready[i] = !g.box || p.ammo[i]! > 0; }); }
   private host: Player | null = null;
-  private kept(): RunSave { const p = this.host; if (p) this.run.rounds = WEAPONS.map((g, i) => Math.min(g.mag + g.bag, p.ammo[i]! + p.spare[i]!)); return structuredClone(this.run); }
+  private kept(): RunSave { const p = this.host; if (p) this.run.rounds = WEAPONS.map((g, i) => Math.min(fullOf(i) + g.bag, p.ammo[i]! + p.spare[i]!)); return structuredClone(this.run); }
   buy(p: Player, kind: Ware, id: number, lvl = this.run.levels[id]) {
     const R = this.run; if (kind === 'ammo') { const o = ammoOffer(id, p.spare[id] ?? 0, lvl === 1); if (!R.weapons[id] || !o.n || R.coins < o.price) return; R.coins -= o.price; p.spare[id]! += o.n; this.dirty = true; this.saveT = .5; this.w.fx(FX.buy, p.mv.x, p.mv.y + 1.4, p.mv.z, p.id); return; }
     let price = 0; if (kind === 'rod') { const r = RODS[id]; if (!r || R.rods[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'lure') { const r = LURES[id]; if (!r || R.lures[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'weapon') { const r = WEAPONS[id]; if (!r || R.weapons[id] || r.isle > R.isle) return; price = r.price; } else { if (!WEAPONS[id] || !R.weapons[id] || R.levels[id]! >= UPG_MAX || R.levels[id]! > R.isle || lvl !== R.levels[id]) return; /* someone else just bought this one */ price = upgPrice(id, R.levels[id]!); }
