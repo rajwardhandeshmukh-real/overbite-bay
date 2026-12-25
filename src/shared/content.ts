@@ -1,5 +1,5 @@
 // Every name, number and line of dialogue in the game. Plain data, shared by host and clients.
-export const GAME = 'Overbite Bay', GAME_VERSION = '2.6.0', PROTOCOL = 27;
+export const GAME = 'Overbite Bay', GAME_VERSION = '2.7.0', PROTOCOL = 28;
 export const MAX_PLAYERS = 4, TICK = 60, DT = 1 / TICK, GRAV = 18, SEA = 0;
 
 export const BT = { jump: 1, sprint: 2, grab: 4, use: 8, aim: 16, emote: 32, reload: 64 } as const;
@@ -55,16 +55,17 @@ export const LURES: readonly Lure[] = [
   { name: 'Shiny Promise', price: 240, rare: 2.2, gild: 1.3, wait: .75, isle: 0, c: '#5fd0c4', blurb: 'Bigger fish come sooner. It is the promotion you were told about.' },
   { name: 'Gold Floss', price: 1900, rare: 2.6, gild: 4, wait: .7, isle: 1, c: '#ffcf4a', blurb: 'Four times the gold-toothed fish. Flossing was never the point.' },
 ];
+/** The names are those of the office tools these once were. What they are now is in WEAPONS. */
 export const W = { case: 0, flare: 1, staple: 2, shred: 3, harpoon: 4, fizz: 5 } as const;
 export interface Weapon { name: string; price: number; isle: number; dmg: number; rate: number; mag: number; reload: number; range: number; kick: number; auto: boolean; blurb: string; how: string; /** Spare rounds: the most a bag holds, how many come in a box (0: the shop has none), what a box costs, and what it says on it. */ bag: number; box: number; cost: number; round: string; pack: string }
 /** rate = seconds between shots. mag 0 = never reloads. */
 export const WEAPONS: readonly Weapon[] = [
-  { name: 'Briefcase', price: 0, isle: 0, dmg: 20, rate: .42, mag: 0, reload: 0, range: 2.3, kick: 7, auto: true, blurb: 'Leather, brass corners, and a sandwich from the last adjuster.', how: 'Swing it at anything with teeth. Hold aim first, then swing, for a home run.', bag: 0, box: 0, cost: 0, round: '', pack: '' },
-  { name: 'Flare Pistol', price: 60, isle: 0, dmg: 26, rate: .5, mag: 4, reload: 1.3, range: 90, kick: 5, auto: false, blurb: 'For emergencies only. Look around. It counts.', how: 'Sets fish on fire. Flares drop as they fly, so aim high.', bag: 48, box: 12, cost: 6, round: 'Flares', pack: 'Twelve small sunsets. Keep away from hair, paper and opinions.' },
-  { name: 'Staple Gun', price: 220, isle: 0, dmg: 8, rate: .085, mag: 36, reload: 1.5, range: 60, kick: 1.1, auto: true, blurb: 'Attaches regret to fish at 700 rounds a minute.', how: 'Hold to spray. Short bursts keep it steady.', bag: 360, box: 72, cost: 14, round: 'Staples', pack: 'Seventy-two to a box. The office thinks you have a lot of paper.' },
-  { name: 'Paper Shredder', price: 700, isle: 1, dmg: 13, rate: .85, mag: 5, reload: 1.9, range: 26, kick: 13, auto: false, blurb: 'Loaded with last year\'s accounts. The auditors may help themselves.', how: 'Nine pieces a blast. Point it at the floor to jump higher.', bag: 50, box: 10, cost: 40, round: 'Shredder shells', pack: 'Ten shells of last year, tightly packed. It reads better this way.' },
-  { name: 'Harpoon Rifle', price: 2200, isle: 1, dmg: 150, rate: 1.25, mag: 3, reload: 2.3, range: 200, kick: 14, auto: false, blurb: 'One fish, one hole, one very long report.', how: 'Aim to use the scope. Bonus for hitting without it.', bag: 24, box: 6, cost: 90, round: 'Harpoons', pack: 'Six very long points. The fish will not be raising any.' },
-  { name: 'Fizz Bomb', price: 90, isle: 0, dmg: 95, rate: .7, mag: 3, reload: 9, range: 0, kick: 16, auto: false, blurb: 'A mint in a bottle of cola. Banned from the office after the birthday.', how: 'Hold to throw further. Goes off under water too. Refills by itself.', bag: 0, box: 0, cost: 0, round: '', pack: '' },
+  { name: 'Machete', price: 0, isle: 0, dmg: 20, rate: .42, mag: 0, reload: 0, range: 2.3, kick: 7, auto: true, blurb: 'Eighteen inches of steel, issued for cutting red tape.', how: 'Swing it at anything with teeth. Hold aim first, then swing, for a home run.', bag: 0, box: 0, cost: 0, round: '', pack: '' },
+  { name: 'Flare Pistol', price: 60, isle: 0, dmg: 55, rate: .5, mag: 1, reload: 1.74, range: 90, kick: 6, auto: false, blurb: 'For emergencies only. Look around. It counts.', how: 'One shot, then it is loaded again. Sets fish on fire. Flares drop as they fly, so aim high.', bag: 24, box: 6, cost: 6, round: 'Flares', pack: 'Six small sunsets. Keep away from hair, paper and opinions.' },
+  { name: 'Submachine Gun', price: 220, isle: 0, dmg: 9, rate: .085, mag: 30, reload: 1.36, range: 60, kick: 1.1, auto: true, blurb: 'The office calls it the Stapler. It attaches regret to fish at 700 rounds a minute.', how: 'Hold to spray. Short bursts keep it steady.', bag: 300, box: 60, cost: 12, round: '9 mm rounds', pack: 'Sixty to a box. Filed under stationery.' },
+  { name: 'Pump Shotgun', price: 700, isle: 1, dmg: 13, rate: .85, mag: 5, reload: 2.94, range: 26, kick: 13, auto: false, blurb: 'Known in accounting as the Shredder. The auditors may help themselves.', how: 'Nine pellets a shell. Point it at the floor to jump higher.', bag: 50, box: 10, cost: 40, round: '12-gauge shells', pack: 'Ten shells. Each one is a very short meeting.' },
+  { name: 'Hunting Rifle', price: 2200, isle: 1, dmg: 150, rate: 1.25, mag: 3, reload: 2.62, range: 200, kick: 14, auto: false, blurb: 'One fish, one hole, one very long report.', how: 'Aim to use the scope. Bonus for hitting without it.', bag: 24, box: 6, cost: 90, round: 'Rifle rounds', pack: 'Six very final words.' },
+  { name: 'Grenade', price: 90, isle: 0, dmg: 95, rate: .7, mag: 3, reload: 9, range: 0, kick: 16, auto: false, blurb: 'The pineapple from the fruit basket. Nobody signed the card.', how: 'Hold to pull the pin and throw further. Goes off under water too. Refills by itself.', bag: 0, box: 0, cost: 0, round: '', pack: '' },
 ];
 /** What the shop hands over for a bag with this many in it: one box, or all that still fits. You pay for what you get. */
 export const ammoOffer = (id: number, spare: number, full: boolean): { n: number; price: number } => { const g = WEAPONS[id], room = g?.box ? Math.max(0, g.bag - spare) : 0, n = full ? room : Math.min(g?.box ?? 0, room); return { n, price: n ? Math.ceil(n * g!.cost / g!.box) : 0 }; };

@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 await import('./lib/drawn.ts');
 const THREE = await import('three'), M = await import('../src/client/gfx/motion.ts') as any, { INSPECT, Sway } = M, { Hands } = await import('../src/client/gfx/hands.ts'), { lookWear } = await import('../src/client/gfx/people.ts'), { RODS } = await import('../src/shared/content.ts'), { PARTS } = await import('../src/client/gfx/gear.ts') as any;
-const still = { ph: 0, pace: 0, ground: true, vy: 0, turn: 0, tilt: 0, side: 0, steady: 0 }, NAMES = ['rod', 'case', 'flare pistol', 'staple gun', 'shredder', 'harpoon rifle', 'fizz bomb'];
+const still = { ph: 0, pace: 0, ground: true, vy: 0, turn: 0, tilt: 0, side: 0, steady: 0 }, NAMES = ['rod', 'machete', 'flare pistol', 'submachine gun', 'pump shotgun', 'hunting rifle', 'grenade'];
 /** Snap the view round hard, stop dead, and watch the thing in your hands. */
 const snap = (item: number, rod = 0, fps = 120) => { const s = new Sway(); s.hold(item, rod); const at: { t: number; ry: number; x: number; rz: number }[] = []; for (let i = 0; i < fps * 1.7; i++) { s.update(1 / fps, { ...still, turn: i < fps * .15 ? 12 : 0 }); at.push({ t: i / fps, ry: s.out.ry, x: s.out.x, rz: s.out.rz }); } const low = at.reduce((a, b) => b.ry < a.ry ? b : a), over = Math.max(...at.filter(a => a.t > low.t).map(a => a.ry)); let calm = 0; for (const a of at) if (Math.abs(a.ry) > .012) calm = a.t; const side = at.reduce((a, b) => Math.abs(b.x) > Math.abs(a.x) ? b : a); return { lag: low.t, far: -low.ry, over: over / -low.ry, calm, end: Math.max(Math.abs(at[at.length - 1]!.ry), Math.abs(at[at.length - 1]!.rz)), side: side.t }; };
 

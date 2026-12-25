@@ -1,6 +1,6 @@
 // What a held thing does because its owner moves: walking, turning, jumping, shooting and showing it off. No window needed.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { closeUp, eight, Gait, INSPECT, Inspect, KICKS, OneTwo, palms, Spring, Sway, toLever, type Moving } from '../src/client/gfx/motion.ts'; import { ACTIONS, cleanSettings, DEFAULT_KEYS, defaults, inspectKey } from '../src/client/settings.ts'; import { SPECIES } from '../src/shared/content.ts';
+import { closeUp, eight, Gait, INSPECT, Inspect, KICKS, palms, Spring, Sway, toLever, type Moving } from '../src/client/gfx/motion.ts'; import { ACTIONS, cleanSettings, DEFAULT_KEYS, defaults, inspectKey } from '../src/client/settings.ts'; import { SPECIES } from '../src/shared/content.ts';
 const still: Moving = { ph: 0, pace: 0, ground: true, vy: 0, turn: 0, tilt: 0, side: 0, steady: 0 };
 const run = (s: Sway, m: Partial<Moving>, sec: number, fps = 60, each: (t: number) => void = () => {}) => { for (let i = 0; i < Math.round(sec * fps); i++) { s.update(1 / fps, { ...still, ...m }); each(i / fps); } return { ...s.out }; };
 const lone = (s: Sway) => Math.max(...Object.values(s.out).map(Math.abs));
@@ -58,7 +58,6 @@ test('looking something over, the left hand is on the left and the right hand on
 test('every fish, however big, rests in the hands that hold it up', () => {
   for (const s of SPECIES) for (const size of [.8, 1, 1.6]) { const len = s.len * size, r = s.r * size, N = closeUp(true, len, r), P = palms(true, N, { x: 0, y: -.07 * N.d, z: -N.d }, { x: 1, y: 0, z: 0 }); for (const p of P) { assert.ok(Math.abs(p[2] + N.d) < .02, `${s.name} floats ${(N.d + p[2]).toFixed(2)} m beyond the hands`); assert.ok(Math.abs(p[1] - (-.07 * N.d - N.r)) < .05, `${s.name} hangs above the hands`); } assert.ok(N.k <= 1 && N.k > .1); assert.ok(Math.abs(N.len / N.d - Math.min(len / (.34 + Math.max(len, r * 2.7) * .6), 9)) < .01, 'and looks no smaller for it'); }
 });
-test('the one-two: a second quick swing is a left jab, a slow one is not', () => { const J = new OneTwo(); assert.equal(J.swing(0), false); assert.equal(J.swing(.6), true); assert.equal(J.swing(1.2), false); assert.equal(J.swing(5), false); assert.equal(J.swing(5.5), true); });
 test('the free hand goes to the lever, follows it down and lets go', () => {
   const up: [number, number, number] = [-.6, .3, -1.6], down: [number, number, number] = [-.6, -.2, -1.2]; const a = toLever(.12, up), b = toLever(.34, down), c = toLever(.62, up), dir = (p: readonly number[]) => [p[0]! / -p[2]!, p[1]! / -p[2]!]; assert.ok(Math.hypot(...a) <= .8, 'no longer than an arm'); for (const [h, l] of [[a, up], [b, down]] as const) { const [x, y] = dir(h), [u, v] = dir(l); assert.ok(Math.hypot(x! - u!, y! - v!) < .06, `on the ball, not beside it: ${h}`); } assert.ok(c[1] < -.45, 'and back out of the picture');
 });

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { paint, type Geo } from './geo.ts';
 import { air, cold, GLSL_BUMP, GLSL_GLOW, U } from './mat.ts';
+import { engrave, ETCH, type Mark } from './marks.ts';
 import { RIPPLE } from './motion.ts';
 import { lookAround } from './probe.ts';
 import { striped } from './rays.ts';
@@ -10,15 +11,9 @@ import { TX } from './textures.ts';
 /** Numbers from here up in the texture slot of a model mean one of these materials. */
 export const HARD = 32;
 export const FIN = { paint: 32, blued: 33, brushed: 34, lathed: 35, polished: 36, anod: 37, poly: 38, stip: 39, knurl: 40, wood: 41, checker: 42, cork: 43, carbon: 44, wrap: 45, brass: 46, rubber: 47, leather: 48, paper: 49, lens: 50, smoke: 51, etch: 52, glow: 53, line: 54, ceramic: 55, rope: 56, bark: 57, bore: 58, glass: 59, stitch: 60, swirl: 61, rifle: 62, hex: 63 } as const;
-/** Engraving and printing, all on one sheet. Each entry: x, y, width, height in pixels of a 1024 by 512 sheet. */
-export const ETCH = { staple: [0, 0, 640, 56], serial: [0, 60, 420, 40], flare: [0, 104, 560, 48], shred: [0, 156, 560, 72], warn: [0, 232, 420, 84], harpoon: [0, 320, 700, 56], cal: [430, 60, 260, 40], initials: [720, 0, 240, 150], reel: [580, 160, 380, 60], rod: [0, 380, 900, 52], label: [0, 436, 560, 76], safe: [700, 230, 110, 60], dots: [830, 230, 110, 60], arrow: [720, 300, 200, 60], serialFlare: [430, 236, 260, 40], serialShred: [570, 436, 420, 38], serialHarpoon: [570, 474, 420, 38] } as const;
-export type Mark = keyof typeof ETCH;
+export { ETCH, type Mark } from './marks.ts';
 let sheet: THREE.Texture | null = null;
-function etched(): THREE.Texture {
-  return sheet ??= (() => { const t = paint(1024, 512, c => { c.fillStyle = '#000'; c.fillRect(0, 0, 1024, 512); c.fillStyle = '#fff'; c.strokeStyle = '#fff'; c.textBaseline = 'middle'; const say = (m: Mark, s: string, f: string, sp = '0px') => { const [x, y, w, h] = ETCH[m]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.font = f; (c as unknown as { letterSpacing: string }).letterSpacing = sp; const k = Math.min(1, (w - 12) / Math.max(1, c.measureText(s).width || 1)); c.translate(x + 6, y + h / 2); c.scale(k, 1); c.fillText(s, 0, 2); c.restore(); };
-    say('staple', 'OVERBITE BAY OFFICE SUPPLY CO.   MOD. 9 FASTENER', '900 35px Arial', '2px'); say('serial', 'SER. No. 0041-877-B', '700 31px "Courier New"'); say('serialFlare', 'No. 26-1174', '700 31px "Courier New"'); say('serialShred', 'S/N 5000-03318-K', '700 31px "Courier New"'); say('serialHarpoon', 'SER. No. LW-000060', '700 31px "Courier New"'); say('cal', 'CAL. 24/6', '900 30px Arial', '2px'); say('flare', 'SIGNAL PISTOL  26.5 mm  MK II', '700 38px Georgia', '1px'); say('shred', 'CROSS-CUT 5000', '900 56px Arial', '3px'); say('harpoon', 'The Last Word   .60 HARPOON   Overbite Bay Arms', 'italic 700 36px Georgia'); say('initials', 'O.B.', '700 110px Georgia', '6px'); say('reel', 'QUIET QUITTER 3000', 'italic 900 34px Arial'); say('rod', 'OVERBITE BAY TACKLE   7\' 2"   MEDIUM HEAVY   12-20 lb', 'italic 700 34px Georgia', '1px'); say('label', 'FIZZ BOMB', '900 64px Georgia', '4px'); say('safe', 'F  S', '900 40px Arial'); say('arrow', '\u25c4 OPEN', '900 38px Arial');
-    { const [x, y, w, h] = ETCH.warn; for (let i = -2; i < 12; i++) { c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.beginPath(); c.moveTo(x + i * 44, y + h); c.lineTo(x + i * 44 + 22, y + h); c.lineTo(x + i * 44 + 22 + h, y); c.lineTo(x + i * 44 + h, y); c.fill(); c.restore(); } } { const [x, y] = ETCH.dots; for (const i of [0, 1, 2]) { c.beginPath(); c.arc(x + 20 + i * 34, y + 30, 11, 0, 7); c.fill(); } } }); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; })();
-}
+const etched = (): THREE.Texture => sheet ??= (() => { const t = paint(1024, 512, engrave); t.colorSpace = THREE.NoColorSpace; t.anisotropy = 8; return t; })();
 /** A mark cut or printed on a flat place, `w` metres wide, facing +z of its own frame. */
 export function mark(g: Geo, m: Mark, w: number, color: Parameters<Geo['add']>[1], t: Parameters<Geo['add']>[2]) { const [x, y, a, b] = ETCH[m], h = w * b / a / 2, W = w / 2, u0 = x / 1024, u1 = (x + a) / 1024, v1 = 1 - y / 512, v0 = 1 - (y + b) / 512; g.tex(FIN.etch); g.add({ p: [-W, -h, 0, W, -h, 0, W, h, 0, -W, -h, 0, W, h, 0, -W, h, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1] }, color, t); return g; }
 

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { gear, PARTS, type Part } from './gear.ts';
 import { finger, PALM, type Pose } from './grasp.ts';
-import type { Place } from './choreo.ts';
+import type { Place } from './play/kind.ts';
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const D = .01, Y0 = -.16, NY = 40, F0 = -.42, NF = 146, AIR = .011, STEP = .004, FAR = .15;
 interface Map2 { part: number; x: Float32Array }

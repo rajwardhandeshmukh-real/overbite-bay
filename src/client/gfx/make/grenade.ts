@@ -1,0 +1,9 @@
+// PLACEHOLDER: still the old thing of version 2.6. To be replaced by a model after the real one.
+import { exact, plain } from '../geo.ts';
+import { FIN } from '../steel.ts';
+import { RX, RY, kit, model, wrapped, type Model } from './tools.ts';
+export function grenade(): Model {
+  const g = kit(), COLA = exact('#2a0f08'), GLASS = exact('#9fb9ac'), a = COLA(), b = GLASS(); g.tex(FIN.glass).lathe([[0, -.152], [.03, -.152], [.049, -.158], [.0545, -.146], [.052, -.12], [.0495, -.085], [.052, -.05], [.0555, -.01], [.0545, .035], [.045, .07], [.03, .098], [.0225, .118], [.0205, .136], [0, .136]], 30, (_x, y) => y > .062 ? b : a, {}); g.tex(FIN.paper); g.turn([[.0555, -.034], [.0562, -.034], [.0562, .024], [.0555, .024], [.0555, -.034]], 30, exact('#e7d9b0'), {}, 0); g.tex(FIN.paint); for (const y of [-.031, .021]) g.turn([[.0556, y - .003], [.0566, y - .003], [.0566, y + .003], [.0556, y + .003], [.0556, y - .003]], 30, exact('#a3231a'), {}, .0003); for (const s of [0, Math.PI]) { g.push({ ry: s }); wrapped(g, 'label', .0567, .098, exact('#8f1d15'), [0, -.004, 0], false); g.pop(); }
+  g.tex(FIN.paint).plate(Array.from({ length: plain() ? 12 : 42 }, (_, k): [number, number] => { const q = k / (plain() ? 12 : 42) * 6.283, r = k % 2 ? .0252 : .0232; return [Math.cos(q) * r, Math.sin(q) * r]; }), .0085, exact('#a3231a'), { y: .139, rx: RX }, .0014); g.tex(FIN.ceramic).turn([[0, 0], [.0165, 0], [.0195, .004], [.0195, .008], [.0165, .012], [0, .012]], 22, exact('#cfeee0'), { y: .1445 }, .0008); g.tex(FIN.rope).torus(.0225, .0024, exact('#c7ae7d'), { y: .122, rx: RY }, undefined, 18).tube([[.018, .124, .012, .0022], [.021, .146, .01, .0022], [.006, .16, .004, .0022], [-.014, .15, -.012, .0022], [-.02, .124, -.012, .0022]], 7, exact('#c7ae7d'));
+  return model(g, { muzzle: [0, .1, 0], len: .2 });
+}
