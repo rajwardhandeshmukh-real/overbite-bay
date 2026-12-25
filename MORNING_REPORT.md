@@ -24,7 +24,7 @@ Version 2.4.0 is finished and runs on this Mac, alone and online. The Windows ve
 - **There is no crouching in this game,** so footsteps get quieter when you walk slowly or aim. Metal floors sound like rock, and you do not hear other players' footsteps.
 - **Still not *How to Fish* itself.** The features are from your brief; the art, names and sounds are this game's own.
 
-**Everyone needs 2.4.0.** Send your friend the new file.
+**Everyone needs 2.4.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.3.0
 | You asked for | Now |
@@ -39,8 +39,6 @@ Version 2.4.0 is finished and runs on this Mac, alone and online. The Windows ve
 **Not copied.** Your brief says to replicate *How to Fish* exactly. I built the features you listed, but with this game's own art, names, sounds and slot machine.
 
 **A few things work differently from the brief.** "Longshot" starts at 30 m, because the islands are too small for 50 to 100 m. The close weapon is the briefcase, not a knife or brass knuckles. Soft shading in corners (SSAO) is only on with High quality, because it is the heaviest effect and slower laptops need the room.
-
-**Everyone needs 2.3.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.2.0
 | You said | Now |
@@ -101,9 +99,11 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 321 automated tests | All pass |
-| 260 checks on the finished app | All pass |
-| 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending |
+| 420 automated tests | All pass |
+| 332 checks on the finished app | All pass. In the first round one failed: my test had put a player behind a palm tree, so they could not reach the fish. I corrected the test and ran it three more times |
+| 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending. In my reports before this one, 2 of the 21 were repeats, so it was really 19 different games. Now all 21 are different |
+| Hands, reloads, inspecting and swimming, in the finished app | 34 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
+| Lunch Break, in the finished app | 37 checks: every button, the flask, the spinner, the receipt and the secret |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
 | Badges at five window sizes, in the finished app | 3 or 10 badges at once stay clear of messages, the counter, the ammunition and the cards |
@@ -113,27 +113,27 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 | Real mouse capture and looking around | Works in the finished app. Earlier this was only tested with a stand-in |
 | Keys, controller (simulated), menus, saving, damaged save, window size, Quit | All pass in the finished app |
 | Closing or quitting at a bad moment | Progress and settings are kept |
-| Online, over the real internet: host, join by code, carry together, drop out and return, lock, remove, version message, host leaving | All pass, with one finished app and one robot player. Hosting was run three times in a row. While I was still building, it failed 2 checks in one run and passed the next four; I did not find out why, and it has not come back |
+| Online, over the real internet: host, join by code, carry together, drop out and return, lock, remove, version message, host leaving | All pass, with one finished app and one robot player. While I was building 2.3.0, hosting failed 2 checks in one run. I did not find out why, and it has not come back |
 | Both Mac zips, unzipped | Signatures verify, same game as the one I tested |
 | Windows zip | Opens without errors, holds a 64-bit Windows program and the same game |
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.3.0 app, except where it says otherwise.
+All measured on the finished 2.4.0 app, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10 minutes of nonstop play | under 1.2 GB | 1,047 MB at the start, 918 MB at the end, 1,067 MB at most |
+| Memory, 10 minutes of nonstop play | under 1.2 GB | 1,092 MB at the start, 1,036 MB at the end, 1,092 MB at most. That is 118 MB more at the end than 2.3.0 |
 | Memory aim | under 800 MB | **Missed on High.** On Low about 715 MB and on Medium about 780 MB, measured on 2.0.0 |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
-| Growth over time, with three friends | none | Not growing: 855, 835, 826 and 791 MB after four rounds of friends swapping items, leaving and coming back |
-| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 49, right after the start; 27 slow frames out of 36,099, the worst a third of a second |
-| Triangles | 250,000 | 244,108 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
-| Draw calls | 200 | 198 at most, in the same views |
-| Physics bodies | 60 | 20 at most in the same 10 minutes; 31 at most across 21 robot games, measured on 2.2.0 |
+| Growth over time, with three friends | none | Not growing: 952, 907, 895 and 877 MB after four rounds of friends swapping items, leaving and coming back |
+| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 46, right after the start; 25 slow frames out of 36,097, the worst a quarter of a second |
+| Triangles | 250,000 | 249,176 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Draw calls | 200 | 197 at most, in the same views |
+| Physics bodies | 60 | 20 at most in the same 10 minutes; 48 at most across the 21 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not this time: 2,949 MB at most that I saw. It is about 2,800 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not in the last two versions: 2,987 MB at most that I saw this time. It is about 2,770 MB now |
 
 ## Not tested
 - **Windows.** I checked what is inside the zip. The game has never been run on Windows.
@@ -144,7 +144,7 @@ All measured on the finished 2.3.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
-**2.4.0:** four reviews with fresh eyes, and my own look at the photos. The ones you would have noticed:
+**2.4.0:** five reviews with fresh eyes, my own look at the photos, and the last round of tests. The ones you would have noticed:
 - Every gun and rod in a friend's hands was nearly black. A setting covered them in soot from end to end. Yours looked right, which is why I found it so late.
 - The flare pistol's empty case usually vanished instead of falling, and a falling magazine jumped 18 cm and had a third of its sides missing.
 - Low sun on the water filled much of the picture with white while you swam.
@@ -154,7 +154,7 @@ All measured on the finished 2.3.0 app, except where it says otherwise.
 - An older one: finished fish rolled down the beach like logs. More than half of those I left on sloping sand went for a walk, many of them into the sea. Now they lie where they land.
 - An older one: a fish lying a little downhill could not be picked up unless you almost stood on it.
 
-All are fixed, and each has its own test now.
+All are fixed, and each has its own test now. My first repair of the rolling fish had mistakes of its own: about one thrown fish in twenty stayed standing on its tail. The fifth review found that, and it is fixed too.
 
 **2.3.0:** four reviews with fresh eyes, then a fifth that doubted the first four. They found 27 different things and I fixed them all. The ones you would have noticed: your arms crossed when you looked over a beach ball, your hand grabbed air beside the slot machine's lever, a friend who joined late saw prices that were too low, leaving while the reels turned lost your win, and the badges covered other messages.
 

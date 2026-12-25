@@ -5,7 +5,7 @@ To carry on:
 - `npm test` runs the unit tests. `node tests/play.mjs <players> <minutes> <seed>` plays a whole game with robots and no graphics.
 - Real-app tests, always through the guard and one at a time: `scripts/guard.sh run -- node tests/app/controls.mjs`. The others are `mouse.mjs`, `closing.mjs`, `limits.mjs [quality]`, `laps.mjs`, `crew.mjs`, `finale.mjs`, `online.mjs host`, `online.mjs join` and `soak.mjs 10`. Put `PACKED=1` in front to test `release/Overbite Bay.app`.
 - To run an unpackaged build, unzip the cached `electron-v45.8.2-darwin-arm64.zip` from `.cache/electron` into `.tools/dev` with `ditto -xk`.
-- `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`. Run `scripts/guard.sh check` after each.
+- `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`. Packaging does not build; it stops if the build is older than the source. Run `scripts/guard.sh check` after each.
 - Hit boxes: `src/shared/reach.ts` holds the shape of every loose thing and the rule for reaching. `tests/reach.test.ts` checks them, and the hands.
 - What is solid is in `src/shared/shapes.ts`, used by both the drawing and the physics. `tests/shapes.test.ts` and `tests/solid.test.ts` check it.
 - `tests/drawn.test.ts` compares the giants' hit shapes with the drawing, and looks for hollow or inside-out models. `tests/app/screens.mjs` checks the menus, cards, key labels, controller and lettering in the real app, at the normal and the smallest window size.
