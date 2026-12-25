@@ -17,7 +17,7 @@ export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3
 export type UiSound = 'move' | 'ok' | 'back' | 'error' | 'open' | 'swap' | 'join' | 'leave' | 'coin' | 'quest' | 'tick' | 'tip' | 'award';
 export type LoopName = 'reel' | 'sea' | 'wind' | 'birds' | 'lava' | 'fire' | 'zap' | 'sing' | 'heartbeat';
 
-const RATE = 44100, FADE = 1.5, VOICES = 28, SAME = 4, SAME_MS = 60, TUNE_BYTES = 80e6;
+const RATE = 44100, FADE = 1.5, VOICES = 28, SAME = 4, SAME_MS = 60, /* the biggest island with both layers, and its giant */ TUNE_BYTES = 83e6;
 /** The tune most likely to be needed next, rendered quietly in advance so a boss never waits for its band: as soon as one may turn up, and not before, because it takes 24 MB. */
 const NEXT: Partial<Record<Tune, Tune>> = { key: 'boss1', cove: 'boss2', rock: 'boss3' };
 const LOOPS: Partial<Record<LoopName, string>> = { sea: 'sea', wind: 'wind', birds: 'birds', lava: 'lava', fire: 'fireloop', zap: 'zaploop', sing: 'linesing' };
@@ -140,7 +140,7 @@ export class Sound {
   private size() { let b = 0; for (const t of this.tunes.values()) b += (t.calm.length + (t.heat?.length ?? 0)) * 8; return b; }
   private busy(t: Tune) { return this.deck?.tune === t || this.leaving.some(d => d.tune === t); }
   /** Never more than two tunes in memory: if both are sounding, the one on its way out goes at once. */
-  private evict(incoming: Tune) { while (this.tunes.size >= 2 && this.leaving.length && ![...this.tunes.keys()].some(k => k !== incoming && !this.busy(k))) { const d = this.leaving.shift()!; this.cut(d); } const idle = [...this.tunes].filter(([k]) => k !== incoming && !this.busy(k)).sort((a, b) => a[1].used - b[1].used); while (this.tunes.size >= 2 && idle.length) this.tunes.delete(idle.shift()![0]); }
+  private evict(incoming: Tune) { while (this.tunes.size >= 2 && this.leaving.length && ![...this.tunes.keys()].some(k => k !== incoming && !this.busy(k))) { const d = this.leaving.shift()!; this.cut(d); } const idle = [...this.tunes].filter(([k]) => k !== incoming && !this.busy(k)).sort((a, b) => +(a[0] in NEXT) - +(b[0] in NEXT) || a[1].used - b[1].used); /* islands last: you come back to them */ while (this.tunes.size >= 2 && idle.length) this.tunes.delete(idle.shift()![0]); }
   private tidy() { const idle = [...this.tunes].filter(([k]) => !this.busy(k)).sort((a, b) => a[1].used - b[1].used); while (idle.length && (this.size() > TUNE_BYTES || this.tunes.size > 2)) this.tunes.delete(idle.shift()![0]); }
   /** Out in a blink, but not on a step. */
   private cut(d: Deck) { const t = this.ctx!.currentTime, g = d.gain.gain, v = g.value; g.cancelScheduledValues(0); g.setValueAtTime(v, t); g.linearRampToValueAtTime(0, t + .04); d.calm.stop(t + .05); d.heat?.stop(t + .05); d.calm.onended = () => { d.calm.disconnect(); d.heat?.disconnect(); d.hot.disconnect(); d.gain.disconnect(); }; }
