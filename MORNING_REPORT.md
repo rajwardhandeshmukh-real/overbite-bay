@@ -150,7 +150,7 @@ All measured on the finished 2.5.0 app, except where it says otherwise.
 | | Limit | Measured |
 |---|---|---|
 | Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 1,032 MB at the start, 941 MB at the end, 1,095 MB at most, looked at 501 times. Numbers in my earlier reports came from only 20 looks |
-| Memory aim | under 800 MB | **Missed on every quality.** After a minute of play: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
+| Memory aim | under 800 MB | **Missed on every quality.** After a minute of play, measured on the same code just before packaging: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
 | Growth over time, with three friends | none | Not growing: 871, 849, 828 and 792 MB after four rounds of friends swapping items, leaving and coming back |
 | Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 44, right after the start; 33 slow frames out of 36,046, the worst a quarter of a second |
