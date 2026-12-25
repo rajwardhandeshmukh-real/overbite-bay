@@ -9,7 +9,7 @@ import { heightTex, litter, makeGrass, makeGround, makeLava, maskTex, plant } fr
 import { Post } from './post.ts';
 import { Probe } from './probe.ts';
 import { Motes } from './motes.ts';
-import { across, beamU, Slip, type Light } from './rays.ts';
+import { across, beamU, lean, Slip, type Light } from './rays.ts';
 import { SOFT } from './steel.ts';
 import { makeStructs, type Live } from './props.ts';
 import { makeSea, seaU } from './sea.ts';
@@ -35,7 +35,7 @@ export class Stage {
   get isle() { return this.level?.isle ?? 0; }
   /** Build an island, throwing the last one away. */
   setLevel(L: Level) {
-    this.scraps = 4; if (this.key === 'i' + L.isle) { this.level = L; return; } this.built++; this.born = this.time; this.key = 'i' + L.isle; this.clear(); this.level = L; { const b = mooring(L.isle); seaU.uMoor.value.set(b.x, b.z); seaU.uBoat.value.set(b.x, b.z, b.yaw, 0); } const M = this.mood = MOODS[L.isle]!, w = this.world; setMood(M); across(U.uSun.value, beamU.uBeamX.value, beamU.uBeamY.value); this.beam.sky.set(M.glow).multiplyScalar(M.night ? .5 : .8); this.post.mood(M); U.uRim.value.fromArray([[.32, .4, .5], [.75, .5, .32], [.8, .5, .95]][L.isle]!); U.uSkin.value = [1.2, 1.4, 2.8][L.isle]!; U.uH.value?.dispose(); U.uMask.value?.dispose(); U.uH.value = heightTex(L); U.uMask.value = maskTex(L); U.uAmp.value = waveAmp(L.isle); seaU.cShal.value.set(M.shallow); seaU.cDeep.value.set(M.deep);
+    this.scraps = 4; if (this.key === 'i' + L.isle) { this.level = L; return; } this.built++; this.born = this.time; this.key = 'i' + L.isle; this.clear(); this.level = L; { const b = mooring(L.isle); seaU.uMoor.value.set(b.x, b.z); seaU.uBoat.value.set(b.x, b.z, b.yaw, 0); } const M = this.mood = MOODS[L.isle]!, w = this.world; setMood(M); across(U.uSun.value, beamU.uBeamX.value, beamU.uBeamY.value); lean(beamU.uBeamX.value, beamU.uBeamY.value, beamU.uBladeX.value, beamU.uBladeY.value); this.beam.sky.set(M.glow).multiplyScalar(M.night ? .5 : .8); this.post.mood(M); U.uRim.value.fromArray([[.32, .4, .5], [.75, .5, .32], [.8, .5, .95]][L.isle]!); U.uSkin.value = [1.2, 1.4, 2.8][L.isle]!; U.uH.value?.dispose(); U.uMask.value?.dispose(); U.uH.value = heightTex(L); U.uMask.value = maskTex(L); U.uAmp.value = waveAmp(L.isle); seaU.cShal.value.set(M.shallow); seaU.cDeep.value.set(M.deep);
     this.sun.color.set(M.sunC); this.sun.intensity = M.sunI; this.hemi.color.set(M.mid); this.hemi.groundColor.set(M.under); this.hemi.intensity = M.amb;
     w.add(...makeGround(L), ...plant(L), ...litter(L), ...makeLava(L)); const s = makeStructs(L); this.live = s.live; w.add(s.root); this.near = w.children.filter(o => o.userData.near); this.lods = w.children.filter(o => o.userData.lod); chipOnly(w); /* before anything is drawn, because it takes hold of what is sent from then on */ this.probe.level(L, s.root, (s.live?.lights ?? []) as never, M.env); /* looks at the colours of the houses, which are gone once they are drawn */ this.bake(); this.carpet(); this.mirror(); this.dirty = true;
   }
@@ -72,7 +72,7 @@ export class Stage {
     this.shine(dt); this.budget.reserve = this.probe.cost; this.budget.plan(this, dt, [0, 10, 16][this.quality]!, this.quality ? 1 : .6); this.lights(dt, held); const P = this.probe.step(this.r, e); this.r.info.reset(); this.info = this.post.render(this.scene, c, this.time, 0, this.beam); for (const k of ['calls', 'tris'] as const) { this.info[k] += P[k]; this.budget.count[k] += P[k]; } this.budget.done(); if (++this.frame % 90 === 0) this.thin(); if (this.scraps && !--this.scraps) tidy();
   }
   /** What the sun does to the air in this frame. */
-  private shine(dt: number) { const B = this.beam, S = this.sun.shadow; this.held += (this.hold - this.held) * (1 - Math.exp(-dt * 9)); this.hold = 0; if (this.held < .002) this.held = 0; beamU.uHold.value = B.hold = this.under ? this.held * .5 : this.held; if (B.hold) { this.slip.step(dt, this.cam.position, this.grip, beamU.uBeamX.value, beamU.uBeamY.value); beamU.uSlip.value.copy(this.slip.o); beamU.uCalm.value = this.slip.calm; } this.motes.update(this.quality > 0 && !this.under, this.h); B.near = S.map?.depthTexture ?? null; B.nearM = S.matrix; B.air = this.mood.rays; B.under = this.under; }
+  private shine(dt: number) { const B = this.beam, S = this.sun.shadow; this.held += (this.hold - this.held) * (1 - Math.exp(-dt * 9)); this.hold = 0; if (this.held < .002) this.held = 0; beamU.uHold.value = B.hold = this.under ? this.held * .5 : this.held; if (B.hold) { this.slip.step(dt, this.cam.position, this.grip, beamU.uBladeX.value, beamU.uBladeY.value); beamU.uSlip.value.copy(this.slip.o); beamU.uCalm.value = this.slip.calm; } this.motes.update(this.quality > 0 && !this.under, this.h); B.near = S.map?.depthTexture ?? null; B.nearM = S.matrix; B.air = this.mood.rays; B.under = this.under; }
   /** Pictures until the page is swept: by then the chip has everything new. */ private scraps = 0; private built = 0; private born = 0;
   /** May the graphics chip be given homework? Not in the first seconds of an island, when it has its hands full. The first one, behind the title, is different: nobody is playing yet. */
   private get calm() { return this.built < 2 || this.time - this.born > 5; }

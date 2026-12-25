@@ -8,7 +8,7 @@ import { GLSL_GLOW, GLSL_HAZE, U } from './mat.ts';
 import { GLSL_H, seaU } from './sea.ts';
 import { SKY_GLSL, skyU } from './sky.ts';
 /** By quality: how many pixels along one side, and how many frames between two sides. */
-export const SIDES = [{ n: 64, every: 2 }, { n: 128, every: 1 }, { n: 128, every: 1 }] as const;
+export const SIDES = [{ n: 64, every: 2 }, { n: 128, every: 1 }, { n: 256, every: 1 }] as const;
 /** The most triangles the small copy of an island may have. */
 export const PROBE_TRIS = 9000;
 /** What built things are made of, by the number the physics uses: cloth, wood, stone, iron. */
@@ -66,8 +66,11 @@ export const probeU = { uProbe: { value: null as THREE.Texture | null }, uProbeN
 /** Looking into the round picture. Its smaller copies are plain averages, so a rough surface takes five looks around the middle one: smooth from every side, for the price of a few reads on the few pixels that need it. */
 export const GLSL_PROBE = `uniform samplerCube uProbe; uniform float uProbeN,uProbeK;
 vec3 probeTaps( vec3 d, float w ) { vec3 a=normalize(cross(d,abs(d.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))), b=cross(d,a); float l=max(0.,log2(w*uProbeN*.6366)); a*=w*.62; b*=w*.62; return (textureLod(uProbe,d,l).rgb*2.+textureLod(uProbe,d+a+b*.4,l).rgb+textureLod(uProbe,d-a-b*.4,l).rgb+textureLod(uProbe,d+b-a*.4,l).rgb+textureLod(uProbe,d-b+a*.4,l).rgb)*.16667; }
+/* somebody stands right in front of the thing: you. Head, neck and shoulders are a dark shape in every surface that looks back at you, lit by what lies in front of you. The light spreads by w for each metre */
+vec3 you( vec3 c, vec3 d, float w ) { vec3 h=cameraPosition-vec3(0.,.03,0.), o=vWP-h; float t=max(-dot(o,d),.05), s=w*t+.012, k=1.-smoothstep(-s,s,length((o+d*t)*vec3(1.,.8,1.))-.105);
+ float u=max(-dot(o.xz,d.xz)/max(dot(d.xz,d.xz),1e-3),.05), y=o.y+d.y*u; s=w*u+.02; vec3 q=o+d*u; q.y=y-clamp(y,-1.7,-.36); float b=1.-smoothstep(-s,s,length(q)-.2); if(max(k,b)<.004) return c; vec3 l=textureLod(uProbe,-d,log2(uProbeN)-1.5).rgb; return mix(mix(c,l*vec3(.13,.17,.23),b),l*vec3(.30,.22,.17),k); }
 /* worked steel mirrors in two ways at once: a wide sheen from the grain, and inside it a clearer picture from the flats between, which is what you see sliding along it as you turn. The rougher it is, the less there is of that */
-vec3 probeAt( vec3 d, float rough ) { float a=rough*rough, k=.5*smoothstep(.56,.26,rough); vec3 c=probeTaps(d,.006+a*1.9); if(k>.01) c=mix(c,probeTaps(d,.006+a*.32),k); return c*uProbeK; }
+vec3 probeAt( vec3 d, float rough ) { float a=rough*rough, k=.5*smoothstep(.56,.26,rough); vec3 c=probeTaps(d,.006+a*1.9); if(k>.01) c=mix(c,probeTaps(d,.006+a*.32),k); return you(c,d,.006+a*1.2)*uProbeK; }
 vec3 probeSoft( vec3 d ) { return probeTaps(d,1.15)*uProbeK; }`;
 /** Turn a lit shader from the still picture of the island to the live one. */
 export function lookAround(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }): void {

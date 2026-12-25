@@ -34,3 +34,5 @@ test('what you hold looks into it, by roughness; everything else keeps the still
 });
 test('fish and people never look into it: it belongs to the things in your hands', () => { for (const o of [{ bend: true, alive: true, wetskin: true }, { alive: true }, {}]) assert.ok(!/uProbe/.test(compile(surf(o)).f)); });
 test('nothing pretends there is a horizon any more where the real one is reflected', () => { const a = compile(hard({ fp: true })).f; assert.ok(!/float hz=mix\(\.16/.test(a), 'the made-up dark ground is gone from what you hold'); });
+test('a clear mirror on High: a blade shows a palm and not a smudge, and all of it stays small', () => { assert.ok(SIDES[2]!.n >= 256); for (const q of SIDES) assert.ok(q.n * q.n * 6 * 8 * 1.34 < 6e6, 'under 6 MB'); });
+test('you stand in your own reflections', () => { const f = compile(hard({ fp: true })).f; assert.match(f, /vec3 you\( vec3 c, vec3 d, float w \)/); assert.match(f, /return you\(c,d/); });
