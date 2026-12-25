@@ -48,7 +48,7 @@ export class WorldView {
   // ---- changing places and people
   /** New island: new locals, nothing left over. */
   /** Player `id` has just fed the slot machine what they carried. The pictures of the world lag a little behind that news, and the fish must not be in two places. */
-  fed(id: number) { this.gone = this.crew.find(p => p.id === id)?.held ?? 0; } private gone = 0; private crew: PSnap[] = [];
+  fed(id: number) { this.gone = this.crew.find(p => p.id === id)?.held ?? 0; const o = this.fish.get(this.gone)?.b.o; return o ? { p: o.position.clone(), q: o.quaternion.clone(), k: o.scale.z } : null; } private gone = 0; private crew: PSnap[] = [];
   private holds(p: PSnap) { return p.held > 0 && p.held !== this.gone; }
   /** How far apart your hands have to be, as seen from your eyes, to sit either side of what you carry. */
   private armSpan(V: View, id: number, yaw: number) { const e = V.ents.find(o => o.id === id); if (!e) return .3; const w = spanAcross(e, yaw), far = 1.15 + (e.kind === EK.prop ? Math.max(PROPS[e.sub]?.hx ?? .3, PROPS[e.sub]?.hy ?? .3) : SPECIES[e.sub]!.r * e.size); return w / Math.sqrt(Math.max(.2, far * far - Math.min(w * w, far * far * .6))) * .6 + .03; }
