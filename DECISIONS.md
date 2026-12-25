@@ -267,3 +267,12 @@ The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a 
 - **All of it is drawn as vector pictures in code**, so it stays sharp at any window size.
 - **Less motion** in the system settings means no leaning, wobbling or confetti here.
 - **There is a secret.** Nothing in the game points to it, and it changes nothing about the rules. It is stored among the hints a save has already seen, so old saves keep working.
+
+## Ammunition (2.6.0)
+- **Every gun has a bag of spare rounds, and the shop sells more.** Before, reloading was free for ever, so there was nothing to buy. Reloading now takes rounds from the bag, and what was left in the old magazine goes back into it. Not one round is lost, whatever interrupts you.
+- **The bag is large and the boxes are cheap.** At least eight reloads fit in it, and a box costs less than one ordinary fish of the island that sells the gun: 12 flares $6, 72 staples $14, 10 shells $40, 6 harpoons $90. Running dry should be a reason to visit the shop, not a punishment.
+- **Nobody can get stuck without ammunition.** The briefcase never runs out, and the Fizz Bomb still refills itself. A new gun, a friend who joins, and every save from before this version start with a full bag.
+- **The money belongs to the crew, the bag to you.** One friend firing all night does not empty yours.
+- **The shop opens at the Ammo page when a bag is less than a third full,** because that is what you came for. "Fill everything" does all guns at once.
+- **Your bag is saved with your game;** a friend's bag is remembered as long as the room is open.
+- **The lunch things land now.** Each hung on a spring that swung past its place on the way back, up to 22 mm into the table or the lid. Now it stops at the surface with a small knock, and a tilted one rests on its lowest corner.

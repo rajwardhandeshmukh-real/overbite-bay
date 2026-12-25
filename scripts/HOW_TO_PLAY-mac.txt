@@ -79,7 +79,7 @@ THE JOB
      How you finish it decides the price: 27 kill bonuses, such as Headshot, 360
      and Fly fishing, multiply each other. "How to play" lists them all.
   4. Carry or throw it onto the big scale by the shop to get paid.
-  5. Spend it on rods, bait and weapons. The whole crew shares.
+  5. Spend it on rods, bait, weapons and ammo. The whole crew shares.
   6. When you are told to, ring the bell. Bring friends. Or a harpoon.
 
   Swimming takes both hands: whatever you hold is put away until you can
@@ -90,6 +90,12 @@ THE JOB
   odds are printed on the machine, and it is never real money.
 
   There are 27 achievements. The title screen and the pause menu list them.
+
+AMMO
+  A new gun comes with a full bag of ammo. By your belt, the big number is what
+  is in the gun and the small one what is in your bag. The shop sells more on
+  its Ammo page. The briefcase never runs out, and Fizz Bombs refill by
+  themselves.
 
 IF IT RUNS SLOWLY
   Settings, Picture, Quality: Low. By default the game also lowers the quality
