@@ -8,6 +8,8 @@
 #   guard.sh stop-all          stop everything of ours
 # "Ours" = registered pids (pid + start time must match), their descendants, and any
 # process whose executable lives inside this folder (it was empty when work started).
+# One exception: the finished game in release/, opened the normal way. That is somebody playing. It is neither counted
+# as ours nor ever stopped; the limit for the whole Mac still sees it. A copy opened by a test carries --overbite-test.
 # Nothing else is ever signalled.
 ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 STATE="$ROOT/.guard"; mkdir -p "$STATE"
@@ -25,10 +27,11 @@ own_table() { # prints: pid rss_kb command
   while IFS='|' read -r pid st; do
     [ -n "$pid" ] && [ -n "$st" ] && [ "$(start_of "$pid")" = "$st" ] && roots="$roots $pid"
   done < "$PIDS"
+  roots="$roots $(ps -axo pid=,args= | grep -F -- "$ROOT/release/" | grep -F -- '--overbite-test' | awk '{printf "%s ", $1}')"
   ps -axo pid=,ppid=,rss=,comm= | ROOTDIR="$ROOT/" ROOTS="$roots" SELF="$$" awk '
     BEGIN{ n=split(ENVIRON["ROOTS"],r," "); for(i=1;i<=n;i++) own[r[i]]=1; dir=ENVIRON["ROOTDIR"] }
     { p=$1; pp[p]=$2; rss[p]=$3; c=$0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +/,"",c); cmd[p]=c; ids[++k]=p
-      if (index(c,dir)==1) own[p]=1 }
+      if (index(c,dir)==1 && index(c,dir "release/")!=1) own[p]=1 }
     END{ do { ch=0; for(i=1;i<=k;i++){ p=ids[i]; if(!(p in own) && (pp[p] in own)){ own[p]=1; ch=1 } } } while(ch)
       for(i=1;i<=k;i++){ p=ids[i]; if((p in own) && p!=ENVIRON["SELF"]) print p, rss[p], cmd[p] } }'
 }
