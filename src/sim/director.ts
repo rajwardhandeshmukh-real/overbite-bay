@@ -1,10 +1,10 @@
 // The office: money, quests, shops, the slot machine, travel and giants.
-import { DENTURE_PAY, DENTURES, EF, EK, FX, GILD_PAY, ISLES, LURES, NPCS, QUESTS, RODS, SPECIES, STYLE, TICK, UPG_MAX, upgPrice, WEAPONS, type Goal, type Quest } from '../shared/content.ts';
+import { ammoOffer, DENTURE_PAY, DENTURES, EF, EK, FX, GILD_PAY, ISLES, LURES, NPCS, QUESTS, RODS, SPECIES, STYLE, TICK, UPG_MAX, upgPrice, WEAPONS, type Goal, type Quest } from '../shared/content.ts';
 import { Rng } from '../shared/math.ts';
 import { onGrill } from '../shared/reach.ts';
 import { bodyH } from '../shared/terrain.ts';
 import { newRun, type RunSave } from '../shared/save.ts';
-import type { Meta, Phase } from '../net/protocol.ts';
+import type { Meta, Phase, Ware } from '../net/protocol.ts';
 import { BossFight } from './bosses.ts';
 import type { Ent, Player, World } from './world.ts';
 import { packReels, spinEnd, SPIN_COST, spinResult } from '../shared/slots.ts';
@@ -63,9 +63,14 @@ export class Director {
   private endBoss() { this.w.boss = null; this.phase = 'play'; this.dirty = true; for (const e of [...this.w.ents]) if (e.kind === EK.prop && e.home === null && e.ttl < 60) e.ttl = Math.min(e.ttl, 20); }
 
   // ------------------------------------------------------------ shop and travel
-  buy(p: Player, kind: 'rod' | 'lure' | 'weapon' | 'upgrade', id: number, lvl = this.run.levels[id]) {
-    const R = this.run; let price = 0; if (kind === 'rod') { const r = RODS[id]; if (!r || R.rods[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'lure') { const r = LURES[id]; if (!r || R.lures[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'weapon') { const r = WEAPONS[id]; if (!r || R.weapons[id] || r.isle > R.isle) return; price = r.price; } else { if (!WEAPONS[id] || !R.weapons[id] || R.levels[id]! >= UPG_MAX || R.levels[id]! > R.isle || lvl !== R.levels[id]) return; /* someone else just bought this one */ price = upgPrice(id, R.levels[id]!); }
-    if (R.coins < price) return; R.coins -= price; if (kind === 'rod') { R.rods[id] = true; p.rod = id; } else if (kind === 'lure') { R.lures[id] = true; p.lure = id; } else if (kind === 'weapon') { R.weapons[id] = true; for (const q of this.w.players) { q.ammo[id] = WEAPONS[id]!.mag; q.seated[id] = q.ready[id] = true; } this.goal('buy', 1); } else R.levels[id]!++; this.apply(); this.dirty = true; this.saveT = .5; this.w.fx(FX.buy, p.mv.x, p.mv.y + 1.4, p.mv.z, p.id);
+  /** The player this save belongs to finds the guns and the bag as they were left. */
+  moveIn(p: Player) { this.host = p; WEAPONS.forEach((g, i) => { if (!g.mag) return; const n = this.run.rounds[i]!; p.ammo[i] = Math.min(g.mag, n); p.spare[i] = n - p.ammo[i]!; p.ready[i] = !g.box || p.ammo[i]! > 0; }); }
+  private host: Player | null = null;
+  private kept(): RunSave { const p = this.host; if (p) this.run.rounds = WEAPONS.map((g, i) => Math.min(g.mag + g.bag, p.ammo[i]! + p.spare[i]!)); return structuredClone(this.run); }
+  buy(p: Player, kind: Ware, id: number, lvl = this.run.levels[id]) {
+    const R = this.run; if (kind === 'ammo') { const o = ammoOffer(id, p.spare[id] ?? 0, lvl === 1); if (!R.weapons[id] || !o.n || R.coins < o.price) return; R.coins -= o.price; p.spare[id]! += o.n; this.dirty = true; this.saveT = .5; this.w.fx(FX.buy, p.mv.x, p.mv.y + 1.4, p.mv.z, p.id); return; }
+    let price = 0; if (kind === 'rod') { const r = RODS[id]; if (!r || R.rods[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'lure') { const r = LURES[id]; if (!r || R.lures[id] || r.isle > R.isle) return; price = r.price; } else if (kind === 'weapon') { const r = WEAPONS[id]; if (!r || R.weapons[id] || r.isle > R.isle) return; price = r.price; } else { if (!WEAPONS[id] || !R.weapons[id] || R.levels[id]! >= UPG_MAX || R.levels[id]! > R.isle || lvl !== R.levels[id]) return; /* someone else just bought this one */ price = upgPrice(id, R.levels[id]!); }
+    if (R.coins < price) return; R.coins -= price; if (kind === 'rod') { R.rods[id] = true; p.rod = id; } else if (kind === 'lure') { R.lures[id] = true; p.lure = id; } else if (kind === 'weapon') { R.weapons[id] = true; for (const q of this.w.players) { q.ammo[id] = WEAPONS[id]!.mag; q.spare[id] = WEAPONS[id]!.bag; q.seated[id] = q.ready[id] = true; } this.goal('buy', 1); } else R.levels[id]!++; this.apply(); this.dirty = true; this.saveT = .5; this.w.fx(FX.buy, p.mv.x, p.mv.y + 1.4, p.mv.z, p.id);
   }
   equip(p: Player, rod: number, lure: number) { if (this.run.rods[rod]) p.rod = rod; if (this.run.lures[lure]) p.lure = lure; this.dirty = true; }
   travel(to: number) { if (this.travelT > 0 || this.w.boss || to === this.run.isle || to >= this.run.open || to < 0) return; this.travelTo = to; this.travelT = 2.2; const s = this.w.level.spots.find(o => o.id === 'boat')!; this.w.fx(FX.travel, s.x, s.y, s.z, to); }
@@ -75,12 +80,12 @@ export class Director {
     if (this.spin && (this.spin.t -= 1 / TICK) <= 0) { const s = this.spin, at = w.level.spots.find(o => o.id === 'slots')!; this.spin = null; const n = s.pay * s.bet; if (n) this.pay(n); w.fx(n > 0 ? FX.win : FX.lose, at.x, at.y + 1.3, at.z, n, s.by, s.pay); }
     if (w.boss?.fled) { this.endBoss(); w.fxq.push([FX.lose, w.level.arena.x, w.level.arena.y + 2, w.level.arena.z, 0, -1]); } if (this.endT > 0 && (this.endT -= 1 / TICK) <= 0) { this.phase = 'play'; this.dirty = true; }
     if (w.tick % 30 === 0) { const q = this.quest; w.want = q && this.run.step === 1 && q.isle === this.run.isle && q.sp !== undefined ? q.sp : -1; } if (w.tick % 10 === 0) { const L = w.level, i = this.run.isle; L.dentures.forEach((d, k) => { if (this.run.dentures[i]! & 1 << k) return; for (const p of w.up) if (Math.hypot(p.mv.x - d.x, p.mv.z - d.z) < 1.1 && Math.abs(p.mv.y - d.y) < 2.2) { this.run.dentures[i]! |= 1 << k; const n = L.dentures.filter((_, j) => this.run.dentures[i]! & 1 << j).length; this.pay(DENTURE_PAY[i]! * (n === DENTURES ? 6 : 1)); w.fx(FX.denture, d.x, d.y + 1, d.z, n, p.id); this.saveT = .5; break; } }); }
-    if (this.saveT > 0 && (this.saveT -= 1 / TICK) <= 0) { this.saveT = 0; this.onSave(structuredClone(this.run)); }
+    if (this.saveT > 0 && (this.saveT -= 1 / TICK) <= 0) { this.saveT = 0; this.onSave(this.kept()); }
   }
   /** Pays what the reels were going to say, without a show: nobody will be there to see it. */
   private settle() { if (!this.spin) return; this.run.coins += this.spin.pay * this.spin.bet; this.spin = null; this.dirty = true; }
   /** Save right now, for when the host leaves. Reels that are still turning have already been drawn, so they are paid. */
-  flush() { this.settle(); this.saveT = 0; this.onSave(structuredClone(this.run)); }
+  flush() { this.settle(); this.saveT = 0; this.onSave(this.kept()); }
   meta(): Meta {
     const R = this.run; return { t: 'meta', phase: this.phase, isle: R.isle, open: R.open, coins: R.coins, quest: R.quest, step: R.step, count: R.count, rods: R.rods, lures: R.lures, weapons: R.weapons, levels: R.levels, dentures: R.dentures, beaten: R.beaten, travel: this.travelT > 0 ? this.travelTo : -1, locked: this.locked, players: this.w.players.map(p => ({ id: p.id, ...p.look, on: p.online, rod: p.rod, lure: p.lure, caught: p.stats.caught, kills: p.stats.kills, best: p.stats.best, downs: p.stats.downs, earned: p.stats.earned })) };
   }

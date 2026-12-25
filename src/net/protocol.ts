@@ -45,7 +45,9 @@ export interface PSnap { id: number; flags: number; x: number; y: number; z: num
 export interface ESnap { id: number; kind: number; sub: number; flags: number; size: number; hp: number; bx: number; by: number; x: number; y: number; z: number; q: Q4 }
 export interface ShoalSnap { sp: number; x: number; z: number; dir: number }
 export interface BossSnap { kind: number; phase: number; atk: number; hp: number; t: number; x: number; y: number; z: number; yaw: number; tx: number; tz: number; aux: number; bolts: number }
-export interface OwnSnap { ack: number; mv: MoveState; ammo: number[]; /** Which magazines are in, and which guns are shut with one in the chamber. */ seated: boolean[]; ready: boolean[]; /** Seconds since a reload began, 0 when there is none, and what the gun was like at that moment. */ reload: number; from: Works; fizz: number }
+/** What the shop sells. */
+export type Ware = 'rod' | 'lure' | 'weapon' | 'upgrade' | 'ammo';
+export interface OwnSnap { ack: number; mv: MoveState; ammo: number[]; /** Rounds in the bag. */ spare: number[]; /** Which magazines are in, and which guns are shut with one in the chamber. */ seated: boolean[]; ready: boolean[]; /** Seconds since a reload began, 0 when there is none, and what the gun was like at that moment. */ reload: number; from: Works; fizz: number }
 export interface Snapshot { tick: number; own: OwnSnap | null; players: PSnap[]; ents: ESnap[]; shoals: ShoalSnap[]; boss: BossSnap | null }
 
 const buf = new Uint8Array(MAX_BIN), dv = new DataView(buf.buffer);
@@ -71,7 +73,7 @@ export function encodeSnapshot(s: Snapshot): Uint8Array {
   u8(MSG.snap); u32(s.tick);
   if (s.own) {
     u8(1); u32(s.own.ack); for (const k of MVK) f32(s.own.mv[k]); u8((s.own.mv.ground ? 1 : 0) | (s.own.mv.held ? 2 : 0) | (s.own.mv.swim ? 4 : 0) | (s.own.mv.wet ? 8 : 0));
-    for (let i = 0; i < WEAPONS.length; i++) u8(clamp(s.own.ammo[i] ?? 0, 0, 255)); u8(bits(s.own.seated)); u8(bits(s.own.ready)); u16(Math.round(clamp(s.own.reload, 0, 30) * 1000)); u8(clamp(s.own.from.rounds, 0, 63) | (s.own.from.seated ? 64 : 0) | (s.own.from.ready ? 128 : 0)); u8(u8f(s.own.fizz));
+    for (let i = 0; i < WEAPONS.length; i++) { u8(clamp(s.own.ammo[i] ?? 0, 0, 255)); u16(clamp(s.own.spare[i] ?? 0, 0, 65535)); } u8(bits(s.own.seated)); u8(bits(s.own.ready)); u16(Math.round(clamp(s.own.reload, 0, 30) * 1000)); u8(clamp(s.own.from.rounds, 0, 63) | (s.own.from.seated ? 64 : 0) | (s.own.from.ready ? 128 : 0)); u16(clamp(s.own.from.spare ?? 0, 0, 65535)); u8(u8f(s.own.fizz));
   } else u8(0);
   u8(s.players.length);
   for (const p of s.players) {
@@ -96,7 +98,7 @@ export function decodeSnapshot(b: Uint8Array): Snapshot | null {
     const s: Snapshot = { tick: u32(), own: null, players: [], ents: [], shoals: [], boss: null };
     if (u8()) {
       const ack = u32(), mv = {} as MoveState; for (const k of MVK) mv[k] = clamp(f32(), -1e6, 1e6); const fl = u8(); mv.ground = (fl & 1) !== 0; mv.held = fl & 2 ? 1 : 0; mv.swim = (fl & 4) !== 0; mv.wet = (fl & 8) !== 0;
-      const ammo = WEAPONS.map(() => u8()), a = u8(), r = u8(), reload = u16() / 1000, f = u8(), on = (m: number) => WEAPONS.map((_, i) => (m & 1 << i) !== 0); s.own = { ack, mv, ammo, seated: on(a), ready: on(r), reload, from: { rounds: f & 63, seated: (f & 64) !== 0, ready: (f & 128) !== 0 }, fizz: u8() / 255 };
+      const ammo: number[] = [], spare: number[] = []; for (let i = 0; i < WEAPONS.length; i++) { ammo.push(u8()); spare.push(u16()); } const a = u8(), r = u8(), reload = u16() / 1000, f = u8(), left = u16(), on = (m: number) => WEAPONS.map((_, i) => (m & 1 << i) !== 0); s.own = { ack, mv, ammo, spare, seated: on(a), ready: on(r), reload, from: { rounds: f & 63, seated: (f & 64) !== 0, ready: (f & 128) !== 0, spare: left }, fizz: u8() / 255 };
     }
     const np = u8(); if (np > MAX_PLAYERS) return null;
     for (let i = 0; i < np; i++) {
@@ -134,10 +136,10 @@ const look = { name: str(16), skin: int(0, SKINS.length - 1), shirt: int(0, SHIR
 export interface Look { name: string; skin: number; shirt: number; tie: number; hat: number }
 export type ClientMsg =
   | { t: 'hello'; proto: number; ver: string; token: string; look: Look }
-  | { t: 'look'; look: Look } | { t: 'buy'; kind: 'rod' | 'lure' | 'weapon' | 'upgrade'; id: number; /** The upgrade level the button was showing. */ lvl: number } | { t: 'equip'; rod: number; lure: number }
+  | { t: 'look'; look: Look } | { t: 'buy'; kind: Ware; id: number; /** For an upgrade: the level the button was showing. For ammunition: 0 for one box, 1 for a full bag. */ lvl: number } | { t: 'equip'; rod: number; lure: number }
   | { t: 'travel'; to: number } | { t: 'ping'; n: number };
 const CLIENT: Record<string, Check> = {
-  look: obj({ t: one('look'), look: obj(look) }), buy: obj({ t: one('buy'), kind: one('rod', 'lure', 'weapon', 'upgrade'), id: int(0, 11), lvl: int(0, 9) }),
+  look: obj({ t: one('look'), look: obj(look) }), buy: obj({ t: one('buy'), kind: one('rod', 'lure', 'weapon', 'upgrade', 'ammo'), id: int(0, 11), lvl: int(0, 9) }),
   equip: obj({ t: one('equip'), rod: int(0, RODS.length - 1), lure: int(0, LURES.length - 1) }), travel: obj({ t: one('travel'), to: int(0, ISLES.length - 1) }), ping: obj({ t: one('ping'), n: int(0, 2 ** 31) }),
 };
 // The greeting must stay readable by every version of the game, so extra fields are allowed here.

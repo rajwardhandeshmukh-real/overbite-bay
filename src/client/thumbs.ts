@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import type { Look } from '../net/protocol.ts';
 import { FishBody } from './gfx/fish.ts';
-import { bobber, gear, issued } from './gfx/gear.ts';
+import { bobber, gear, issued, PARTS } from './gfx/gear.ts';
+import { partGeo } from './gfx/spent.ts';
+import type { Hard } from './gfx/steel.ts';
+import { W, WEAPONS } from '../shared/content.ts';
 import { U } from './gfx/mat.ts';
 import { mesh } from './gfx/mat.ts';
 import { lookWear, npcWear, Person } from './gfx/people.ts';
@@ -29,6 +32,14 @@ export class Thumbs {
   fish(i: number, gold = false) { return this.get(`f${i}${gold ? 'g' : ''}`, () => { const b = new FishBody(i, gold), L = b.f.L; b.jaw(.55); b.m.u.uLimb.value.y = .35; b.m.u.uLimb.value.w = .5; b.m.u.uBend.value.y = .35; b.o.position.y = Y; b.o.rotation.y = -1.05; b.o.castShadow = false; const s = 1 / Math.max(L, .72); b.o.scale.setScalar(s); const u = this.shoot(b.o, 0, .5, 4.4, 0, .02, 0, 34, true); b.dispose(); return u; }); }
   private things(i: number, rod: number) { const g = gear(i, rod), o = new THREE.Group(); const k = mesh(g.hi, issued(i, true)); o.add(k); o.traverse(x => { x.castShadow = false; }); return { o, g }; }
   weapon(i: number, small = false) { return this.get('w' + i + (small ? 's' : ''), () => { const { o } = this.things(i + 1, 0), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); const w = new THREE.Group(); o.position.sub(c); w.add(o); w.position.y = Y; w.rotation.set(0, i === 0 ? .5 : 1.12, .12); w.scale.setScalar(1.02 / Math.max(z.x, z.y, z.z)); const u = this.shoot(w, 0, .34, 2.7, 0, 0, 0, 34, true, small ? PX : 0); return u; }); }
+  /** What a gun is fed with: two magazines of staples, or three of its shells or harpoon heads, stood on end. */
+  ammo(i: number) {
+    return this.get('a' + i, () => {
+      const { o, g } = this.things(i + 1, 0), m = (o.children[0] as THREE.Mesh).material as Hard, mag = i === W.staple, p = partGeo(g.hi, mag ? PARTS.mag : PARTS.round, i === W.harpoon ? .5 : undefined), w = new THREE.Group(); if (mag) m.u.uRounds.value = WEAPONS[i]!.mag; else p.rotateX(i === W.harpoon ? Math.PI / 2 : -Math.PI / 2); p.computeBoundingBox();
+      const z = p.boundingBox!.getSize(new THREE.Vector3()), n = mag ? 2 : 3; for (let j = 0; j < n; j++) { const c = new THREE.Mesh(p, m), k = j - (n - 1) / 2; c.position.set(k * z.x * 1.12, i === W.harpoon ? -Math.abs(k) * z.y * .12 : 0, -Math.abs(k) * z.z * .4); w.add(c); }
+      w.position.y = Y; w.rotation.set(mag ? .12 : .34, mag ? -.7 : .3, i === W.harpoon ? -.5 : .1); w.scale.setScalar(1 / Math.max(z.y, z.x * 1.12 * n)); const u = this.shoot(w, 0, .5, 2.7, 0, 0, 0, 34, true); p.dispose(); return u;
+    });
+  }
   rod(i: number, small = false) { return this.get('r' + i + (small ? 's' : ''), () => { const { o } = this.things(0, i), w = new THREE.Group(); o.position.z = .42; if (small) o.scale.set(2.6, 2.6, 1); w.add(o); w.position.y = Y; w.rotation.set(0, 1.2, .55, 'ZYX'); w.scale.setScalar(.92); const u = this.shoot(w, .22, .5, 2.6, .22, .2, 0, 60, true, small ? PX : 0); return u; }); }
   lure(i: number) { return this.get('l' + i, () => { const o = mesh(bobber(i)); o.castShadow = false; o.position.y = Y + .06; o.scale.setScalar(2.6); const u = this.shoot(o, .5, .2, 2.4, 0, 0, 0, 40, true); o.geometry.dispose(); return u; }); }
   private person(w: Parameters<typeof lookWear> extends never ? never : ReturnType<typeof lookWear>, full: boolean, item = -1) { const p = new Person(w); Object.assign(p.st, { x: 0, y: Y, z: 0, yaw: Math.PI - .32, item }); for (let i = 0; i < 40; i++) p.update(1 / 60); p.mesh.castShadow = false; p.root.updateMatrixWorld(true); const u = full ? this.shoot(p.root, 0, 1.3, 5.9, 0, 1.06, 0, 28, true) : this.shoot(p.root, 0, 1.84 * (w.tall ?? 1), 2.6, 0, 1.74 * (w.tall ?? 1), 0, 20); p.dispose(); return u; }

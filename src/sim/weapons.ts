@@ -2,18 +2,20 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { BT, DT, EK, FX, PROJ, STYLE, TRICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
 import { clamp, lookDir, type V3 } from '../shared/math.ts';
-import { BEATS, canFire, plan, turn } from '../shared/reload.ts';
+import { BEATS, canFire, plan, turn, type Works } from '../shared/reload.ts';
 import { headAt, nearestOn, touch } from '../shared/reach.ts';
 import { P_HEIGHT } from '../shared/move.ts';
 import { BODY, bodyH, stuffAt } from '../shared/terrain.ts';
 import { shotOf, type Shot } from './tricks.ts';
 import type { Ent, Player, World } from './world.ts';
 
+/** What is in a player's gun, and in the bag for it. */
+const worksOf = (p: Player, id: number): Works => ({ rounds: p.ammo[id]!, seated: p.seated[id]!, ready: p.ready[id]!, spare: p.spare[id]! });
 export function weaponTick(w: World, p: Player, buttons: number, down: number, up: number): void {
   const id = p.slot - 1, g = WEAPONS[id]!, use = (buttons & BT.use) !== 0, aim = (buttons & BT.aim) !== 0; if (aim && !p.sighted) p.aimT = w.tick; p.aiming = p.sighted = aim;
   if (id === W.case) { p.charge = p.aiming ? Math.min(1, p.charge + DT / .75) : p.charge > 0 && use ? p.charge : 0; if (use && p.cd <= 0) { swing(w, p, p.charge > .72); p.charge = 0; } return; }
   if (id === W.fizz) { if (use && p.cd <= 0 && p.ammo[id]! > 0) p.charge = Math.min(1, p.charge + DT / .8); if (up & BT.use && p.charge > 0) { lob(w, p, p.charge); p.charge = 0; } else if (down & BT.use && p.ammo[id]! <= 0) w.fx(FX.dry, p.mv.x, p.mv.y + 1.3, p.mv.z, p.id); return; }
-  const G = { rounds: p.ammo[id]!, seated: p.seated[id]!, ready: p.ready[id]! }; if (p.reloadT > 0) { if (down & BT.use && p.cd <= 0 && canFire(G) && (id === W.shred || !p.plan!.beats.length)) stopReload(p); else return; } /* between two shells, or once the magazine is home, a shot goes first, if there can be one */ if (down & BT.reload && reload(w, p, id)) return;
+  const G = worksOf(p, id); if (p.reloadT > 0) { if (down & BT.use && p.cd <= 0 && canFire(G) && (id === W.shred || !p.plan!.beats.length)) stopReload(p); else return; } /* between two shells, or once the magazine is home, a shot goes first, if there can be one */ if (down & BT.reload && reload(w, p, id)) return;
   if (!(g.auto ? use : down & BT.use)) return; if (p.cd > 0) return; if (!canFire(G)) { if (!(down & BT.use) && G.rounds) return; w.fx(FX.dry, p.mv.x, p.mv.y + 1.3, p.mv.z, p.id); reload(w, p, id); return; }
   if (!--p.ammo[id]!) p.ready[id] = false; p.cd = g.rate; p.using = true; const o = w.eye(p), shot = shotOf(w, p, id, p.ammo[id]! <= 0 && p.seated[id]!), mul = upgDmg(w.levels[id]!), ads = p.aiming;
   if (id === W.flare) { const d = lookDir(p.yaw, p.pitch + .012), e = w.mk(EK.proj, PROJ.flare, o.x + d.x * .5, o.y + d.y * .5 - .06, o.z + d.z * .5, .1); e.vx = d.x * 44; e.vy = d.y * 44; e.vz = d.z * 44; e.ttl = 3; e.owner = p.id; e.size = mul; e.data = p.lag; e.shot = shot; e.from = o; w.fx(FX.flare, o.x, o.y, o.z, p.id); }
@@ -22,13 +24,13 @@ export function weaponTick(w: World, p: Player, buttons: number, down: number, u
   else { w.fx(FX.harpoon, o.x, o.y, o.z, p.id); shoot(w, p, o, [spread(w, p, ads ? 0 : .012)], g.range, g.dmg * mul, g.kick, 4, ads, id, shot); const d = lookDir(p.yaw, 0); w.knock(p, -d.x * 2.5, 0, -d.z * 2.5); }
   if (p.ammo[id]! <= 0) p.cd = Math.max(p.cd, .35);
 }
-function reload(w: World, p: Player, id: number): boolean { const g = { rounds: p.ammo[id]!, seated: p.seated[id]!, ready: p.ready[id]! }, P = plan(id, g); if (!P) return false; p.plan = P; p.from = g; p.reloadT = 1e-4; void w; return true; }
+function reload(w: World, p: Player, id: number): boolean { const g = worksOf(p, id), P = plan(id, g); if (!P) return false; p.plan = P; p.from = g; p.reloadT = 1e-4; void w; return true; }
 /** Whatever is done is done, and the rest is not. */
 export function stopReload(p: Player) { p.plan = null; p.reloadT = 0; }
 /** One tick of a reload: the steps that are due happen, and everybody hears them. */
 export function reloadTick(w: World, p: Player) {
   const P = p.plan, id = p.slot - 1; if (!P || p.reloadT <= 0) return; if (p.carry || p.downT > 0 || p.mv.wet) return stopReload(p); p.reloadT += DT;
-  while (P.beats.length && P.beats[0]!.t <= p.reloadT + 1e-6) { const b = P.beats.shift()!, g = { rounds: p.ammo[id]!, seated: p.seated[id]!, ready: p.ready[id]! }; turn(id, g, b.ev); p.ammo[id] = g.rounds; p.seated[id] = g.seated; p.ready[id] = g.ready; w.fx(FX.reload, p.mv.x, p.mv.y + 1.2, p.mv.z, p.id, id, BEATS.indexOf(b.ev)); }
+  while (P.beats.length && P.beats[0]!.t <= p.reloadT + 1e-6) { const b = P.beats.shift()!, g = worksOf(p, id); turn(id, g, b.ev); p.ammo[id] = g.rounds; p.spare[id] = g.spare!; p.seated[id] = g.seated; p.ready[id] = g.ready; w.fx(FX.reload, p.mv.x, p.mv.y + 1.2, p.mv.z, p.id, id, BEATS.indexOf(b.ev)); }
   if (p.reloadT >= P.end) stopReload(p);
 }
 function spread(w: World, p: Player, s: number): V3 { const a = w.rng.range(0, 6.283), r = Math.sqrt(w.rng.next()) * s; return lookDir(p.yaw + Math.cos(a) * r, clamp(p.pitch + Math.sin(a) * r, -1.57, 1.57)); }

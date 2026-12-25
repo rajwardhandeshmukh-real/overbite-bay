@@ -1,7 +1,7 @@
 // What is inside a gun, and the steps that fill it again. The host counts bullets with this, and every screen draws and plays the same steps from the same clock.
 import { W, WEAPONS } from './content.ts';
 /** `rounds` counts everything in the gun, the one in the chamber too. `seated`: the magazine is in. `ready`: one is in the chamber and the gun is shut. */
-export interface Works { rounds: number; seated: boolean; ready: boolean }
+export interface Works { rounds: number; seated: boolean; ready: boolean; /** Rounds in the bag. Left out where nobody counts them: then there are always enough. */ spare?: number }
 /** Sent as a number, so new ones go at the end. */
 export const BEATS = ['release', 'out', 'in', 'rack', 'open', 'eject', 'load', 'close', 'shell'] as const;
 export type BeatName = typeof BEATS[number];
@@ -15,7 +15,7 @@ const P = (kind: Plan['kind'], end: number, ...b: [BeatName, number][]): Plan =>
 
 /** What reloading would do now, or null if there is nothing to do. */
 export function plan(id: number, g: Works): Plan | null {
-  const mag = WEAPONS[id]?.mag ?? 0, more = g.rounds < mag;
+  const mag = WEAPONS[id]?.mag ?? 0, bag = g.spare ?? Infinity, more = g.rounds < mag && bag > 0;
   if (id === W.staple) {
     if (!g.seated) return g.ready ? P('finish', .84, ['in', .46]) : P('finish', 1.3, ['in', .46], ['rack', .98]);
     if (!g.ready && g.rounds) return P('finish', .62, ['rack', .3]); if (!more) return null; return g.ready ? P('tactical', 1.36, ['release', .22], ['out', .47], ['in', 1]) : P('dry', 2.14, ['release', .38], ['out', .59], ['in', 1.16], ['rack', 1.78]); /* a look at the open slide first, and a slap under the magazine after it is in */
@@ -25,11 +25,11 @@ export function plan(id: number, g: Works): Plan | null {
     if (!g.ready && g.rounds) return P('finish', .84, ['close', .48]); /* the bolt is still back */ if (!more) return null; return g.ready ? P('tactical', 1.86, ['release', .31], ['out', .57], ['in', 1.35]) : P('dry', 2.62, ['open', .3], ['release', .7], ['out', .94], ['in', 1.63], ['close', 2.23]);
   }
   if (id === W.flare) {
-    if (!g.ready && g.rounds >= mag) return P('finish', .46, ['close', .24]); if (!more) return null; if (!g.ready && g.rounds) return P('finish', 1.04, ['load', .5], ['close', .82]);
+    if (!g.ready && g.rounds && (g.rounds >= mag || !bag)) return P('finish', .46, ['close', .24]); if (!more) return null; if (!g.ready && g.rounds) return P('finish', 1.04, ['load', .5], ['close', .82]);
     return g.ready ? P('tactical', 1.2, ['open', .24], ['load', .7], ['close', 1]) : P('dry', 1.58, ['open', .24], ['eject', .5], ['load', 1.04], ['close', 1.36]);
   }
   if (id === W.shred) {
-    const b: [BeatName, number][] = []; let n = g.rounds, t = 0; if (!g.ready) { if (!n) { b.push(['shell', t = .44]); n++; } b.push(['rack', t += .32]); if (n >= mag) return P('finish', t + .3, ...b); } else if (!more) return null; t += b.length ? .4 : .42; for (; n < mag; n++, t += .33) b.push(['shell', t]); return P(g.ready ? 'tactical' : g.rounds ? 'finish' : 'dry', t - .33 + .26, ...b);
+    const b: [BeatName, number][] = []; const top = Math.min(mag, g.rounds + bag); let n = g.rounds, t = 0; if (!g.ready) { if (!n) { if (!bag) return null; b.push(['shell', t = .44]); n++; } b.push(['rack', t += .32]); if (n >= top) return P(g.rounds ? 'finish' : 'dry', t + .3, ...b); } else if (!more) return null; t += b.length ? .4 : .42; for (; n < top; n++, t += .33) b.push(['shell', t]); return P(g.ready ? 'tactical' : g.rounds ? 'finish' : 'dry', t - .33 + .26, ...b);
   }
   return null;
 }
@@ -44,8 +44,10 @@ export class ReloadClock {
   }
 }
 export function going(id: number, t: number, from: Works): Going | null { const p = t > 0 ? plan(id, from) : null; return p ? { id, t, plan: p, u: Math.min(1, t / p.end), from } : null; }
-/** One step happens. */
+/** How many a fresh magazine holds, for a reload that began like this. */
+export const coming = (id: number, from: Works) => Math.min(WEAPONS[id]!.mag, (from.spare ?? Infinity) + (from.seated ? from.rounds - (from.ready ? 1 : 0) : 0));
+/** One step happens. What goes into the gun comes out of the bag, and what was left in the old magazine goes back into it. */
 export function turn(id: number, g: Works, ev: BeatName): void {
-  const mag = WEAPONS[id]!.mag;
-  if (ev === 'out') { g.seated = false; g.rounds = g.ready ? 1 : 0; } else if (ev === 'in') { g.seated = true; g.rounds = mag + (g.ready ? 1 : 0); } else if (ev === 'open') g.ready = false; else if (ev === 'rack' || ev === 'close') g.ready = g.rounds > 0; else if (ev === 'load') g.rounds = mag; else if (ev === 'shell') g.rounds = Math.min(mag, g.rounds + 1);
+  const mag = WEAPONS[id]!.mag, take = (n: number) => { const k = Math.min(n, g.spare ?? Infinity); g.rounds += k; if (g.spare !== undefined) g.spare -= k; };
+  if (ev === 'out') { const stay = g.ready ? 1 : 0; if (g.spare !== undefined) g.spare += g.rounds - stay; g.seated = false; g.rounds = stay; } else if (ev === 'in') { g.seated = true; take(mag); } else if (ev === 'open') g.ready = false; else if (ev === 'rack' || ev === 'close') g.ready = g.rounds > 0; else if (ev === 'load') take(mag - g.rounds); else if (ev === 'shell') take(Math.min(1, mag - g.rounds));
 }

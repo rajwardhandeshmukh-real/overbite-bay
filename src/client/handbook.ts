@@ -11,7 +11,7 @@ export const PAGES: readonly Page[] = [
   ] },
   { id: 'fight', name: 'Fighting', rows: [
     { icon: { weapon: 0 }, title: 'Briefcase', text: 'Press {use} to swing. Hold {aim} first, then swing, for a home run. It never runs out, unlike your patience.' },
-    { icon: { weapon: 1 }, title: 'Guns', text: 'Press {use} to fire, hold {aim} to aim and press {reload} to reload. Stop halfway and whatever is already in stays in. The shop sells and upgrades them, and asks nothing.' },
+    { icon: { weapon: 1 }, title: 'Guns', text: 'Press {use} to fire, hold {aim} to aim and press {reload} to reload. The big number is the gun, the small one your bag. The shop has an Ammo page for empty bags.' },
     { icon: { weapon: 5 }, title: 'Fizz Bomb', text: 'Hold {use} and let go to throw it further. It also goes off under water, and it refills by itself. Nobody has looked into how.' },
     { icon: { fish: 6 }, title: 'They do not give up', text: 'A landed fish fights until it is belly up or you are flat on your back. Falling into the sea does not end it. It lives there. Swimming takes both hands: weapons are put away and a fish you carry floats off.' },
     { icon: { key: 'inspect' }, title: 'Look it over', text: 'Press {inspect} to turn over whatever you are holding. A fish in your arms also shows its weight, its badges and what the scale will pay.' },

@@ -47,7 +47,7 @@ export class GameHost {
     else {
       let id = [0, 1, 2, 3].find(i => !this.w.players.some(q => q.id === i));
       if (id === undefined) { const away = this.w.players.find(q => !q.online); if (away) { id = away.id; for (const [t, i] of this.tokens) if (i === id) this.tokens.delete(t); this.w.removePlayer(id); } } // a seat held for someone who left goes to whoever turns up
-      if (id === undefined) return this.reject(c, 'full'); p = this.w.addPlayer(id, this.named(m.look, id)); this.tokens.set(m.token, id);
+      if (id === undefined) return this.reject(c, 'full'); p = this.w.addPlayer(id, this.named(m.look, id)); if (c.local) this.d.moveIn(p); this.tokens.set(m.token, id);
     }
     c.player = p; c.token = m.token; this.send(c, { t: 'welcome', id: p.id, proto: PROTOCOL, ver: GAME_VERSION }); this.send(c, this.d.meta()); const tags = this.w.ents.filter(e => e.mult !== 1 && e.kind === EK.fish && e.flags & EF.dead).map(e => [FX.tag, e.x, e.y, e.z, e.mult, 0, e.id]); if (tags.length) this.send(c, { t: 'fx', l: tags.slice(0, 60) }); this.d.dirty = true; this.onRoster();
   }
@@ -76,7 +76,7 @@ export class GameHost {
     for (const c of this.conns) {
       const p = c.player; if (!p || (!c.local && !net) || !c.link.ready()) continue;
       shared ??= { tick: w.tick, players: w.players.map(q => w.playerSnap(q)), ents: w.ents.map(e => w.entSnap(e)), shoals: w.shoalSnaps(), boss: w.boss?.snap() ?? null };
-      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, ammo: p.ammo, seated: p.seated, ready: p.ready, reload: p.reloadT, from: p.from, fizz: p.fizzT / WEAPONS[W.fizz]!.reload } }), false);
+      c.link.send(encodeSnapshot({ ...shared, own: { ack: p.lastSeq, mv: p.mv, ammo: p.ammo, spare: p.spare, seated: p.seated, ready: p.ready, reload: p.reloadT, from: p.from, fizz: p.fizzT / WEAPONS[W.fizz]!.reload } }), false);
     }
   }
 }

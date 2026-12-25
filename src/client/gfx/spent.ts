@@ -26,8 +26,8 @@ export class Spent {
 const A = new THREE.Vector3(), B = new THREE.Vector3(), T = new THREE.Quaternion();
 /** How a line hangs between two ends: 0 at both, 1 in the middle, whatever its real sag. `ratio` is sag over span: the slacker it is, the fuller the curve. */
 export function catenary(u: number, ratio: number): number { const k = Math.min(4, Math.max(.05, ratio * 4)), c = Math.cosh(k); return (c - Math.cosh(k * (2 * u - 1))) / (c - 1); }
-/** Only the triangles of one moving part, as a thing of its own, standing around its own middle. `userData.mid` is where that was in the gun. */
-export function partGeo(g: THREE.BufferGeometry, part: number): THREE.BufferGeometry {
-  const s = g.getAttribute('aSway'), keep: number[] = []; for (let i = 0; i < s.count; i += 3) if (Math.floor(s.getX(i) + .001) === part) keep.push(i, i + 1, i + 2); const o = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) { const k = a.itemSize, src = a.array as Float32Array, d = new (src.constructor as Float32ArrayConstructor)(keep.length * k); keep.forEach((v, i) => { for (let j = 0; j < k; j++) d[i * k + j] = src[v * k + j]!; }); o.setAttribute(n, new THREE.BufferAttribute(d, k, a.normalized)); }
+/** Only the triangles of one moving part, as a thing of its own, standing around its own middle. `userData.mid` is where that was in the gun. With `front`, only what sticks out further ahead than that many metres. */
+export function partGeo(g: THREE.BufferGeometry, part: number, front = -9): THREE.BufferGeometry {
+  const s = g.getAttribute('aSway'), P = g.getAttribute('position'), keep: number[] = []; for (let i = 0; i < s.count; i += 3) if (Math.floor(s.getX(i) + .001) === part && P.getZ(i) < -front) keep.push(i, i + 1, i + 2); const o = new THREE.BufferGeometry(); for (const [n, a] of Object.entries(g.attributes)) { const k = a.itemSize, src = a.array as Float32Array, d = new (src.constructor as Float32ArrayConstructor)(keep.length * k); keep.forEach((v, i) => { for (let j = 0; j < k; j++) d[i * k + j] = src[v * k + j]!; }); o.setAttribute(n, new THREE.BufferAttribute(d, k, a.normalized)); }
   o.computeBoundingBox(); o.boundingBox!.getCenter(A); o.userData.mid = A.toArray(); o.translate(-A.x, -A.y, -A.z); const w = o.getAttribute('aSway'); for (let i = 0; i < w.count; i++) w.setX(i, 0); o.computeBoundingSphere(); return o;
 }
