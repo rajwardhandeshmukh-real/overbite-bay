@@ -4,7 +4,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { exact, plain, rounded, strip, type Geo, type Paint } from '../geo.ts';
 import type { Mark } from '../marks.ts';
 import { ETCH, FIN } from '../steel.ts';
-import { BLUE, CHROME, DARK, RX, RY, STEEL, bar, blade, block, both, disc, kit, label, model, muzzle, part, side, type Model, type Out } from './tools.ts';
+import { BLUE, CHROME, DARK, RX, RY, STEEL, bar, block, both, disc, kit, label, model, muzzle, part, side, type Model, type Out } from './tools.ts';
 /** The middle of the bore, that of the telescope, where the cartridge stands with its foot, and how thick the bolt is. */
 const Y = .104, S = .15, FOOT = .1622, BOLT = .0102;
 type Pt = [number, number];

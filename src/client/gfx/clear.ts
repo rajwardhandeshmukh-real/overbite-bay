@@ -27,9 +27,9 @@ export function escape(item: number, parts: readonly THREE.Matrix4[], at: THREE.
 }
 const FREE = (p: Place, item: number) => p === 'away' || item === 4 && p === 'mag';
 /** 0 at a place where the hand is meant to touch, 1 on the way. */
-export function between01(a: Place, b: Place, u: number, item: number): number { if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * 1.6 : u), FREE(b, item) ? 0 : near(1 - u)); }
-/** Which way out: from under a gun downwards, otherwise to the hand's own side. */
-export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3, item = 0): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' || p === 'mag' && item === 5 /* flush with the belly of the rifle: that hand comes and goes from below */ ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
+export function between01(a: Place, b: Place, u: number, item: number): number { if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * (item === 5 ? 2.4 : 1.6) : u), FREE(b, item) ? 0 : near(1 - u)); }
+/** Which way out: from under a gun downwards, otherwise to the hand's own side. The magazine of the rifle is flush with its belly, and the fingers lie round it as they do round the fore-end: that hand comes and goes straight from below. */
+export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3, item = 0): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' || p === 'mag' && item === 5 ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? item === 5 ? .85 * k - 1 : -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
 /** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */
 export class Dodge {
   private at = new THREE.Vector3(); private want = new THREE.Vector3(); private dir = new THREE.Vector3(); private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion();
