@@ -105,7 +105,7 @@ export class World {
   vel(e: Ent, vx: number, vy: number, vz: number, set = false) { for (const b of [e.body, e.tail]) if (b) { const v = b.linvel(); b.setLinvel(set ? { x: vx, y: vy, z: vz } : { x: v.x + vx, y: v.y + vy, z: v.z + vz }, true); } if (set) { e.vx = vx; e.vy = vy; e.vz = vz; } else { e.vx += vx; e.vy += vy; e.vz += vz; } }
   spinUp(e: Ent, k: number) { const a = () => this.rng.range(-k, k); e.body?.setAngvel({ x: a(), y: a(), z: a() }, true); e.tail?.setAngvel({ x: a(), y: a(), z: a() }, true); }
   /** Knock a loose thing about; light things fly, heavy things nudge. */
-  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); const v = Math.hypot(e.vx, e.vy, e.vz), m = 40 / v; if (m < 1) this.vel(e, e.vx * m, e.vy * m, e.vz * m, true); /* several bombs at once */ this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
+  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); const v = Math.hypot(e.vx, e.vy, e.vz), m = 40 / v; if (m < 1) this.vel(e, e.vx * m, e.vy * m, e.vz * m, true); /* several bombs at once */ if (e.fish) this.drag(e, false); this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
   dead(e: Ent) { return (e.flags & EF.dead) !== 0; } species(e: Ent) { return SPECIES[e.sub]!; }
   /** Resting on something. A long fish on uneven ground may touch it only with its nose or tail, so then the physics is asked. */
   onFloor(e: Ent, extra = .16) {
@@ -142,7 +142,7 @@ export class World {
   }
   /** `self`: it did this to itself. The player it was after still gets the credit, but there is nothing to show off and nothing left to sell. */
   kill(e: Ent, by: number, b: Blow = {}, full = false, self = false) {
-    e.hp = 0; e.fish!.t = 0; if (e.fish!.leap) this.solid(e, 'all'); this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, F = e.fish!; if (F.loot > 0) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 0, by); } F.loot = 0;
+    e.hp = 0; e.fish!.t = e.fish!.still = 0; if (e.fish!.leap) this.solid(e, 'all'); this.heavy(e); e.flags = (e.flags | EF.dead) & ~(EF.angry | EF.shock); const p = this.players.find(q => q.id === by) ?? null, F = e.fish!; if (F.loot > 0) { this.onSteal(-F.loot); this.fx(FX.sell, e.x, e.y, e.z, F.loot, 0, by); } F.loot = 0;
     if (!p) { this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, null, []); return; } p.stats.kills++; if (self) { this.fx(FX.kill, e.x, e.y, e.z, e.sub, e.mult, by); this.onKill(e, p, []); return; } p.run = this.tick - p.runT <= TRICK.rapid * TICK ? p.run + 1 : 1; p.runT = this.tick; if (this.tally) this.tally.push({ e, p, b, full, run: p.run }); else this.score(e, p, b, 1, p.run, full);
   }
   explode(x: number, y: number, z: number, R: number, dmg: number, by: number, own = false, shot: Shot | null = null) {
@@ -291,8 +291,12 @@ export class World {
     if (wet && this.blastT <= 0 && !this.boss) { this.blastT = 14; const n = 1 + this.rng.int(3); for (let i = 0; i < n; i++) { const p = this.players.find(q => q.id === owner); if (p) { const f = this.spawnFish(this.pickSpecies(1), x + this.rng.range(-1, 1), .6, z + this.rng.range(-1, 1), this.rng.range(.75, 1.1)); launchTo(this, f, p, .5); p.stats.caught++; this.onCatch(f.sub, false, owner, f.size); } } }
   }
   /** A finished fish on a roof slides off, and one behind the counter is thrown back over it. Nothing you have earned may lie where you cannot get it. */
-  /** To the physics a fish is a smooth round log, which would roll down any beach. A finished one lies like a sack: on dry ground it stops rolling almost at once, and then stays there until something moves it, unless the ground is steep. Through the air, in the water and in your hands it moves freely. */
-  private limp(e: Ent, floor: boolean) { const lies = floor && e.wet <= 0 && e.quiet <= 0 && !(e.flags & EF.held) && e.y - e.r - groundAt(this.level, e.x, e.z) < .35; /* not on a roof: it has to come down from there */ e.body?.setAngularDamping(lies ? 40 : 1.4); e.tail?.setAngularDamping(lies ? 40 : 2.2); const F = e.fish!; if (F.rest) { if (e.body?.isSleeping()) return; F.rest = false; F.still = 0; } /* something ran into it */ if (!lies || F.still < .25) return; const k = slopeAt(this.level, e.x, e.z); if (Math.hypot(k.x, k.z) < .9) { e.body?.sleep(); e.tail?.sleep(); F.rest = true; } }
+  /** To the physics a fish is a smooth round log, which would roll down any beach. A finished one lies like a sack: on dry ground it stops rolling almost at once, and then stays there until something moves it, unless the ground is steep. Through the air, in the water and in your hands it moves freely, and so does one that still stands on its nose or leans on something: it has to fall over first. */
+  private limp(e: Ent, floor: boolean) {
+    const F = e.fish!, k = slopeAt(this.level, e.x, e.z), a = qrot(e.q, { x: 0, y: 0, z: 1 }), up = !!e.tail && Math.abs(a.y - k.x * a.x - k.z * a.z) > .3, lies = floor && !up && e.wet <= 0 && e.quiet <= 0 && !(e.flags & EF.held) && e.y - e.r - groundAt(this.level, e.x, e.z) < .35; /* not on a roof: it has to come down from there */
+    this.drag(e, lies); if (F.rest) { if (e.body?.isSleeping()) return; F.rest = false; F.still = 0; } /* something ran into it */ if (lies && F.still >= .25 && Math.hypot(k.x, k.z) < .9) { e.body?.sleep(); e.tail?.sleep(); F.rest = true; }
+  }
+  private drag(e: Ent, lies: boolean) { e.body?.setAngularDamping(lies ? 40 : 1.4); e.tail?.setAngularDamping(lies ? 40 : 2.2); }
   private slip(e: Ent) {
     const F = e.fish!; if (e.flags & EF.held || e.air > .3 || Math.hypot(e.vx, e.vy, e.vz) > .7) { F.still = 0; return; } F.still += DT; if (F.still < 1.6) return; F.still = .6;
     for (const s of this.level.structs) { const top = HIGH[s.t]; if (!top) continue; const dx = e.x - s.x, dz = e.z - s.z, d = Math.hypot(dx, dz), y = e.y - s.y; if (d > 5 * s.s) continue; const c = Math.cos(s.yaw), n = Math.sin(s.yaw), x = dx * c - dz * n, z = dx * n + dz * c;
