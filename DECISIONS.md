@@ -277,3 +277,19 @@ The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a 
 - **The shop opens at the Ammo page when a bag is less than a third full,** because that is what you came for. "Fill everything" does all guns at once.
 - **Your bag is saved with your game;** a friend's bag is remembered as long as the room is open.
 - **The lunch things land now.** Each hung on a spring that swung past its place on the way back, up to 22 mm into the table or the lid. Now it stops at the surface with a small knock, and a tilted one rests on its lowest corner.
+
+## Real weapons and real light (2.7.0)
+- **You asked for several helpers at once.** Your first brief said "no parallel subagents"; your newest message replaces that. Each helper works in its own copy of the project, and the copies are joined afterwards. The memory limits stay: heavy jobs still take turns.
+- **The memory guard leaves your game alone.** It used to count everything that runs from this folder as mine, also a game you had opened yourself, and could have closed it. It now ignores a game opened the normal way. The limit for the whole Mac still sees it.
+- **Each weapon follows one real kind, not one brand.** Sizes, working parts and handling come from the real ones: an 18-inch military machete, a 26.5 mm signal pistol, a roller-delayed 9 mm submachine gun, a 12-gauge pump shotgun, a .300 magnum bolt-action rifle, a pineapple grenade. Makers' names and logos belong to the makers, so all engravings are our own.
+- **They keep a nickname from the office.** The submachine gun is the Stapler, the shotgun the Shredder, and the rifle is still The Last Word.
+- **What changes in play, because the real ones work like that:**
+  - The flare pistol holds one flare (it was 4) and loads the next by itself. Each flare hurts more.
+  - The submachine gun has 30 rounds (it was 36) and shoots faster. It does not stay open when it is empty, so a reload from empty begins with the cocking handle and ends with a slap on it.
+  - From empty, the first shell goes straight into the side of the shotgun and can be fired at once. The others go in from below, one at a time.
+  - The machete cuts from alternating sides. The home run is a blow with the flat of the blade.
+  - The left hand pulls the grenade's pin while you wind up.
+- **Your bag still fits.** A save with more rounds than a bag now holds starts with a full bag; nothing else in a save changes.
+- **"Last bullet" is not given for the flare pistol.** With one round in it, every shot would be the last.
+- **Everybody needs 2.7.0.** The guns hold different numbers of rounds, so an older copy gets the "different game version" message.
+- **The reflections are a small live picture of the surroundings,** one of its six sides drawn anew in every picture, instead of a finished photo of some other place. That keeps it cheap enough for a laptop, and it is what you really stand next to.
