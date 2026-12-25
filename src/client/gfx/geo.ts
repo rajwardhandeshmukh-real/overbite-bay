@@ -185,6 +185,8 @@ export function sheet(g: Geo, f: (i: number, j: number) => T3, ni: number, nj: n
 function drop(this: THREE.BufferAttribute) { this.array = new (this.array.constructor as Float32ArrayConstructor)(0); }
 /** For shapes that are built fresh whenever they are needed: once the graphics chip has them, the page keeps no copy. */
 export function chipOnly(o: THREE.Object3D) { o.traverse(k => { const g = (k as THREE.Mesh).geometry; if (!g) return; if (!g.boundingSphere) g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a && 'onUpload' in a && !(a as THREE.InstancedBufferAttribute).isInstancedBufferAttribute) (a as THREE.BufferAttribute).onUpload(drop); }); }
+/** Building and first drawing an island leave a lot of scraps behind. The browser would get round to them five to eight seconds later, just when the music needs the room. */
+export const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 const painted = new Set<() => void>();
 /** The graphics chip has forgotten everything: paint every sheet again. */
 export const repaint = () => { for (const f of painted) f(); };

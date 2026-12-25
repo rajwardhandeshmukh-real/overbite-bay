@@ -13,6 +13,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 STATE="$ROOT/.guard"; mkdir -p "$STATE"
 PIDS="$STATE/pids"; touch "$PIDS"
 OWN_LIMIT_MB="${GUARD_OWN_MB:-$(cat "$STATE/own_limit_mb" 2>/dev/null || echo 3072)}"
+USER_LIMIT_MB=3072
 TOTAL_LIMIT_MB="${GUARD_TOTAL_MB:-7168}"
 MIN_DISK_GB=6
 PROJECT_LIMIT_MB=3072
@@ -32,6 +33,13 @@ own_table() { # prints: pid rss_kb command
       for(i=1;i<=k;i++){ p=ids[i]; if((p in own) && p!=ENVIRON["SELF"]) print p, rss[p], cmd[p] } }'
 }
 own_mb()   { own_table | awk '{s+=$2} END{printf "%d", s/1024}'; }
+# The plain sum above counts shared pages once per process and pages that were already given back, so it runs a
+# third too high for a browser engine. This is the real cost, as Activity Monitor shows it. It takes a moment, so it
+# is only asked when the plain sum is over the cap. A process it cannot measure counts with its plain size.
+real_mb()  { local t; t=$(own_table); { echo "$t"; echo "--"; /usr/bin/footprint $(echo "$t" | awk '{print $1}') 2>/dev/null; } | awk '
+    /^--$/{ second=1; next } !second{ plain[$1]=$2/1024; next }
+    /\[[0-9]+\]:.*Footprint:/{ p=$0; sub(/\]:.*/,"",p); sub(/.*\[/,"",p); v=$0; sub(/.*Footprint: */,"",v); split(v,a," "); m=a[1]; if(a[2]=="KB") m/=1024; if(a[2]=="GB") m*=1024; if(p in plain) real[p]=m }
+    END{ for(p in plain) s+=(p in real)?real[p]:plain[p]; printf "%d", s }'; }
 total_mb() { vm_stat | awk '/page size of/{for(i=1;i<=NF;i++) if($i=="of") ps=$(i+1)}
   /^Pages active/{a=$3} /^Pages wired/{w=$4} /occupied by compressor/{c=$5}
   END{printf "%d", (a+w+c)*ps/1048576}'; }
@@ -48,11 +56,12 @@ stop_ours() { # everything of ours except caffeinate unless "all"
   for p in $list; do ps -p "$p" >/dev/null 2>&1 && kill -KILL "$p" 2>/dev/null; done
 }
 
-report() { OWN=$(own_mb); TOT=$(total_mb); DSK=$(disk_gb); peak own "$OWN"; peak total "$TOT"; }
-line() { echo "[guard $(date +%H:%M:%S)] ours ${OWN}MB/${OWN_LIMIT_MB}MB  mac ${TOT}MB/${TOTAL_LIMIT_MB}MB  disk free ${DSK}GB"; }
+# My own cap is held against the real cost, the user's 3 GB against the plain sum, which is the stricter of the two.
+report() { PLAIN=$(own_mb); OWN=$PLAIN; [ "$PLAIN" -gt "$OWN_LIMIT_MB" ] && OWN=$(real_mb); TOT=$(total_mb); DSK=$(disk_gb); peak own "$OWN"; peak total "$TOT"; }
+line() { echo "[guard $(date +%H:%M:%S)] ours ${OWN}MB/${OWN_LIMIT_MB}MB (plain sum ${PLAIN}MB/${USER_LIMIT_MB}MB)  mac ${TOT}MB/${TOTAL_LIMIT_MB}MB  disk free ${DSK}GB"; }
 enforce() {
   report
-  if [ "$OWN" -gt "$OWN_LIMIT_MB" ] || [ "$TOT" -gt "$TOTAL_LIMIT_MB" ]; then
+  if [ "$OWN" -gt "$OWN_LIMIT_MB" ] || [ "$PLAIN" -gt "$USER_LIMIT_MB" ] || [ "$TOT" -gt "$TOTAL_LIMIT_MB" ]; then
     line; echo "[guard] LIMIT PASSED - stopping our processes:"; own_table
     { line; echo STOPPED; own_table; } >> "$STATE/incidents.log"
     stop_ours; return 1
@@ -60,6 +69,8 @@ enforce() {
   if [ "$DSK" -lt "$MIN_DISK_GB" ]; then line; echo "[guard] under ${MIN_DISK_GB}GB free disk"; stop_ours; return 1; fi
   return 0
 }
+# Forget processes that ended long ago: asking about hundreds of them made every look take seconds.
+prune() { local keep=""; while IFS='|' read -r pid st; do [ -n "$pid" ] && [ "$(start_of "$pid")" = "$st" ] && keep="$keep$pid|$st"$'\n'; done < "$PIDS"; printf '%s' "$keep" > "$PIDS"; }
 register() { echo "$1|$(start_of "$1")" >> "$PIDS"; }
 
 case "${1:-status}" in
@@ -78,7 +89,7 @@ case "${1:-status}" in
       done
       echo $$ > "$STATE/lock/pid"; trap 'rm -f "$STATE/lock/pid"; rmdir "$STATE/lock" 2>/dev/null' EXIT; export GUARD_HELD=$$
     fi
-    enforce || exit 1; line
+    prune; enforce || exit 1; line
     export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=1536}"
     "$@" & CHILD=$!; register $CHILD
     while kill -0 $CHILD 2>/dev/null; do enforce || { wait $CHILD 2>/dev/null; exit 99; }; sleep 1; done

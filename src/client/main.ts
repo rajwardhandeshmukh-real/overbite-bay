@@ -19,7 +19,7 @@ import { bossSoon, nearest, Sound, type Tune } from './audio/sound.ts';
 import { Controls } from './input.ts';
 import { cleanSettings, defaults, turnOk, type Settings } from './settings.ts';
 import { logo } from './dom.ts';
-import { Stage } from './gfx/stage.ts';
+import { tidy } from './gfx/geo.ts'; import { Stage } from './gfx/stage.ts';
 import { WorldView } from './gfx/view.ts';
 import { FishBody } from './gfx/fish.ts';
 import { Late } from './gfx/slot.ts';
@@ -42,8 +42,6 @@ const firstSave = () => { const s = newSave(token()); s.look.skin = pick(5); s.l
 const WORLD = /^(?!ui\.|lunch\.)/;
 const TUNES: Tune[] = ['key', 'cove', 'rock'], BOSSES: Tune[] = ['boss1', 'boss2', 'boss3'], ACT = BT.grab | BT.use | BT.aim;
 
-/** Building an island leaves a lot of scraps behind. Sweep them up while the loading card still covers the screen. */
-const tidy = () => (globalThis as { gc?: () => void }).gc?.();
 class App implements Game {
   s: Settings = defaults(); save: SaveData = firstSave(); private loaded = false; thumbs!: Thumbs; client: GameClient | null = null; hostG: GameHost | null = null; peer: PeerHost | null = null; isHost = false; code = ''; room: Game['room'] = 'none'; snd = new Sound(); ctl!: Controls; fullscreen = false;
   stage!: Stage; wv!: WorldView; menus!: Menus; hud!: Hud; cast: { p: Person; f: (t: number, p: Person) => void }[] = []; leapers: { b: FishBody; t: number; x: number; z: number; d: number }[] = [];

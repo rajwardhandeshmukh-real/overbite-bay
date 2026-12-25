@@ -23,6 +23,8 @@ const NEXT: Partial<Record<Tune, Tune>> = { key: 'boss1', cove: 'boss2', rock: '
 const LOOPS: Partial<Record<LoopName, string>> = { sea: 'sea', wind: 'wind', birds: 'birds', lava: 'lava', fire: 'fireloop', zap: 'zaploop', sing: 'linesing' };
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
+/** Gives the numbers back at once. A tune is 26 MB, and the browser does not count these when it decides whether to clean up. */
+const spill = (ch: Float32Array<ArrayBuffer>[]) => { for (const d of ch) (d.buffer as ArrayBuffer & { transfer(n: number): ArrayBuffer }).transfer(0); };
 interface Loaded { calm: AudioBuffer; heat: AudioBuffer | null; asked: boolean; used: number }
 interface Deck { tune: Tune; t0: number; gain: GainNode; hot: GainNode; calm: AudioBufferSourceNode; heat: AudioBufferSourceNode | null; gone: number }
 interface Voice { n: string; src: AudioBufferSourceNode; gain: GainNode; level: number; end: number }
@@ -68,11 +70,11 @@ export class Sound {
     this.stock();
     if (this.want) { if (this.tunes.has(this.want)) this.cross(this.want); else this.fetch(); }
   }
-  private make(ch: Float32Array<ArrayBuffer>[], rate: number) { const b = new AudioBuffer({ length: ch[0]!.length, numberOfChannels: ch.length, sampleRate: rate }); ch.forEach((d, i) => b.copyToChannel(d, i)); return b; }
+  private make(ch: Float32Array<ArrayBuffer>[], rate: number) { const b = new AudioBuffer({ length: ch[0]!.length, numberOfChannels: ch.length, sampleRate: rate }); ch.forEach((d, i) => b.copyToChannel(d, i)); spill(ch); return b; }
   /** A whole tune is 26 MB: copied a slice at a time, so no frame waits for it. */
   private pour(ch: Float32Array<ArrayBuffer>[], done: (b: AudioBuffer) => void): () => void {
     const n = ch[0]!.length, b = new AudioBuffer({ length: n, numberOfChannels: ch.length, sampleRate: RATE }), STEP = 1 << 18; let at = 0, over = false;
-    const go = () => { if (over) return; ch.forEach((d, i) => b.copyToChannel(d.subarray(at, Math.min(n, at + STEP)), i, at)); at += STEP; if (at < n) setTimeout(go, 4); else done(b); }; go(); return () => { over = true; };
+    const go = () => { if (over) { spill(ch); return; } ch.forEach((d, i) => b.copyToChannel(d.subarray(at, Math.min(n, at + STEP)), i, at)); at += STEP; if (at < n) setTimeout(go, 4); else { spill(ch); done(b); } }; go(); return () => { over = true; };
   }
   /** Runs a job in its own worker, which is thrown away afterwards so its memory goes back. Without workers it runs here, a few milliseconds at a time. */
   private run(ask: Ask, got: (r: Reply) => void): () => void {
@@ -110,8 +112,14 @@ export class Sound {
     if (!this.ctx) { this.stock(); this.fetch(); return; }
     if (!tune) { this.leave(FADE); return; }
     if (this.deck?.tune === tune) return;
-    if (this.tunes.has(tune)) this.cross(tune); else { if (tune === 'victory') this.leave(1.2); this.fetch(); }
+    if (this.tunes.has(tune)) this.cross(tune); else { if (tune === 'victory') this.leave(1.2); if (this.away > this.ctx.currentTime) this.away = this.ctx.currentTime + 2; else this.fetch(); }
   }
+  /** The boat leaves. What this island's band still had to play is thrown out now, and the next one tunes up when the new island stands: the graphics chip needs that room for a moment. */
+  sail() {
+    const c = this.ctx; if (!c) return; this.away = c.currentTime + 8; this.job?.stop(); this.job = null; const d = this.deck, got = d && this.tunes.get(d.tune); for (const t of [...this.tunes.keys()]) if (!this.busy(t)) this.tunes.delete(t);
+    if (d?.heat && got && this.heat < .02 && d.hot.gain.value < .004) { d.heat.stop(); d.heat.disconnect(); d.heat = null; got.heat = null; got.asked = false; }
+  }
+  /** Until when nothing new is made. */ private away = 0;
   private fetch() { const t = this.want; if (t && !this.tunes.has(t)) this.render(t, false); }
   private render(tune: Tune, heat: boolean) {
     if (this.job || this.failed.has(tune + heat)) return;
@@ -125,7 +133,7 @@ export class Sound {
   }
   /** Quiet moments are for homework: the fight layer first, then the boss. */
   private next() {
-    if (this.job || this.leaving.length || this.banking) return; const t = this.want; if (!t) return; const got = this.tunes.get(t); if (!got) { this.fetch(); return; } if (this.deck?.tune !== t) return;
+    if (this.job || this.leaving.length || this.banking || this.away > this.ctx!.currentTime) return; const t = this.want; if (!t) return; const got = this.tunes.get(t); if (!got) { this.fetch(); return; } if (this.deck?.tune !== t) return;
     if (!got.asked && (t === 'key' || t === 'cove' || t === 'rock')) { got.asked = true; this.render(t, true); return; } const n = NEXT[t]; if (n && this.soon && !this.tunes.has(n)) this.render(n, false); if (n && !this.soon && !this.busy(n)) this.tunes.delete(n);
   }
   private size() { let b = 0; for (const t of this.tunes.values()) b += (t.calm.length + (t.heat?.length ?? 0)) * 8; return b; }
@@ -163,6 +171,7 @@ export class Sound {
   }
   /** Something happened in the world. The meaning of a and b depends on the code; see layers(). */
   fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number, c = 0) {
+    if (code === FX.travel) this.sail();
     if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log); if (code === FX.spin) this.still(/^(win\.|hopper)/); /* a new pull: the band packs up */
     const dx = x - this.ear.x, dy = y - this.ear.y, dz = z - this.ear.z, d = Math.hypot(dx, dy, dz), sn = Math.sin(this.ear.yaw), cs = Math.cos(this.ear.yaw), side = (dx * cs - dz * sn) / Math.max(1.5, d), ahead = (-dx * sn - dz * cs) / Math.max(1.5, d);
     for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * (l.exact ? 1 : rnd(.965, 1.035)), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
