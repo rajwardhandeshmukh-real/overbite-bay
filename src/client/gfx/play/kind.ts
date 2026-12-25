@@ -27,7 +27,7 @@ export type Key = readonly [t: number, x: number, y: number, z: number, rx: numb
 /** A number that goes from one value to the next. */
 export type Track = readonly (readonly [t: number, v: number])[];
 /** Little noises of handling. */
-export type Foley = 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap' | 'draw' | 'home' | 'tap' | 'line' | 'sling' | 'blade' | 'wood';
+export type Foley = 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap' | 'draw' | 'home' | 'tap' | 'line' | 'sling' | 'blade' | 'wood' | 'cloth' | 'palm' | 'thumb';
 export interface Show { keys: readonly Key[]; /** Little noises, each on the frame of what makes it. */ snd: readonly (readonly [number, Foley])[]; /** Where the two hands go meanwhile, and what moves on the thing itself. */ left?: readonly Stop[]; right?: readonly Stop[]; rig?: Partial<Record<keyof Rig, Track>>; /** The magazine comes this far out of its place. */ slip?: Track; /** The line is let go here. */ pluck?: number; /** With no magazine in it there is nothing more to see after this. */ bare?: number; /** The fingers take a slightly better hold, one after another, from here on. */ shift: readonly number[] }
 /** What is going on with it now, reloads apart. `k`: 0 a shot, 1 a swing, 2 a home run, 3 a throw, and `act` the seconds since. `nth` counts swings, so that they can come from the other side. */
 export interface Now { t: number; act: number; k: number; nth: number; charge: number; ads: number; works: Works; mv: number }

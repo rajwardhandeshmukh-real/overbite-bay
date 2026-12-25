@@ -16,7 +16,7 @@ const GROUND = [
 ] as const;
 
 /** The colour of the ground from afar, grass and all, for a mix of the four layers. */
-export function soil(isle: number, w: readonly number[]): RGB { const T = GROUND[isle]!.tint, g = GRASS[isle]!, c: RGB = [0, 0, 0]; T.forEach((t, i) => { const q = i === 1 ? mix(rgb(g.lo), rgb(g.hi), .4) : rgb(t); for (const k of [0, 1, 2] as const) c[k] += q[k] * w[i]! * .9; }); return c; }
+export function soil(isle: number, w: readonly number[]): RGB { const T = GROUND[isle]!.tint, g = GRASS[isle]!, c: RGB = [0, 0, 0]; T.forEach((t, i) => { const q = i === 1 ? mix(rgb(g.lo), rgb(g.hi), .4) : rgb(t); for (const k of [0, 1, 2] as const) c[k] += q[k] * w[i]! * [.9, .85, .6][isle]!; }); /* less than the tint: the cracks and ripples in it are dark */ return c; }
 export function heightTex(L: Level): THREE.DataTexture { const n = N + 1, d = new Uint16Array(n * n); for (let i = 0; i < n * n; i++) d[i] = THREE.DataUtils.toHalfFloat(L.h[i]!); const t = new THREE.DataTexture(d, n, n, THREE.RedFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
 /** r: grass, g: how open to the sky (soft contact shadows), b: path, a: slow colour drift. */
 export function maskTex(L: Level): THREE.DataTexture {
