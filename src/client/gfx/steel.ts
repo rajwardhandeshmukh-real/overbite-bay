@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { paint, type Geo } from './geo.ts';
 import { air, cold, GLSL_BUMP, GLSL_GLOW, U } from './mat.ts';
 import { RIPPLE } from './motion.ts';
+import { lookAround } from './probe.ts';
+import { striped } from './rays.ts';
 import { TX } from './textures.ts';
 /** Numbers from here up in the texture slot of a model mean one of these materials. */
 export const HARD = 32;
@@ -149,9 +151,9 @@ float gE=clamp((1.-length(vNormal))*3.6,0.,1.); vec3 gC=vColor.rgb; finish(gF,vT
       .replace('#include <normal_fragment_maps>', `{ vec2 p=vT.xy; float e=max(gPx*.7,.00011); /* round a loop whose end the compiler cannot know: written out three times, the formula is six times as slow, because the chip runs out of registers */ vec3 hh=vec3(0.); int K=uTime>-1.?${M?.grain.includes(o.only ?? -1) ? 2 : 3}:1; for(int k=0;k<K;k++) hh[k]=hgt(gF,p+vec2(k==1?e:0.,k==2?e:0.)); vec2 b=gB-(hh.yz-hh.x)/e; if(dot(b,b)>0.) normal=bumpN(normal,-vViewPosition,p,clamp(b,-1.2,1.2)); if(dot(gN,gN)>.1) normal=normalize(normalMatrix*gN); }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
 ${bare ? '' : `material.clearcoat=gK; material.clearcoatRoughness=clamp(gKr+geometryRoughness,.02,1.); material.anisotropy=abs(gA); material.alphaT=mix(pow2(material.roughness),1.,pow2(material.anisotropy)); if(gA<0.){ material.anisotropyT=tbn[1]; material.anisotropyB=-tbn[0]; } else { material.anisotropyT=tbn[0]; material.anisotropyB=tbn[1]; } if(dot(material.anisotropyB,material.anisotropyB)<1e-6) material.anisotropyB=normalize(cross(normal,abs(normal.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))); /* a flat end has no way of its own */`}`)
-      .replace('#include <aomap_fragment>', `{ vec3 Ve=geometryViewDir; float ao=mix(.3,1.,gAo); /* the sky is above and the ground is dark: that edge in the reflection is what makes metal look like metal */
- float hz=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,normal),viewMatrix).y)), hc=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,nonPerturbedNormal),viewMatrix).y));
- reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*hz*1.35; ${bare ? '' : 'clearcoatSpecularIndirect*=ao*hc*1.2; clearcoatSpecularDirect=min(clearcoatSpecularDirect,vec3(1.9));'}
+      .replace('#include <aomap_fragment>', `{ vec3 Ve=geometryViewDir; float ao=mix(.3,1.,gAo); ${o.fp ? '/* the real ground, sea and sky are in the reflection already */' : `/* the sky is above and the ground is dark: that edge in the reflection is what makes metal look like metal */
+ float hz=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,normal),viewMatrix).y)), hc=mix(.16,1.,smoothstep(-.32,.1,inverseTransformDirection(reflect(-Ve,nonPerturbedNormal),viewMatrix).y));`}
+ reflectedLight.indirectDiffuse*=ao; reflectedLight.indirectSpecular*=ao*${o.fp ? '1.5' : 'hz*1.35'}; ${bare ? '' : `clearcoatSpecularIndirect*=ao*${o.fp ? '1.4' : 'hc*1.2'}; clearcoatSpecularDirect=min(clearcoatSpecularDirect,vec3(1.9));`}
  reflectedLight.directSpecular=min(reflectedLight.directSpecular,vec3(2.4));
  for(int i=0;i<5;i++){ vec3 d=uGlow[i].xyz-vWP; float l=length(d); if(l<uGlow[i].w){ float k=1.-l/uGlow[i].w; k*=k; vec3 Lv=normalize((viewMatrix*vec4(d,0.)).xyz), H=normalize(Lv+Ve); float nl=max(dot(normal,Lv),0.), nh=max(dot(normal,H),0.), a=max(material.roughness*material.roughness,.004), q=nh*nh*(a*a-1.)+1., D=min(a*a/(3.1416*q*q),60.), ck=pow(max(dot(nonPerturbedNormal,H),0.),900.)*9.*gK; reflectedLight.directDiffuse+=uGlowC[i]*k*(.35+.65*nl)*material.diffuseContribution*.6; reflectedLight.directSpecular+=uGlowC[i]*k*(nl*D*.25*material.specularColorBlended+ck*.12); } }
  ${bare ? '' : `/* threads shine across their run, so the weave lights up in turn as the thing is tilted */ if(dot(gTh,gTh)>.01){ vec3 T=normalize(tbn[0]*gTh.x+tbn[1]*gTh.y); float gl=0.; vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);
@@ -161,7 +163,7 @@ ${bare ? '' : `material.clearcoat=gK; material.clearcoatRoughness=clamp(gKr+geom
  { vec3 H=normalize(up*.8+Ve); float d=dot(T,H); gl=pow(max(0.,1.-d*d),24.); reflectedLight.indirectSpecular+=uRim*gl*.34*length(gTh)*(gC*1.6+.1)*ao; } }
  /* many coats on the glass: it throws back magenta when you look straight at it and green when you look along it */ if(gF==${FIN.lens}){ float e=1.-clamp(dot(nonPerturbedNormal,Ve),0.,1.); /* dished: every spot of it looks at another part of the sky */ vec2 q=(vObj.xy-vec2(0.,.15))/.019; vec3 Rv=inverseTransformDirection(reflect(-Ve,normalize(nonPerturbedNormal+vec3(q*.42,0.))),viewMatrix), R2=inverseTransformDirection(reflect(-Ve,normalize(nonPerturbedNormal-vec3(q*.9,0.))),viewMatrix); float sky1=smoothstep(-.05,.5,Rv.y), sky2=smoothstep(.1,.35,R2.y)*smoothstep(.75,.45,R2.y), r=length(q); vec3 mag=vec3(.62,.05,.42), eme=vec3(.03,.6,.24); totalEmissiveRadiance+=uRim*(mag*sky1*(.10+.5*e)*smoothstep(1.05,.2,r)+eme*(sky2*.34+.16*smoothstep(.45,1.,r+e*.4))); clearcoatSpecularIndirect*=mix(mag,eme,smoothstep(.3,.9,r))*1.4+.12; reflectedLight.indirectSpecular*=.2; }
  `} float eg=1.-clamp(dot(normal,Ve),0.,1.); totalEmissiveRadiance+=(gC*.35+.03)*uRim*pow(eg,3.4)*ao; if(gF==${FIN.glow}) totalEmissiveRadiance+=vColor.rgb; if(gF==${FIN.line}) totalEmissiveRadiance+=vColor.rgb*.22; ${M?.light ?? ''} }`);
-    air(s); if (!M) cold(s);
+    air(s); if (o.fp) { lookAround(s); striped(s); } if (!M) cold(s);
   }; return m;
 }
 /** Turn a finished model into something to draw: works out how much sky each corner can see, and stores that beside the number of the part it belongs to. */

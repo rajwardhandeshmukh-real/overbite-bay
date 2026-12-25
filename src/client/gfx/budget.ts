@@ -1,7 +1,7 @@
 // Decides how much detail fits in a frame by counting what it would cost before it is drawn. Reacting after a heavy frame is a frame too late.
 import * as THREE from 'three';
-/** A little under the real limits of 250,000 and 200. Up to 13 more calls follow for the finishing passes in post.ts. */
-export const MAX_TRIS = 244000, MAX_CALLS = 184;
+/** A little under the real limits of 250,000 and 200. Up to 15 more calls follow for the finishing passes in post.ts. */
+export const MAX_TRIS = 244000, MAX_CALLS = 182;
 interface Item { o: THREE.Mesh; view: number; cast: number; vc: number; d: number; r: number; n: number; lite: number }
 export interface Scenery { scene: THREE.Scene; world: THREE.Object3D; sun: THREE.DirectionalLight; cam: THREE.PerspectiveCamera; near: THREE.Object3D[]; lods: THREE.Object3D[]; grass: THREE.Mesh[] }
 /** How far each kind of detail reaches when `t` runs from 0 (everything) to 1 (the least). The least noticeable things go first. `fine` is how near a fish or a person must be to get the detailed model. */
@@ -15,7 +15,7 @@ const REST = 1.2;
 
 const VF = new THREE.Frustum(), PM = new THREE.Matrix4(), C = new THREE.Vector3();
 export class Budget {
-  t = 0; count = { tris: 0, calls: 0 }; private dim: THREE.Mesh[] = [];
+  t = 0; count = { tris: 0, calls: 0 }; /** Room to keep free for what is drawn besides the scene: the live picture of the surroundings. */ reserve = { tris: 0, calls: 0 }; private dim: THREE.Mesh[] = [];
   /** Set how much of everything is drawn in the frame about to be rendered. `trees` is the furthest full-detail tree, `litter` scales how far small plants and shells show. */
   plan(s: Scenery, dt: number, trees: number, litter: number) {
     s.scene.updateMatrixWorld(); const sh = s.sun.shadow; sh.updateMatrices(s.sun); const SF = sh.getFrustum(), e = s.cam.position; VF.setFromProjectionMatrix(PM.multiplyMatrices(s.cam.projectionMatrix, s.cam.matrixWorldInverse));
@@ -29,7 +29,7 @@ export class Budget {
     const ball = (o: THREE.Object3D) => item(o as THREE.Mesh, (o as THREE.InstancedMesh).boundingSphere), near = s.near.map(ball), lods = s.lods.map(ball);
     const showNear = (i: Item, k: number) => i.d < (i.o.userData.near as number) * litter * k + i.r * .6, showLod = (i: Item, k: number) => (i.d - i.r * .5 < trees * k) === (i.o.userData.lod === 1);
     const cost = (t: number) => { const R = reach(t); let a = tris, c = calls; const put = (i: Item) => { if (i.view) { a += i.view; c += i.vc; } if (i.cast) { a += i.cast; c++; } }; for (const i of near) if (showNear(i, R.litter)) put(i); for (const i of lods) if (showLod(i, R.trees)) put(i); for (const i of moving) { const n = close(i, R.fine) ? i.n : i.lite; if (i.view) { a += n * i.vc; c += i.vc; } if (i.cast && i.d < R.shadow) { a += n; c++; } } for (const g of s.grass) { a += (g.geometry.index!.count / 3) * bladesWithin(g, R.grass); c++; } return { a, c }; };
-    this.t = choose(this.t, dt, (t, spare) => { const k = cost(t); return k.a <= MAX_TRIS - spare && k.c <= MAX_CALLS - (spare ? 4 : 0); });
+    this.t = choose(this.t, dt, (t, spare) => { const k = cost(t); return k.a + this.reserve.tris <= MAX_TRIS - spare && k.c + this.reserve.calls <= MAX_CALLS - (spare ? 4 : 0); });
     const R = reach(this.t), k = cost(this.t); this.count.tris = Math.round(k.a); this.count.calls = k.c;
     for (const i of near) i.o.visible = showNear(i, R.litter); for (const i of lods) i.o.visible = showLod(i, R.trees); for (const i of moving) { const u = i.o.userData; if (u.lo && u.lo !== u.hi) { const want = (close(i, R.fine) ? u.hi : u.lo) as THREE.BufferGeometry; if (want !== i.o.geometry) { i.o.geometry = want; u.rest = want === u.lo ? REST : 0; } } if (i.cast && i.d >= R.shadow) { i.o.castShadow = false; this.dim.push(i.o); } }
     for (const g of s.grass) { const u = g.userData as Turf, P = u.P; P.y = u.R * R.grass; P.w = u.inner * R.grass; (g.geometry as THREE.InstancedBufferGeometry).instanceCount = bladesWithin(g, R.grass); }
