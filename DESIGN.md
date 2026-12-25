@@ -16,7 +16,10 @@ Menus are the drowned filing room of a claims office: steel drawers, manila slip
 **Neon on grey (2.3.0).** The world stays dull so that a few things can shout: the slot machine, kill bonuses, muzzle flashes and gold teeth. Soft sun, shadows to the horizon,
 mist that lies low over the water, a thin line of light round people, fish and weapons. Numbers, frames and small pictures on the screen are drawn in squares.
 **Kill bonuses (2.3.0).** 27 badges for how a fish was finished. They multiply each other and its price. Five times or more is "Impressive!".
-**Hands (2.3.0).** Everything you hold has weight: it lags, sways, sinks when you land and kicks when it fires. F turns it over for a proper look.
+**Weapons (2.7.0).** Office tools no longer: a machete, a break-action flare pistol, a submachine gun, a pump shotgun, a bolt-action hunting rifle and a pineapple grenade,
+with the measurements, the working parts and the handling of the real ones. The joke is in who issued them and what for, never in how they look. Markings are our own: Overbite Bay Arms.
+**Light (2.7.0).** Whatever you hold reflects the place you are standing in, and sun rays fall across it. Both are strongest on weapons and rods. A fish in your arms gets neither.
+**Hands (2.3.0). Everything you hold has weight: it lags, sways, sinks when you land and kicks when it fires. F turns it over for a proper look.
 **Sound (2.2.0).** The menu and the first two islands play in minor keys, slower than before.
 
 **Loop.** Cast -> bite -> physical tug of war -> fish is yanked out of the sea -> shoot/bonk it mid-air for bonus -> it lands and fights back

@@ -2,12 +2,11 @@
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
 import { Bag, footfall } from '../foley.ts';
 import type { Move } from '../gfx/choreo.ts';
-import type { Foley } from '../gfx/motion.ts';
 import { BEATS, type BeatName } from '../../shared/reload.ts';
-import { MECH } from './mech.ts';
+import { dropped, handled, MECH, type Dropped, type Fidget } from './mech.ts';
 import type { LunchSound } from '../lunch.ts';
 import type { Meta } from '../../net/protocol.ts';
-import { FX, NPCS, QUESTS, SPECIES, TRICK } from '../../shared/content.ts';
+import { FX, NPCS, QUESTS, SPECIES, TRICK, W } from '../../shared/content.ts';
 import { beat, note } from '../../shared/tricks.ts';
 import { payout, readReels, RUNG, rungs, spinEnd, stops, tense, tier } from '../../shared/slots.ts';
 import type { Tread } from '../steps.ts';
@@ -30,7 +29,7 @@ interface Deck { tune: Tune; t0: number; gain: GainNode; hot: GainNode; calm: Au
 interface Voice { n: string; src: AudioBufferSourceNode; gain: GainNode; level: number; end: number }
 interface Held { src: AudioBufferSourceNode; gain: GainNode; vol: number; rate: number; dead: number }
 /** One layer of an effect. g: loudness, r: speed, far: how far it carries, all: never quieter than this, t: delay, duck: how far the music steps back, hold: for how long. */
-interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
+interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; /** Nothing above this pitch, in hertz. */ cut?: number; /** It is an echo already and needs no other. */ echo?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
 
 /** The highest pitch that gets through: everything on land, half of it with your ears in the waves, hardly any under water. Danger dulls the world too. */
 export const cutoff = (under: boolean, swim: number, danger: number) => under ? 520 - 90 * danger : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
@@ -38,12 +37,24 @@ export const cutoff = (under: boolean, swim: number, danger: number) => under ? 
 export const nearest = (all: readonly { x: number; z: number }[], b: { x: number; z: number } | undefined): number => b ? all.reduce((d, p) => Math.min(d, Math.hypot(p.x - b.x, p.z - b.z)), 1e3) : 1e3;
 /** May a boss turn up soon? Its job is on, or you have beaten it before and somebody is near the bell (`d` metres away). `was`: the last answer. */
 export const bossSoon = (m: Pick<Meta, 'isle' | 'quest' | 'step' | 'beaten'> | null, d: number, was: boolean): boolean => { if (!m) return false; const q = QUESTS[m.quest]; return q?.isle === m.isle && q.goal === 'boss' && m.step === 1 || (m.beaten[m.isle] ?? 0) > 0 && d < (was ? 80 : 60); };
+/** How each island answers a shot. The key is flat: only the open water rolls it back, late and softly. The cove has cliffs all round, near and hard. The rock is one big hollow stone, slow and dark. g: how loud, r: how high and quick, cut: how bright, t: how late. */
+export const ECHO = [{ g: .8, r: 1, cut: 20000, t: .03 }, { g: 1.15, r: 1.14, cut: 20000, t: 0 }, { g: 1, r: .88, cut: 1500, t: .015 }] as const;
+const ISLE: Partial<Record<Tune, number>> = { key: 0, boss1: 0, cove: 1, boss2: 1, rock: 2, boss3: 2 };
+/** The n-th round of one long burst: how loud and how bright. The first ones hit hard; after that the ear has had enough of the top end. */
+export const tired = (n: number): readonly [number, number] => n < 1 ? [1, 20000] : [1 - .26 * (1 - Math.exp(-n / 5)), 9000 + 11000 * Math.exp(-n / 6)];
+/** Whose arm goes which way: forehand, and backhand if the next cut follows within a second, the same rule the hands go by. */
+export const swing = () => { const arms = new Map<number, { t: number; back: boolean }>(); return (who: number, t: number, flat: boolean): string => { if (flat) return 'swing.1'; const a = arms.get(who), back = !!a && !a.back && t - a.t < .95; arms.set(who, { t, back }); return back ? 'swing.back' : 'swing.0'; }; };
+/** The same click in a small gun and in a big one. */
+const CLICK: Record<number, number> = { [W.flare]: 1.25, [W.staple]: 1, [W.shred]: .9, [W.harpoon]: .82 }, GUN: Partial<Record<number, number>> = { [FX.flare]: W.flare, [FX.staple]: W.staple, [FX.shred]: W.shred, [FX.harpoon]: W.harpoon };
+/** A blade that lands on nothing alive: by material. */
+const EDGE = ['blade.sand', 'blade.sand', 'blade.wood', 'blade.rock', '', 'blade.rock'];
 export class Sound {
   /** A boss may turn up soon, so its band gets ready. */ soon = false; muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private duck!: GainNode; private tone!: BiquadFilterNode; private dry!: GainNode; private sends: GainNode[] = []; private room: ConvolverNode | null = null; private space: AudioBuffer | null = null;
   private bank = new Map<string, AudioBuffer[]>(); private bag = new Bag(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
   private tunes = new Map<Tune, Loaded>(); private want: Tune | null = null; private deck: Deck | null = null; private leaving: Deck[] = [];
   private job: { tune: Tune; heat: boolean; stop: () => void } | null = null; private banking = false; private tries = 0; private failed = new Set<string>();
+  private isle = 0; private arm = swing(); private swung = { t: -9, x: 0, z: 0 }; /** Who has fired how many rounds without a pause, and when the last. */ private burst = new Map<number, { n: number; t: number }>(); /** What each of them held last. */ private gun = new Map<number, number>();
   private reelAt = 0; private beatAt = 0; private set = { m: -1, s: -1, u: -1, h: -1, f: -1 }; private talk: { left: number; at: number; n: number; voice: number; out: GainNode; src: AudioBufferSourceNode[] } | null = null; private duckEnd = 0;
 
   // ------------------------------------------------------------------ starting up
@@ -107,7 +118,7 @@ export class Sound {
   // ------------------------------------------------------------------ music
   /** Changes the tune. If it still has to be rendered, the old one plays on until the new one is ready. */
   play(tune: Tune | null) {
-    if (tune === this.want) return; this.want = tune; if (tune) this.failed.delete(tune + false);
+    if (tune === this.want) return; this.want = tune; if (tune) this.isle = ISLE[tune] ?? this.isle; if (tune) this.failed.delete(tune + false);
     if (this.job && this.job.tune !== tune) { const t = this.tunes.get(this.job.tune); if (this.job.heat && t) t.asked = false; this.job.stop(); this.job = null; }
     if (!this.ctx) { this.stock(); this.fetch(); return; }
     if (!tune) { this.leave(FADE); return; }
@@ -173,9 +184,9 @@ export class Sound {
   /** Something happened in the world. The meaning of a and b depends on the code; see layers(). */
   fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number, c = 0) {
     if (code === FX.travel) this.sail();
-    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log); if (code === FX.spin) this.still(/^(win\.|hopper)/); /* a new pull: the band packs up */
+    if (!this.ctx) return; const now = performance.now(), sec = now / 1000; if (code === FX.swing) this.swung = { t: sec, x, z }; else if (code === FX.impact && b === W.case && sec - this.swung.t < .12 && Math.hypot(x - this.swung.x, z - this.swung.z) < 4) b = -1; /* a blade, not a float: both have the number 0 */ if (GUN[code] !== undefined) this.gun.set(a, GUN[code]); else if (code === FX.reload) this.gun.set(a, b); const log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log); if (code === FX.spin) this.still(/^(win\.|hopper)/); /* a new pull: the band packs up */ if (code === FX.boom) this.still(/^fizz$/, .05); if (code === FX.staple) this.still(/^staple\.tail$/, .14); /* the echo of this round drowns the last one's, or twelve of them would pile up every second */
     const dx = x - this.ear.x, dy = y - this.ear.y, dz = z - this.ear.z, d = Math.hypot(dx, dy, dz), sn = Math.sin(this.ear.yaw), cs = Math.cos(this.ear.yaw), side = (dx * cs - dz * sn) / Math.max(1.5, d), ahead = (-dx * sn - dz * cs) / Math.max(1.5, d);
-    for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * (l.exact ? 1 : rnd(.965, 1.035)), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
+    for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * (l.exact ? 1 : rnd(.965, 1.035)), own ? 0 : side * .85, Math.min(l.cut ?? 20000, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1)), l.echo ? 0 : own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
   }
   /** Which clips an event is made of. */
   private layers(code: number, a: number, b: number, own: boolean, c = 0): Lay[] {
@@ -189,19 +200,19 @@ export class Sound {
       case FX.slack: return [{ n: 'slack', g: own ? .8 : .4 }];
       case FX.launch: return b ? [{ n: 'launch.1', far: 5, all: .3, duck: .3, hold: .5 }] : [{ n: 'launch.0', far: 3 }];
       case FX.splash: { const k = z(a, 3); return [{ n: 'splash.' + k, far: [1, 1.4, 2.4, 4][k]!, ...(k === 3 ? { duck: .25 } : {}) }]; }
-      case FX.swing: return [{ n: b ? 'swing.1' : 'swing.0', g: own ? .85 : .7 }];
-      case FX.bonk: return [{ n: 'bonk.' + z(b, 2), far: 1.4 }];
+      case FX.swing: return [{ n: this.arm(a, performance.now() / 1000, b > 0), g: own ? .85 : .7 }];
+      case FX.bonk: return [{ n: b > 1.5 ? 'bonk.2' : b < .75 ? 'bonk.0' : 'bonk.1', far: 1.4 }]; /* home run, a colleague, a chop */
       case FX.hit: return [{ n: 'hit', g: own ? .8 : .7, r: clamp(1.18 - a / 220, .72, 1.18) }];
       case FX.armor: return [{ n: 'armor', g: .85 }];
-      case FX.impact: return [{ n: 'impact.' + z(a, 5), g: .8 }];
-      case FX.staple: return [{ n: 'staple', g: own ? .72 : .8, far: 1.8 }];
-      case FX.flare: return [{ n: 'flare', g: own ? .85 : .9, far: 2.6 }];
-      case FX.shred: return [{ n: 'shred', g: own ? .85 : .95, far: 3.2, duck: .18, hold: .2 }];
-      case FX.harpoon: return [{ n: 'harpoon', g: own ? .85 : .95, far: 5, duck: .22, hold: .25 }];
+      case FX.impact: { const k = z(a, 5); return [{ n: b < 0 && EDGE[k] || 'impact.' + k, g: .8 }]; }
+      case FX.staple: { const t = performance.now() / 1000, last = this.burst.get(a), n = last && t - last.t < .3 ? last.n + 1 : 0, [g, cut] = tired(n); this.burst.set(a, { n, t }); return [{ n: 'staple', g: (own ? .72 : .8) * g, cut, far: 1.8 }, this.back('staple', .75 * g, 2.6)]; }
+      case FX.flare: return [{ n: 'flare', g: own ? .85 : .9, far: 2.6 }, { n: 'flare.hiss', g: .55, t: .02, far: 2 }, this.back('flare', .6, 4)];
+      case FX.shred: return [{ n: 'shred', g: own ? .85 : .95, far: 3.2, duck: .18, hold: .2 }, this.back('shred', .75, 5)];
+      case FX.harpoon: return [{ n: 'harpoon', g: own ? .85 : .95, far: 5, duck: .22, hold: .25 }, this.back('harpoon', .85, 8)];
       case FX.reload: return own ? [] /* heard step by step, from your own hands: see gear() */ : MECH(b, BEATS[z(c, BEATS.length - 1)]!, false).map(m => ({ n: m.n, g: .45 * m.g, r: m.r, t: m.t, far: .7 }));
-      case FX.dry: return [{ n: 'dry', g: own ? .8 : .35, far: .6 }];
-      case FX.boom: { const k = z(a, 3); return [{ n: 'boom.' + k, far: 2.4 + k * 1.3, all: k > 1 ? .22 : 0, duck: .25 + .1 * k, hold: .25 + .2 * k }]; }
-      case FX.fizz: return [{ n: 'fizz', g: .85 }];
+      case FX.dry: return [{ n: 'dry', g: own ? .8 : .35, r: CLICK[this.gun.get(a) ?? W.staple] ?? 1, far: .6 }];
+      case FX.boom: { const k = z(a, 3) > 1 ? 2 : 1, far = 2.4 + k * 1.3, lean = { all: k > 1 ? .22 : 0, duck: .25 + .1 * k, hold: .25 + .2 * k }; return b >= 1 ? [{ n: 'boom.wet', r: k > 1 ? .84 : 1, far, ...lean }] : [{ n: 'boom.' + k, far, ...lean }, { n: 'boom.debris', r: k > 1 ? .85 : 1, g: .8, t: .03, far: 2 }, this.back('boom', .8, far * 1.7)]; }
+      case FX.fizz: return own || a < 0 ? [{ n: 'fizz', g: .7 }] /* your own lever is heard from your hand, and a fish has none */ : [{ n: 'fizz', g: .7 }, { n: 'spoon', g: .5 }];
       case FX.kill: return [{ n: 'kill', r: heavy * (1 + .05 * clamp(b - 1, 0, 4)), far: 2.4 }, ...(sp?.big ? [{ n: 'land.3', far: 2, t: .03 }] : [])];
       case FX.style: case FX.tricks: return own ? [] /* combo() counts them out */ : [{ n: 'style', g: .35, r: code === FX.style ? 1 : 1.12, far: 2 }];
       case FX.sell: return [{ n: a >= 120 || b >= 2 ? 'sell.1' : 'sell.0', r: 1 + .025 * clamp(b - 1, 0, 5), far: 2.4, all: .25 }];
@@ -252,12 +263,18 @@ export class Sound {
     const n = l.length, b = beat(n); l.forEach((_, i) => { this.shot('badge', .6 + .02 * i, 2 ** (note(i, n) / 12), i % 2 ? .14 : -.14, 20000, 1, i * b); });
     if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
-  /** Turning something over in your hands. */
-  handle(n: Foley, wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.timber.grain', .5, 1.2], draw: ['slide.back', .6, 1], home: ['slide.home', .6, 1.05], tap: ['tap', .8, 1], line: ['line', .9, 1] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
+  /** What the island gives back. */
+  private back(n: string, g: number, far: number): Lay { const E = ECHO[this.isle]!; return { n: n + '.tail', g: g * E.g, r: E.r, cut: E.cut, t: E.t, far, echo: true }; }
+  /** Turning something over in your hands. kind: 0 the rod, 1 to 6 the weapons, 7 whatever you carry. */
+  handle(n: Fidget, kind: number, wet = false) { const m = wet && n === 'lift' ? { n: 'grab', g: .5, r: .85 } : wet && n === 'slap' ? { n: 'squish', g: .6, r: 1 } : handled(n, kind); this.shot(m.n, m.g, m.r * rnd(.94, 1.06), rnd(-.1, .2)); }
+  /** Another thing comes into your hands: steel out of its sheath, a sling, a sleeve. id: a weapon, or -1 for the rod. */
+  drawn(id: number) { if (id === W.case) this.shot('blade.draw', .8, rnd(.97, 1.03), .1, 20000, 1); else this.shot(id === W.staple || id === W.shred || id === W.harpoon ? 'sling' : 'cloth', .8, id === W.harpoon ? .9 : rnd(.95, 1.05), .1); }
   /** One step of a reload in your own hands, on the picture that shows it. */
   gear(ev: BeatName | Move, id: number) { for (const m of MECH(id, ev, true)) this.shot(m.n, .8 * m.g, m.r * rnd(.975, 1.025), .06, 20000, 1, m.t ?? 0); }
   /** One tooth of a slot machine's ratchet: the faster the reel, the higher and lighter. */
   notch(v: number, side: number, far: number) { this.shot('notch', (.3 + .38 * (1 - Math.min(1, v))) / (1 + far * far * .06), .82 + .34 * v, side, 20000 / (1 + far / 8), 0); }
+  /** Something you let go of has landed. hard: 0 to 1. */
+  fell(what: Dropped, surf: number, wet: number, x: number, y: number, z: number, hard = .6) { this.at(dropped(what, surf, wet), x, y, z, .35 + .75 * hard, rnd(.94, 1.07)); }
   /** A noise at a place, for things only this computer knows about. */
   at(n: string, x: number, y: number, z: number, g = 1, r = 1, far = 1) { const dx = x - this.ear.x, dz = z - this.ear.z, d = Math.hypot(dx, y - this.ear.y, dz), side = (dx * Math.cos(this.ear.yaw) - dz * Math.sin(this.ear.yaw)) / Math.max(1.5, d); this.shot(n, g / (1 + d / (7 * far)), r, side * .85, 21000 / (1 + d / (22 * far)), d < 14 ? 1 : 2); }
   /** Things on the lunch table. */

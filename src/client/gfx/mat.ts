@@ -112,4 +112,6 @@ let basic: Mat | null = null, goldM: Mat | null = null;
 export const base = () => basic ??= surf();
 export const goldMat = () => goldM ??= surf({ color: '#ffffff', metal: .9, rough: .42, emissive: '#3a2000' });
 export const mesh = (g: Geo2, m: THREE.Material = base()) => { const o = new THREE.Mesh('build' in g ? g.build() : g, m); o.castShadow = true; o.receiveShadow = true; return o; };
+/** Something with nothing to see, that needs the same program as the real thing: to make that program ready before the real thing is drawn. */
+export const standIn = (m: THREE.Material): THREE.Mesh => { const g = new THREE.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['color', 3], ['aT', 3], ['aSway', 1]] as const) g.setAttribute(k, new THREE.Float32BufferAttribute(new Array(n * 3).fill(0), n)); return new THREE.Mesh(g, m); };
 type Geo2 = THREE.BufferGeometry | { build(): THREE.BufferGeometry };
