@@ -8,6 +8,9 @@ const T = {
   windows: { platform: 'win32', arch: 'x64', zip: 'OverbiteBay-Windows' },
 }[process.argv[2]];
 if (!T) { console.error('pick mac-arm64, mac-x64 or windows'); process.exit(2); }
+/* never pack an old build: this script does not build, so dist has to be newer than everything it is made from */
+const made = fs.statSync('dist/main.cjs', { throwIfNoEntry: false })?.mtimeMs ?? 0, late = ['package.json', 'vite.config.mjs', 'src'].flatMap(p => fs.statSync(p).isDirectory() ? fs.readdirSync(p, { recursive: true, withFileTypes: true }).filter(f => f.isFile()).map(f => path.join(f.parentPath, f.name)) : [p]).filter(f => fs.statSync(f).mtimeMs > made);
+if (late.length) { console.error(`dist is older than ${late.length} source file${late.length > 1 ? 's' : ''} (${late.slice(0, 3).join(', ')}). Run node scripts/build.mjs first.`); process.exit(3); }
 const noZip = process.argv.includes('--no-zip');
 const root = process.cwd(), pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
 const run = (c, a) => execFileSync(c, a, { stdio: ['ignore', 'pipe', 'inherit'] }).toString();
