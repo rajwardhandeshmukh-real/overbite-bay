@@ -151,6 +151,8 @@ All measured on the finished 2.3.0 app, except where it says otherwise.
 - If a room closed while you were swimming, the title music stayed muffled.
 - Stopping a rifle reload near the end made the bolt snap shut and open again.
 - An older one: shots went through the last giant's lamp while he was biting.
+- An older one: finished fish rolled down the beach like logs. More than half of those I left on sloping sand went for a walk, many of them into the sea. Now they lie where they land.
+- An older one: a fish lying a little downhill could not be picked up unless you almost stood on it.
 
 All are fixed, and each has its own test now.
 

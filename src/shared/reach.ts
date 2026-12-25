@@ -44,16 +44,17 @@ const clear = (L: Level, o: V3, d: V3, t: number, step = .08) => { for (let s = 
 export const inSight = (L: Level, o: V3, p: V3) => { const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, l = Math.hypot(x, y, z) || 1; return clear(L, o, { x: x / l, y: y / l, z: z / l }, l - .5, .16); };
 
 /** An arm and a lean, from the eyes to the near side of the thing. */
-export const ARM = 2.1; const PAD = .15, TALK = 2.6;
+export const ARM = 2.1; const PAD = .15, TALK = 2.6, STOOP = .75;
 /** Loose things and fish that have stopped fighting. Light ones cannot be taken out of somebody's hands, heavy ones can be shared. */
 export const canHold = (e: Thing) => e.kind === EK.prop ? !(e.flags & EF.held) : e.kind === EK.fish && ((e.flags & EF.dead) !== 0 || SPECIES[e.sub]!.ai === AI.flop) && !(e.flags & EF.held && SPECIES[e.sub]!.mass * e.size * e.size < 26);
 export type Aim<T> = { e: T; spot: null } | { e: null; spot: { npc: number; id: string } };
 /** The one thing E would act on: what the crosshair is on, or failing that what it only just misses. */
 export function aimed<T extends Thing>(L: Level, m: V3, yaw: number, pitch: number, list: Iterable<T>, at: (e: T) => V3 = e => e): Aim<T> | null {
   const o = { x: m.x, y: m.y + EYE, z: m.z }, d = lookDir(yaw, pitch); let best: Aim<T> | null = null, cost = Infinity;
+  /* Downhill the ground is further from your eyes, but you bend down for it: what lies a little below your feet is as near as something 20 cm high on the flat. */ const bent = (t: number) => { const y = EYE + d.y * t; return y < .2 && y > -STOOP && Math.hypot(d.x * t, EYE - .2, d.z * t) <= ARM; };
   // Anything squarely under the crosshair comes before anything beside it. Buildings come after small things, so that you can pick a fish off the grill.
-  const offer = (a: Aim<T>, hit: (pad: number) => number | null, max: number, building = false) => { for (const pad of [0, PAD]) { const t = hit(pad); if (t === null || t > max) continue; const c = pad ? 3 + t : building ? 2.95 : t; if (c < cost && clear(L, o, d, t)) { cost = c; best = a; } return; } };
-  for (const e of list) if (canHold(e)) offer({ e, spot: null }, pad => touch(o, d, e, at(e), pad), ARM);
+  const offer = (a: Aim<T>, hit: (pad: number) => number | null, max: number, building = false, stoop = false) => { for (const pad of [0, PAD]) { const t = hit(pad); if (t === null || t > max && !(stoop && bent(t))) continue; const c = pad ? 3 + t : building ? 2.95 : t; if (c < cost && clear(L, o, d, t)) { cost = c; best = a; } return; } };
+  for (const e of list) if (canHold(e)) offer({ e, spot: null }, pad => touch(o, d, e, at(e), pad), ARM, false, true);
   for (const n of L.npcs) if (NPCS[n.i]!.role !== 'shop') offer({ e: null, spot: { npc: n.i, id: 'npc' + n.i } }, pad => solid({ x: o.x - n.x, y: o.y - n.y - bodyH(n.i) / 2, z: o.z - n.z }, d, .36 + pad, bodyH(n.i) / 2 + pad, .36 + pad, true), TALK);
   for (const s of L.spots) { const b = s.box; if (!b) continue; const c = Math.cos(b.yaw), q = Math.sin(b.yaw), x = o.x - b.x, z = o.z - b.z; offer({ e: null, spot: { npc: -1, id: s.id } }, pad => solid({ x: c * x - q * z, y: o.y - b.y, z: q * x + c * z }, { x: c * d.x - q * d.z, y: d.y, z: q * d.x + c * d.z }, b.hx + pad, b.hy + pad, b.hz + pad, false), s.id === 'boat' ? 4 : TALK, true); }
   return best;

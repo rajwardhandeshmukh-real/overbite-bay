@@ -62,6 +62,8 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - Jobs that ask for finished fish also count the ones finished shortly before the job was taken. "A firm letter" looked stuck because its two fish had already been dealt with.
 - A finished fish cannot be mistaken for a live one: belly up, crosses for eyes and a price over it. A counter in the middle of the screen says "1 of 2" each time one counts.
 - A fish that is shut in, or caught on something for a few seconds, jumps over it. If two jumps from the same spot fail, the third passes through whatever is in the way, so no fish can be stuck for good. Roofs are not safe from it either.
+- A finished fish lies where it came to rest on dry ground. To the physics it is a round log, so it used to roll down the beach into the sea. On steep ground, on roofs and in the water it still moves.
+- Picking things up: what lies up to 75 cm below your feet has the same reach as on level ground, because you bend down for it. Nothing can be taken from further away than on the flat.
 - A finished fish never stays where nobody can get it. It slides off roofs, and one behind the shop counter is lifted back over it.
 - Shots at the sea end just under the waves where the fish is. They used to end at the height of the sea under your own feet, so about half of the good shots at a swimming fish missed.
 - A big fish bites as well as a small one of its kind. Its nose used to hold it out of its own biting range.
