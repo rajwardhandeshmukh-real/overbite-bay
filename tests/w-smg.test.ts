@@ -74,6 +74,15 @@ test('the handle stays in its notch until it is slapped, then it jumps out befor
   const o = when(DRY, 'open'), s = when(DRY, 'rack'), R = (t: number) => filling(going(id, t, DRY)).rig; for (const t of [o + .001, .72, 1.2, 1.5, 1.9, s - .05]) { const r = R(t); assert.ok(r.cock > .999 && r.notch > .999 && r.slide > .999, `at ${t}`); } const a = R(s - .001), b = R(s + .015), c = R(s + .05); assert.ok(a.notch < .1 && a.cock > .95, 'down out of the notch, not forward yet'); assert.ok(b.cock < .9 && b.cock > .02 && Math.abs(b.slide - b.cock) < .2, 'the two fly together'); assert.ok(c.cock < .02 && c.slide < .02 && c.notch < .01);
   let was = R(.01).cock; for (let t = .01; t < o; t += .005) { const c1 = R(t).cock; assert.ok(c1 >= was - 1e-9, 'drawn back in one go'); was = c1; }
 });
+test('if only the slap is left to do, the handle waits in its notch until the palm is there', () => {
+  const from = HALF[2], s = when(from, 'rack'); for (const t of [.002, .05, .1, .18, s - .06]) { const r = filling(going(id, t, from)).rig; assert.ok(r.cock > .999 && r.notch > .999 && r.slide > .999, `at ${t}: ${r.cock} ${r.notch}`); } const r = filling(going(id, s + .05, from)).rig; assert.ok(r.cock < .02 && r.notch < .01 && r.slide < .02);
+});
+test('the open hand does not stop at the tube: it carries on down past the left side', () => {
+  const s = when(DRY, 'rack'), at: [number, any][] = []; reload(DRY, (t, h) => { at.push([t, h.hands[0].p.clone().applyMatrix4(h.hold.matrix.clone().invert())]); }, 120, 0); const near1 = (t: number) => at.reduce((a, b) => Math.abs(b[0] - t) < Math.abs(a[0] - t) ? b : a)[1], a = near1(s), b = near1(s + .1); assert.ok(a.y - b.y > .03 && a.x - b.x > .04, `down by ${mm(a.y - b.y)}, to the left by ${mm(a.x - b.x)}`);
+});
+test('a magazine is carried in a closed hand, all the way to the pocket and back', () => {
+  const grip = GRIP['3.Socket_LeftHand_Mag'].pose as number[], bad: string[] = [], rel = when(TAC, 'release'), out = when(TAC, 'out'), inn = when(TAC, 'in'); reload(TAC, (t, h) => { if (t < rel + .01 || t > inn - .01 || t > out + .19 && t < inn - .36) return; const d = Math.max(...grip.map((v, i) => Math.abs(v - h.hands[0].pose[i]))); if (d > .12) bad.push(`${t.toFixed(2)} s: ${d.toFixed(2)}`); }, 120, 0); assert.deepEqual(bad, []);
+});
 test('the slap knocks the whole gun down, and it springs back up past where it was, and is still again', () => {
   const s = when(DRY, 'rack'), y: [number, number][] = []; reload(DRY, (t, h) => { const v = V().set(0, 0, -.36).applyMatrix4(h.hold.matrix); y.push([t, v.y]); }, 240, 0); const at = (a: number, b: number) => y.filter(q => q[0] >= a && q[0] <= b).map(q => q[1]), before = at(s - .03, s - .02)[0]!; const low = Math.min(...at(s, s + .1)); assert.ok(before - low > .012, `down by ${mm(before - low)}`); const back = Math.max(...at(s + .07, s + .24)); assert.ok(back > low + .012, `and back by ${mm(back - low)}`);
 });
