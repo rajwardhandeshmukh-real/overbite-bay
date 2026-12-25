@@ -30,9 +30,9 @@ export type Dropped = 'mag' | 'brass9' | 'brass300' | 'hull' | 'flarecase' | 'sp
 /** What that sounds like when it lands. surf is a MAT number: sand and grass are soft, metal counts as rock, and the sea takes everything the same way, by weight. */
 export const dropped = (what: Dropped, surf: number, wet: number): string => surf === 4 ? what === 'mag' || what === 'grenade' ? 'drop.plop' : 'drop.plip' : `drop.${what}.${surf === 2 ? 'wood' : surf === 3 || surf === 5 ? 'rock' : wet > .3 ? 'wet' : 'sand'}`;
 
-/** Things to do while looking a weapon over that have no name in the shows yet: a swivel swings, a sleeve moves, a palm on the wood, a thumb across the edge. */
-export type Fidget = Foley | 'sling' | 'cloth' | 'palm' | 'thumb';
-const ANY: Record<Fidget, Part> = { lift: p('cloth', .9), clack: p('mag.release', .5), tick: p('reel', .7), whoosh: p('swing.0', .55, 1.12), rattle: p('sling', .8, 1.1), fizz: p('sling', .6, 1.35), slap: p('palm', .6), draw: p('cloth', .8), home: p('palm', .6), tap: p('tap', .6), line: p('line', .8), sling: p('sling'), cloth: p('cloth'), palm: p('palm', .8), thumb: p('thumb') };
+/** Things to do while looking a weapon over: a swivel swings, a sleeve moves, a palm on the wood, a thumb across the edge. */
+export type Fidget = Foley;
+const ANY: Record<Fidget, Part> = { lift: p('cloth', .9), clack: p('mag.release', .5), tick: p('reel', .7), whoosh: p('swing.0', .55, 1.12), rattle: p('sling', .8, 1.1), fizz: p('sling', .6, 1.35), slap: p('palm', .6), draw: p('cloth', .8), home: p('palm', .6), tap: p('tap', .6), line: p('line', .8), sling: p('sling'), cloth: p('cloth'), palm: p('palm', .8), thumb: p('thumb'), blade: p('blade.draw', .8), wood: p('palm', .8) };
 /* 0 the rod, then the six weapons, then whatever you carry */
 const KIND: readonly Partial<Record<Fidget, Part>>[] = [{}, { lift: p('blade.draw', .8), draw: p('blade.draw', .8), tap: p('thumb'), clack: p('thumb'), home: p('palm', .7), rattle: p('cloth', .8) }, { clack: p('break.open', .5), draw: p('break.open', .5), home: p('break.shut', .4), tick: p('hammer.0', .7) },
   { lift: p('sling', .8), clack: p('smg.notch', .5), draw: p('smg.back', .6), home: p('smg.notch', .55, .94), tap: p('mag.tap', .5, 1.06) }, { lift: p('sling', .8, .92), draw: p('pump.0', .4), home: p('pump.1', .36), clack: p('pump.0', .4), tick: p('hammer.0', .4, .8), tap: p('palm') },

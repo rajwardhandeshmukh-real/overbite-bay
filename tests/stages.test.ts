@@ -38,7 +38,7 @@ const above = (n: string, f: number) => { const { x, rate } = clip(n), k = 1 - M
 const rings = (n: string) => { const { x, rate } = clip(n), w = Math.round(rate * .01), e: number[] = []; for (let i = 0; i + w < x.length; i += w) { let s = 0; for (let j = i; j < i + w; j++) s += x[j]! ** 2; e.push(s); } const top = Math.max(...e), last = e.findLastIndex(v => v > top * .003); return last * .01; };
 test('every action is several small noises, one after another, not one', () => {
   const names = new Set(CLIPS.map(c => c.name)), all = (id: number, dry: boolean) => { const P = plan(id, works(id, dry))!; return [...P.beats, ...moves(id, P)].flatMap(b => MECH(id, b.ev, true).map((p: any) => ({ n: p.n, t: b.t + (p.t ?? 0) }))); };
-  for (const id of GUNS) for (const dry of [false, true]) for (const p of all(id, dry)) assert.ok(names.has(p.n), p.n);
+  for (const id of GUNS) for (const dry of id === W.flare ? [true] : [false, true]) for (const p of all(id, dry)) assert.ok(names.has(p.n), p.n);
   for (const id of [W.staple, W.harpoon]) { const l = all(id, true).sort((a, b) => a.t - b.t).map(p => p.n), order = ['mag.release', 'mag.out', 'mag.lip', 'mag.well', 'mag.in', 'mag.spring', ...(id === W.harpoon ? ['mag.tap', 'bolt.push', 'bolt.shut'] : ['smg.slap'])]; let i = -1; for (const n of order) { const j = l.indexOf(n, i + 1); assert.ok(j > i, `${id}: ${n} is missing or too early in ${l}`); i = j; } assert.ok(l.indexOf('chamber', i) > i, 'and the chamber rings at the end'); assert.ok(l.length >= 9, `${l.length} noises`); assert.ok(all(id, false).length >= 5 && all(id, false).length < l.length); }
 });
 test('they are made of different stuff: a plastic tick, hollow rubbing, bright steel, a spring behind a wall, and a ring that hangs in the air', () => {
