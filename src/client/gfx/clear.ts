@@ -26,8 +26,10 @@ export function escape(item: number, parts: readonly THREE.Matrix4[], at: THREE.
   let far = 0; for (const m of chart(item)) { if (m.part === PARTS.mag && held || m.part && Math.abs(parts[m.part]!.determinant()) < 1e-6) continue; /* it is in the hand, or gone */ if (m.part) Mi.copy(parts[m.part]!).invert(); E.copy(dir); if (m.part) E.transformDirection(Mi); for (let i = 0; i < n; i += 3) { Q.set(dots[i]!, dots[i + 1]!, dots[i + 2]!); if (m.part) Q.applyMatrix4(Mi); for (let s = FAR; s >= far; s -= STEP) { P.copy(Q).addScaledVector(E, s); if (taken(m, P)) { far = Math.min(FAR, s + STEP); break; } } } } return far;
 }
 const FREE = (p: Place, item: number) => p === 'away' || item === 4 && p === 'mag';
+/** On the flare pistol the thumb goes to the hammer and back while the rest of the hand stays round the handle: nothing to go round. */
+const THUMB: readonly Place[] = ['grip', 'bolt', 'hammer'];
 /** 0 at a place where the hand is meant to touch, 1 on the way. */
-export function between01(a: Place, b: Place, u: number, item: number): number { if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * 1.6 : u), FREE(b, item) ? 0 : near(1 - u)); }
+export function between01(a: Place, b: Place, u: number, item: number): number { if (item === 2 && THUMB.includes(a) && THUMB.includes(b)) return 0; if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * 1.6 : u), FREE(b, item) ? 0 : near(1 - u)); }
 /** Which way out: from under a gun downwards, otherwise to the hand's own side. */
 export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
 /** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */

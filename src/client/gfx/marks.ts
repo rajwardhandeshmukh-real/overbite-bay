@@ -18,6 +18,8 @@ export const MARKS = all({
   // flare pistol: y 104 to 156
   flare: { at: [0, 106, 560, 48], say: 'SIGNAL PISTOL  26.5 mm  MK II', font: '700 38px Georgia', gap: '1px' },
   serialFlare: { at: [570, 110, 260, 40], say: 'No. 26-1174', font: SERIAL },
+  ownFlare: { at: [836, 106, 186, 22], say: 'OVERBITE BAY ARMS', font: '700 17px Georgia' },
+  proofFlare: { at: [836, 130, 186, 24], say: 'RED  26.5  THIS END UP', font: '900 17px Arial' },
 
   // pump shotgun: y 160 to 236
   shred: { at: [0, 162, 480, 72], say: 'MOD. 12 "SHREDDER"', font: '900 44px Arial', gap: '2px' },
