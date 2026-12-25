@@ -22,7 +22,7 @@ export const rifle: Play = {
   hip: [.165, -.222, -.36, .02, .05], aim: [0, 0, -.22, 0, 0], kg: 4.3, hands: 2, reaches: .75, kick: [.17, .3, .06],
   /* along the action with its name in the light; the bolt turned up and drawn back until the brass and the jewelling show, and home again; the wood; a glint across the front lens; and back to the shoulder */
   show: {
-    keys: [[0, .165, -.222, -.36, .02, .05, 0], [.52, .09, -.13, -.36, .05, .95, -.2], [1.12, .045, -.115, -.32, .03, 1.06, -.34], [1.56, -.02, -.16, -.33, .38, .34, .2], [1.9, -.03, -.155, -.3, .6, .04, .42], [2.42, -.01, -.145, -.285, .62, 0, .46], [2.74, 0, -.16, -.33, .42, .28, .2], [3.14, .1, -.11, -.38, .1, .98, -.6], [3.46, .1, -.095, -.4, .07, 1.2, -.9], [4, .13, -.115, -.47, .08, 2.06, -.1], [4.24, .125, -.12, -.46, .1, 2.14, .02], [5, .165, -.222, -.36, .02, .05, 0]],
+    keys: [[0, .165, -.222, -.36, .02, .05, 0], [.52, .09, -.13, -.36, .05, .95, -.2], [1.12, .045, -.115, -.32, .03, 1.06, -.34], [1.56, -.02, -.16, -.33, .38, .34, .2], [1.9, -.03, -.15, -.29, .6, .04, .42], [2.42, -.012, -.138, -.281, .62, 0, .46], [2.74, 0, -.16, -.33, .42, .28, .2], [3.14, .1, -.11, -.38, .1, .98, -.6], [3.46, .1, -.095, -.4, .07, 1.2, -.9], [4, .13, -.115, -.47, .08, 2.06, -.1], [4.24, .125, -.12, -.46, .1, 2.14, .02], [5, .165, -.222, -.36, .02, .05, 0]],
     bare: 2.95, shift: [.6, 3.5], snd: [[.08, 'lift'], [1.65, 'clack'], [1.93, 'draw'], [2.79, 'home'], [3.2, 'wood']],
     left: [HOLD], right: [GRIP, [1.61, .36, 'bolt'], [3.14, .32, 'grip']], rig: { lift: [[1.63, 0], [1.8, 1], [2.66, 1], [2.81, 0]], slide: [[1.8, 0], [2.04, .53], [2.45, .53], [2.67, 0]] },
   },
@@ -42,7 +42,7 @@ export const rifle: Play = {
     }
     if (inn !== undefined) {
       const lip = FAR * .17, up0 = inn - .19, from0 = out === undefined ? Math.max(.21, inn - .5) : out + .25, rise = Math.max(.1, Math.min(.34, up0 - from0)); if (out === undefined) { f.gone = true; if (from0 > .1) L.push([from0, Math.min(.3, from0 - .02), 'away']); }
-      L.push([up0, rise, 'mag']); if (t > up0 - rise) { r.pin = 0; f.gone = f.loose = false; f.full = true; f.held = t < up0; f.slip = t < up0 ? FAR : t < inn - .075 ? FAR + (lip - FAR) * ramp(t, up0, inn - .075) : t < inn - .035 ? lip * (1 - .1 * Math.sin((t - inn + .075) / .04 * Math.PI)) : lip + ((dry ? LAST : 0) - lip) * snap(t, inn - .035, inn); }
+      /* four kilograms in one hand: while the other one is in the pocket the barrel sinks, and it is lifted again for the magazine */ if (up0 - from0 > .2) K.push([(from0 + up0) / 2 - .05, -.071, .086, .036, .21, .335, -.575]); L.push([up0, rise, 'mag']); if (t > up0 - rise) { r.pin = 0; f.gone = f.loose = false; f.full = true; f.held = t < up0; f.slip = t < up0 ? FAR : t < inn - .075 ? FAR + (lip - FAR) * ramp(t, up0, inn - .075) : t < inn - .035 ? lip * (1 - .1 * Math.sin((t - inn + .075) / .04 * Math.PI)) : lip + ((dry ? LAST : 0) - lip) * snap(t, inn - .035, inn); }
       K.push([up0 - .03, -.075, .1, .03, .27, .33, -.66], [inn - .075, -.075, .096, .03, .26, .32, -.64], [inn, -.074, .112, .032, .3, .31, -.62]);
       if (dry) { /* it is in, but not trusted yet: down goes the hand, and up again flat */ const hit = inn + SLAP; L.push([hit - .045, .124, 'under'], [hit, .044, 'tap']); if (t >= inn) f.slip = LAST * (1 - snap(t, hit - .012, hit)); K.push([hit - .03, -.074, .09, .03, .26, .31, -.6], [hit + .05, -.072, .106, .03, .3, .3, -.52]); }
     }

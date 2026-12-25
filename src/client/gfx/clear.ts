@@ -13,7 +13,7 @@ const LOOSE = new Set<number>((['round', 'cover', 'latch', 'trigger'] as Part[])
 function chart(item: number): Map2[] {
   const key = String(item); let L = maps.get(key); if (L) return L; L = []; maps.set(key, L); const g = gear(item, 0).lo, p = g.getAttribute('position'), s = g.getAttribute('aSway'), of = new Map<number, Map2>(), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (let i = 0; i < p.count; i += 3) {
-    const n = Math.floor(s.getX(i) + .001); if (LOOSE.has(n)) continue; const k = OWN.has(n) ? n : 0; let m = of.get(k); if (!m) { m = { part: k, x: new Float32Array(NY * NF * 2) }; for (let j = 0; j < m.x.length; j += 2) { m.x[j] = 9; m.x[j + 1] = -9; } of.set(k, m); L.push(m); }
+    const n = Math.floor(s.getX(i) + .001); if (LOOSE.has(n) || item === 5 && n === PARTS.slide /* the hand is on its way to that handle, not round it */) continue; const k = OWN.has(n) ? n : 0; let m = of.get(k); if (!m) { m = { part: k, x: new Float32Array(NY * NF * 2) }; for (let j = 0; j < m.x.length; j += 2) { m.x[j] = 9; m.x[j + 1] = -9; } of.set(k, m); L.push(m); }
     a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2); const N = Math.ceil(Math.max(a.distanceTo(b), a.distanceTo(c), b.distanceTo(c)) / .006) || 1;
     for (let u = 0; u <= N; u++) for (let v = 0; v <= N - u; v++) { const w = N - u - v, x = (a.x * u + b.x * v + c.x * w) / N, y = (a.y * u + b.y * v + c.y * w) / N, f = -(a.z * u + b.z * v + c.z * w) / N, iy = Math.floor((y - Y0) / D), jf = Math.floor((f - F0) / D); if (iy < 0 || jf < 0 || iy >= NY || jf >= NF) continue; const o = (jf * NY + iy) * 2; if (x < m.x[o]!) m.x[o] = x; if (x > m.x[o + 1]!) m.x[o + 1] = x; }
   } return L;
