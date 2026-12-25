@@ -4,8 +4,8 @@ import { exact, Geo, plain, type RGB } from '../geo.ts';
 import { ETCH, FIN } from '../steel.ts';
 import { DARK, PARTS, RX, RY, disc, kit, model, part, side, type Model, type Out, type P3, type P4 } from './tools.ts';
 type P2 = [number, number];
-/** The lever faces you a little from the left, where the thumb is. Everything is built looking down the lever and turned at the end. */
-export const TURN = -.305;
+/** The lever faces you, where the thumb lies on it. Everything is built looking down the lever and turned at the end. */
+export const TURN = .05;
 /** The egg: how wide it is at each height. */
 const EGG: readonly P2[] = [[.0205, -.0418], [.0245, -.0352], [.0273, -.0252], [.0287, -.0130], [.0290, -.0010], [.0284, .0110], [.0268, .0220], [.0241, .0310], [.0203, .0382], [.0160, .0425]];
 const wide = (y: number): number => { let i = 0; while (i < EGG.length - 2 && EGG[i + 1]![1] <= y) i++; const b = EGG[i]!, c = EGG[i + 1]!, a = EGG[i - 1] ?? [2 * b[0] - c[0], 2 * b[1] - c[1]], d = EGG[i + 2] ?? [2 * c[0] - b[0], 2 * c[1] - b[1]], h = c[1] - b[1], u = (y - b[1]) / h, u2 = u * u, u3 = u2 * u, m = (c[0] - a[0]) / (c[1] - a[1]) * h, n = (d[0] - b[0]) / (d[1] - b[1]) * h; return (2 * u3 - 3 * u2 + 1) * b[0] + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * c[0] + (u3 - u2) * n; };
@@ -14,7 +14,7 @@ const OLIVE = exact('#4b4c33'), DEEP = exact('#34352a'), YELLOW = exact('#a5812c
 /** The lever from the side: hooked over a lip at the back, over the top, and down along the iron with a kick at its end. Towards you, and up. */
 const LEVER: readonly P2[] = [[-.0147, .0578], [-.0160, .0606], [-.0148, .0640], [-.0108, .0657], [-.0040, .0661], [.0050, .0660], [.0115, .0645], [.0175, .0600], [.0226, .0530], [.0264, .0444], [.0294, .0340], [.0316, .0225], [.0327, .0105], [.0329, -.0020], [.0324, -.0145], [.0318, -.0250], [.0326, -.0325], [.0352, -.0385]];
 /** Where the pin goes through, how far out its eye sits, and how the ring lies. */
-export const PIN = { z: .0035, y: .0603, eye: -.0136, r: .0128, wire: .00085, fall: 1.08 } as const, HINGE: P3 = [0, .0606, -.0142];
+export const PIN = { z: .0035, y: .0603, eye: -.0136, r: .0145, wire: .00085, fall: 1.08 } as const, HINGE: P3 = [0, .0606, -.0142];
 
 /** One block of iron: four walls, every edge cut back, and a slightly swollen face. */
 function block(g: Geo, a0: number, a1: number, y0: number, y1: number): void {
@@ -59,7 +59,7 @@ export function body(g: Geo, pinned: boolean): void {
     part(g, 'lever', () => {
       const L = far ? LEVER.filter((_, i) => i % 3 === 1 || i === LEVER.length - 1) : LEVER, wd = (y: number, z: number): number => z < .008 && y > .05 ? .0158 : .0128 + .003 * Math.min(1, Math.max(0, (y - .035) / .025)); g.tex(FIN.brushed); ribbon(g, L, i => wd(L[i]![1], L[i]![0]), .0011, SPRING);
       /* folded down on both sides of the fuse, with a hole for the pin */ for (const s of [1, -1]) S2(g, s, far);
-      if (!far) { /* two pressed ribs that keep it stiff, and what it has to say */ for (const x of [-.0052, .0052]) ribbon(g, LEVER.slice(5, 9).map(([z, y], i): P2 => [z + [0, .0003, .0005, .0002][i]!, y + [.0004, .0004, .0003, .0001][i]!]).map((q): P2 => q), () => .0011, .0011, SPRING); printed(g); }
+      if (!far) { /* two pressed ribs that keep it stiff, and what it has to say */ { const n0 = g.pos.length; for (const x of [-.0052, .0052]) { const n = g.pos.length; ribbon(g, LEVER.slice(5, 9).map(([z, y], i): P2 => [z + [0, .0003, .0005, .0002][i]!, y + [.0004, .0004, .0003, .0001][i]!]), () => .0011, .0011, SPRING); for (let i = n; i < g.pos.length; i += 3) g.pos[i]! += x; } void n0; } printed(g); }
     });
     part(g, 'pin', () => {
       const { z, y, eye, r, wire, fall } = PIN, k = far ? 4 : 7, W = WIRE(), c = () => W, w = wire; g.tex(FIN.brushed);

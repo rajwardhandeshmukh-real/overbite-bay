@@ -1,7 +1,7 @@
 // Made by scripts/bake-grips.ts from the models themselves. Do not edit: change the models or the script and run it again.
 // Where the wrist is on each thing, how it is turned, and how far every joint is bent when it touches. A left hand is stored as its mirror image.
 import type { P3 } from './grasp.ts';
-export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat' | 'open'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
+export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat' | 'open' | 'hook'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
 /** Where the trigger finger goes, and the whole hand while it lies along the frame, rests on the trigger, squeezes it, and lets the magazine or the barrel go. `meet`: how far on its way to the catch the finger (0) or the thumb (4) first touches it. */
 export interface Target { item: number; at: P3; frame: number[]; on: number[]; pull: number[]; press?: { limb: 0 | 4; meet: number; pose: number[] } }
 export const GRIPS: Record<string, Grip> = {
@@ -28,7 +28,10 @@ export const GRIPS: Record<string, Grip> = {
   "5.Socket_LeftHand_Mag": {"item":5,"side":-1,"mode":"wrap","on":"mag","at":[0.03072,-0.06338,-0.12642],"q":[0.37974,-0.06548,0.92264,0.01541],"pose":[0.05,0.455,0.3,0.11,0.01,0.155,1.3,0.06,-0.03,0.73,0.8,0.06,-0.07,1.28,0.1,0.11,0.27,0.33,0.6,0.02,0.02]},
   "5.Socket_LeftHand_Tap": {"item":5,"side":-1,"mode":"open","on":"mag","at":[0.02572,-0.06024,-0.12533],"q":[0.41055,-0.03668,0.91106,-0.00815],"pose":[0.04,0.02,0.05,0.03,0,0.03,0.05,0.03,-0.03,0.04,0.05,0.03,-0.07,0.05,0.06,0.04,0.5,0.16,1,0.04,0.03]},
   "5.Socket_RightHand_Bolt": {"item":5,"side":1,"mode":"pinch","on":"slide","at":[0.14276,0.09791,0.02836],"q":[-0.07578,0.32373,-0.35842,0.87235],"pose":[0.294,1.11,0.475,0.581,-0.103,1.18,0.862,0.491,-0.04,0.8,0.7,0.35,-0.1,0.95,0.75,0.35,0.668,1.046,0.75,0.56,0.408]},
-  "6.Socket_RightHand_Primary": {"item":6,"side":1,"mode":"wrap","at":[0.07286,-0.03066,0.03562],"q":[0.06125,0.06265,-0.71227,0.69642],"pose":[0.05,0.605,0.225,0.61,0.01,0.78,0.225,0.66,-0.03,0.755,0.25,0.56,-0.07,0.755,0.175,0.285,1.08,0.15,0.6,0.02,0.09]},
+  "6.Socket_RightHand_Primary": {"item":6,"side":1,"mode":"wrap","at":[0.05476,-0.02381,0.02285],"q":[0.01696,0.2562,-0.70322,0.66299],"pose":[0.05,0.58,0.8,0.735,0.01,0.755,0.9,0.66,-0.03,0.88,0.65,0.91,-0.07,0.98,0.3,0.935,0.9,0.51,1.1,0.02,0.02]},
+  "6.Socket_RightHand_Free": {"item":6,"side":1,"mode":"open","at":[0.05476,-0.02381,0.02285],"q":[0.01696,0.2562,-0.70322,0.66299],"pose":[0.04,0.02,0.05,0.03,0,0.03,0.05,0.03,-0.03,0.04,0.05,0.03,-0.07,0.05,0.06,0.04,0.5,0.16,1,0.04,0.03]},
+  "6.Socket_LeftHand_Free": {"item":6,"side":-1,"mode":"pinch","over":"6.Socket_RightHand_Primary","at":[0.14889,0.08248,0.01109],"q":[-0.04964,0.41709,-0.3226,0.84823],"pose":[-0.07,0.935,0.701,0.434,-0.014,0.991,0.703,0.021,-0.04,0.8,0.7,0.35,-0.1,0.95,0.75,0.35,0.07,0.718,0.75,0.079,0.013]},
+  "6.Socket_LeftHand_Pin": {"item":6,"side":-1,"mode":"hook","on":"pin","over":"6.Socket_RightHand_Primary","at":[0.14396,0.03858,0.0454],"q":[-0.04964,0.41709,-0.3226,0.84823],"pose":[0.048,-0.006,0.839,0.744,0,0.95,1.15,0.6,-0.03,1.1,1.25,0.65,-0.07,1.15,1.25,0.65,0.081,0.234,0.9,0.073,0.003]},
 };
 export const TARGETS: Record<string, Target> = {
   "2.Socket_TriggerFinger_Target": {"item":2,"at":[0.002,-0.008,-0.0485],"frame":[0.36,-0.4,0.065,0.04,-0.045,-0.245,0.125,0.16,-0.03,-0.045,1,0.735,-0.07,0.08,0.125,1.11,0.09,-0.21,0.6,0.09,0.02],"on":[0.035,-0.4,0.37,0.175,-0.045,-0.245,0.125,0.16,-0.03,-0.045,1,0.735,-0.07,0.08,0.125,1.11,0.09,-0.21,0.6,0.09,0.02],"pull":[0.02,-0.32,0.29,0.36,-0.045,-0.245,0.125,0.16,-0.03,-0.045,1,0.735,-0.07,0.08,0.125,1.11,0.09,-0.21,0.6,0.09,0.02],"press":{"limb":4,"meet":0.875,"pose":[0.36,-0.4,0.065,0.04,-0.045,-0.245,0.125,0.16,-0.03,-0.045,1,0.735,-0.07,0.08,0.125,1.11,0.69,-0.46,0.375,0.328,0.37]}},
