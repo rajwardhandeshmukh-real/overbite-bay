@@ -70,7 +70,7 @@ export const cycling = (t: number): Go => go([[-9, 0, 'grip'], [.33, .16, 'bolt'
 /** From empty: when you look at the open slide, and how long after the magazine is in it gets its slap; the last bit it goes up then. */
 const LOOK = .16, SLAP = .17, LAST = .0024;
 /** Small steps between the big ones, for the ears of whoever does it: a look whether it is empty, the slap under the magazine, the magazine finds the well, a slide or pump is drawn back, a bolt is pushed home, a round is fed; and, after a shot, the action goes back and home by itself. */
-export type Move = 'check' | 'seat' | 'lip' | 'pull' | 'push' | 'feed' | 'back' | 'home';
+export type Move = 'check' | 'seat' | 'lip' | 'pull' | 'push' | 'feed' | 'back' | 'home' | 'shut' | 'pin' | 'spoon';
 export function moves(id: number, P: Plan): { ev: Move; t: number }[] {
   const o: { ev: Move; t: number }[] = [], dry = P.kind === 'dry'; if (dry && id === W.staple) o.push({ ev: 'check', t: LOOK }); for (const b of P.beats) { if (b.ev === 'in') { o.push({ ev: 'lip', t: b.t - .075 }); if (dry) o.push({ ev: 'seat', t: b.t + SLAP }); } if (b.ev === 'rack') o.push({ ev: 'pull', t: b.t - (id === W.shred ? .125 : .15) }); if (b.ev === 'close' && id === W.harpoon) o.push({ ev: 'push', t: b.t - .17 }); if (b.ev === 'load') o.push({ ev: 'feed', t: b.t - .11 }); if (b.ev === 'shell') o.push({ ev: 'feed', t: b.t - .066 }); } return o;
 }
