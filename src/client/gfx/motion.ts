@@ -95,18 +95,20 @@ export class Inspect {
   on = false; kind = 0; t = 0; /** How much of the hands' usual place it has taken over, 0 to 1. */ w = 0; pose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; noise: (f: Foley) => void = () => {}; private u = 0; private S = Array.from({ length: 6 }, () => new Spring(210, 23));
   private stop0 = Infinity; private open = false;
   /** `open`: the action stands open already, so nothing is heard moving. `bare`: there is no magazine in it. */
-  start(kind: number, open = false, bare = false) { const K = INSPECT[kind]; if (!K) return; this.open = open; this.stop0 = bare ? K.bare ?? Infinity : Infinity; const fresh = !this.on || this.kind !== kind; this.on = true; this.kind = kind; this.t = 0; if (fresh && this.w < .05) this.S.forEach((s, i) => { s.x = K.keys[0]![i + 1]!; s.v = 0; }); }
+  start(kind: number, open = false, bare = false) { const K = INSPECT[kind]; if (!K) return; const over = this.on; this.stop(); this.on = over; this.open = open; this.stop0 = bare ? K.bare ?? Infinity : Infinity; const fresh = !this.on || this.kind !== kind; this.on = true; this.kind = kind; this.t = 0; if (fresh && this.w < .05) this.S.forEach((s, i) => { s.x = K.keys[0]![i + 1]!; s.v = 0; }); }
   /** At once: from this frame on the hands are on their way back, and quicker than they came. */
-  stop() { this.on = false; }
+  stop() { if (this.on) for (const k of ['handle', 'drums'] as const) this.turned[k] += this.wound(k); this.on = false; }
+  /** Turns made in earlier shows: what has been wound stays wound. */ private turned = { handle: 0, drums: 0 };
+  private wound(k: 'handle' | 'drums') { const T = INSPECT[this.kind]!.rig?.[k]; return T && this.on ? track(T, this.t) : 0; }
   /** A moving part, as far as the show has it now. It shuts as the hands go back. */
-  part(k: keyof Rig): number { const T = INSPECT[this.kind]!.rig?.[k]; return T && this.w > 0 ? track(T, this.t) * (this.on ? 1 : this.w) : 0; }
+  part(k: keyof Rig): number { if (k === 'handle' || k === 'drums') return this.turned[k] + this.wound(k); const T = INSPECT[this.kind]!.rig?.[k]; return T && this.w > 0 ? track(T, this.t) * (this.on ? 1 : this.w) : 0; }
   /** How far finger 1, 2 or 3 is off what it holds, while the grip shifts: 0 to 1, one after another. */
   lift(finger: number): number { let k = 0; if (this.w > 0) for (const a of INSPECT[this.kind]!.shift) { const u = (this.t - a - finger * .085) / .3; if (u > 0 && u < 1) k = Math.max(k, Math.sin(u * Math.PI) ** 2); } return k * this.w; }
   /** Seconds since the line was let go, or less than nothing. */
   get plucked(): number { const p = INSPECT[this.kind]!.pluck; return p !== undefined && this.w > 0 ? this.t - p : -1; }
   hand(right: boolean): Go | null { const S = right ? INSPECT[this.kind]!.right : INSPECT[this.kind]!.left; return S && this.w > 0 ? go(S, this.t) : null; }
   update(dt: number) {
-    const K = INSPECT[this.kind]!, k = K.keys, end = k[k.length - 1]![0], t0 = this.t; if (this.on) { this.t += dt; for (const [t, f] of K.snd) if (t > t0 && t <= this.t && !(this.open && (f === 'draw' || f === 'home' || f === 'clack'))) this.noise(f); if (this.t >= Math.min(end, this.stop0) && this.kind !== CARRIED) this.on = false; } this.u = clamp(this.u + (this.on ? dt / .28 : -dt / .2), 0, 1); this.w = this.on ? smooth(this.u) : this.u * this.u * (3 - 2 * this.u); if (this.w <= 0) return;
+    const K = INSPECT[this.kind]!, k = K.keys, end = k[k.length - 1]![0], t0 = this.t; if (this.on) { this.t += dt; for (const [t, f] of K.snd) if (t > t0 && t <= this.t && !(this.open && (f === 'draw' || f === 'home' || f === 'clack'))) this.noise(f); if (this.t >= Math.min(end, this.stop0) && this.kind !== CARRIED) this.stop(); } this.u = clamp(this.u + (this.on ? dt / .28 : -dt / .2), 0, 1); this.w = this.on ? smooth(this.u) : this.u * this.u * (3 - 2 * this.u); if (this.w <= 0) return;
     let i = 1; while (i < k.length - 1 && k[i]![0] < this.t) i++; const a = k[i - 1]!, b = k[i]!, q = smooth((this.t - a[0]) / (b[0] - a[0])), at = (j: number) => a[j]! + (b[j]! - a[j]!) * q, P = this.pose, more = Math.max(0, this.t - end), idle = this.kind === CARRIED ? smooth(more) : 0;
     const to = [at(1), at(2) + Math.sin(this.t * 1.9) * .008 * idle, at(3), at(4) + Math.sin(more * .8) * .22 * idle, at(5) + Math.sin(more * .55) * .75 * idle, at(6) + Math.sin(more * .67) * .12 * idle]; (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).forEach((n, j) => { P[n] = this.S[j]!.step(to[j]!, dt); });
   }
