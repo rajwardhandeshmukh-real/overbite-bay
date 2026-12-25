@@ -1,5 +1,6 @@
 // Plays everything: two aligned music layers per island, a bank of effects placed in the world, held loops, and gibberish for the locals.
 // All of it is rendered by our own code in a worker (see synth.ts, songs.ts, sfx.ts). There are no audio files.
+import { Bag, footfall } from '../foley.ts';
 import type { Move } from '../gfx/choreo.ts';
 import type { Foley } from '../gfx/motion.ts';
 import { BEATS, type BeatName } from '../../shared/reload.ts';
@@ -29,11 +30,11 @@ interface Held { src: AudioBufferSourceNode; gain: GainNode; vol: number; rate: 
 interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
 
 /** The highest pitch that gets through: everything on land, half of it with your ears in the waves, hardly any under water. Danger dulls the world too. */
-export const cutoff = (under: boolean, swim: number, danger: number) => under ? 620 : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
+export const cutoff = (under: boolean, swim: number, danger: number) => under ? 520 - 90 * danger : Math.max(900, 20000 * .17 ** danger * .13 ** swim);
 export class Sound {
   muted = false; vol = { master: .8, sfx: .9, music: .6 }; ready = false; heat = 0; danger = 0; under = false; /** 1 while you swim. */ swim = 0; ear = { x: 0, y: 0, z: 0, yaw: 0 };
   private ctx: AudioContext | null = null; private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private duck!: GainNode; private tone!: BiquadFilterNode; private dry!: GainNode; private sends: GainNode[] = []; private room: ConvolverNode | null = null; private space: AudioBuffer | null = null;
-  private bank = new Map<string, AudioBuffer[]>(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
+  private bank = new Map<string, AudioBuffer[]>(); private bag = new Bag(); private turn = new Map<string, number>(); private voices: Voice[] = []; private recent = new Map<number, number[]>(); private held = new Map<string, Held>();
   private tunes = new Map<Tune, Loaded>(); private want: Tune | null = null; private deck: Deck | null = null; private leaving: Deck[] = [];
   private job: { tune: Tune; heat: boolean; stop: () => void } | null = null; private banking = false; private tries = 0; private failed = new Set<string>();
   private reelAt = 0; private beatAt = 0; private set = { m: -1, s: -1, u: -1, h: -1, f: -1 }; private talk: { left: number; at: number; n: number; voice: number; out: GainNode; src: AudioBufferSourceNode[] } | null = null; private duckEnd = 0;
@@ -144,13 +145,14 @@ export class Sound {
   private lean(by: number, hold: number) { const c = this.ctx; if (!c) return; const t = c.currentTime, g = this.duck.gain; if (t + hold < this.duckEnd && g.value <= 1 - by + .05) return; this.duckEnd = t + hold; const v = g.value; g.cancelScheduledValues(t); g.setValueAtTime(v, t); g.setTargetAtTime(1 - by, t, .035); g.setTargetAtTime(1, t + hold, .4); }
 
   // ------------------------------------------------------------------ one-shots
-  private shot(name: string, level: number, rate = 1, pan = 0, cut = 20000, wet = 0, when = 0, pick = -1): Voice | null {
+  private shot(name: string, level: number, rate = 1, pan = 0, cut = 20000, wet = 0, when = 0, pick = -1, band = 0): Voice | null {
     const c = this.ctx, list = this.bank.get(name); if (!c || !list?.length || level < .012) return null;
     const i = pick >= 0 ? pick % list.length : (this.turn.get(name) ?? Math.floor(Math.random() * list.length)) % list.length; this.turn.set(name, list.length > 2 ? i + 1 + Math.floor(Math.random() * (list.length - 1)) : i + 1);
     const t = c.currentTime + when, b = list[i]!, dur = b.duration / rate;
     if (this.voices.length >= VOICES) { let k = -1, low = level; this.voices.forEach((v, j) => { const w = v.level * clamp((v.end - t) * 3, .15, 1); if (w < low) { low = w; k = j; } }); if (k < 0) return null; const v = this.voices.splice(k, 1)[0]!; v.gain.gain.cancelScheduledValues(0); v.gain.gain.setTargetAtTime(0, c.currentTime, .012); v.src.stop(c.currentTime + .07); }
     const src = c.createBufferSource(), gain = c.createGain(); src.buffer = b; src.playbackRate.value = rate; gain.gain.value = level; src.connect(gain); let out: AudioNode = gain; const used: AudioNode[] = [gain];
     if (cut < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .4; out.connect(f); out = f; used.push(f); }
+    if (band) { const f = c.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = band; f.Q.value = .9; f.gain.value = 5; out.connect(f); out = f; used.push(f); }
     if (Math.abs(pan) > .02) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); out.connect(p); out = p; used.push(p); }
     out.connect(this.dry); if (wet > 0 && this.room?.buffer) out.connect(this.sends[wet - 1]!); src.start(t); const v: Voice = { src, gain, level, end: t + dur }; this.voices.push(v); src.onended = () => { for (const n of used) n.disconnect(); const k = this.voices.indexOf(v); if (k >= 0) this.voices.splice(k, 1); }; return v;
   }
@@ -236,7 +238,7 @@ export class Sound {
     if (total >= TRICK.wow) { this.shot('wow', 1, 1, 0, 20000, 1, n * b); this.lean(.45, 1.6 + n * b); } else if (n > 1) this.shot('total', .75, 1 + .03 * Math.min(6, n), 0, 20000, 1, n * b);
   }
   /** Turning something over in your hands. */
-  handle(n: Foley, wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.2.0', .5, 1.2], draw: ['slide.back', .6, 1], home: ['slide.home', .6, 1.05], tap: ['tap', .8, 1], line: ['line', .9, 1] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
+  handle(n: Foley, wet: boolean) { const [c, g, r] = ({ lift: wet ? ['grab', .5, .85] : ['ui.swap', .6, .9], clack: ['clack', .7, 1], tick: ['reel', .7, 1], whoosh: ['swing.0', .55, 1.15], rattle: ['rattle', .6, 1], fizz: ['hookIn', .4, 1.5], slap: wet ? ['squish', .6, 1] : ['foot.timber.grain', .5, 1.2], draw: ['slide.back', .6, 1], home: ['slide.home', .6, 1.05], tap: ['tap', .8, 1], line: ['line', .9, 1] } as Record<string, [string, number, number]>)[n]!; this.shot(c, g, r * rnd(.94, 1.06), rnd(-.1, .2)); }
   /** One step of a reload in your own hands, on the picture that shows it. */
   gear(ev: BeatName | Move, id: number) { for (const m of MECH(id, ev, true)) this.shot(m.n, .8 * m.g, m.r * rnd(.975, 1.025), .06, 20000, 1, m.t ?? 0); }
   /** One tooth of a slot machine's ratchet: the faster the reel, the higher and lighter. */
@@ -247,10 +249,7 @@ export class Sound {
   lunch(n: LunchSound, level = 1, rate = 1) { this.shot('lunch.' + n, level, rate); }
   ui(kind: UiSound) { this.shot('ui.' + kind, .8, kind === 'move' ? rnd(.97, 1.04) : 1); }
   /** One footfall, or one swimming stroke. How loud, how high and how bright was decided by whoever moved the foot. */
-  tread(t: Tread) {
-    const pan = t.side * (t.part === 'stroke' ? .3 : .13), s = clamp(Math.round(t.surf) || 0, 0, 4); if (t.part === 'stroke') { this.shot('swim', t.loud, t.pitch, pan, t.cut); return; }
-    this.shot(`foot.${s}.${t.part === 'toe' ? 'toe' : 'heel'}`, t.loud, t.pitch, pan, t.cut); if (t.part === 'land') this.shot('foot.land', t.loud, t.pitch, 0, t.cut); if (t.wet > .25 && s !== 4 && t.part !== 'toe') this.shot('foot.4.toe', t.loud * t.wet * .45, t.pitch, pan, t.cut * .7);
-  }
+  tread(t: Tread) { for (const l of footfall(t, Math.random)) this.shot(l.n, l.g, l.r, l.pan, l.cut, 0, l.t ?? 0, this.bag.next(l.n, this.bank.get(l.n)?.length ?? 1), l.band); }
   jump() { this.shot('jump', .8, rnd(.95, 1.06)); }
 
   // ------------------------------------------------------------------ held sounds

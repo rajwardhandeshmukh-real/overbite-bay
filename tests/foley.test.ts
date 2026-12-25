@@ -1,0 +1,36 @@
+// What a footstep is made of: a thud that is as loud as the foot came down, the ground under it, and what you carry rattling along.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Bag, footfall, SOLES, sole, strike, type Layer } from '../src/client/foley.ts'; import { Steps, type Tread } from '../src/client/steps.ts'; import { MAT } from '../src/shared/terrain.ts';
+import { renderClip } from '../src/client/audio/sfx.ts';
+const base: Tread = { part: 'heel', surf: 0, wet: 0, side: 1, loud: strike(1.7), hit: 1.7, rattle: .4, pitch: 1, cut: 9000 }, clips = (n: string) => renderClip(n) as { rate: number; data: Float32Array[] };
+const energy = (x: Float32Array) => x.reduce((a, v) => a + v * v, 0);
+/** How much of a sound's energy lies below, or above, a pitch, counted exactly: the sum over every partial up to it. */
+const share = (x: Float32Array, rate: number, f: number, high: boolean) => { const N = x.length, K = Math.floor(f * N / rate); let sum = 0; for (let k = 0; k <= K; k++) { const w = 2 * Math.cos(2 * Math.PI * k / N); let a = 0, b = 0; for (let i = 0; i < N; i++) { const c = x[i]! + w * a - b; b = a; a = c; } sum += (a * a + b * b - w * a * b) * (k ? 2 : 1); } const low = sum / N / energy(x); return high ? 1 - low : low; };
+
+test('six kinds of ground, told apart by what is under the foot and how wet it is', () => { assert.deepEqual([...SOLES], ['grit', 'grass', 'timber', 'stone', 'surf', 'wet']); const at = (s: number, w: number) => SOLES[sole(s, w)]; assert.equal(at(MAT.sand, 0), 'grit'); assert.equal(at(MAT.sand, .9), 'wet'); assert.equal(at(MAT.grass, 0), 'grass'); assert.equal(at(MAT.wood, 1), 'timber'); assert.equal(at(MAT.rock, .3), 'stone'); assert.equal(at(MAT.water, 1), 'surf'); assert.ok(SOLES[sole(99, 0)] && SOLES[sole(NaN, NaN)], 'nonsense is still ground'); });
+test('a footfall is three layers: thud, ground, gear; the toe is only the ground', () => {
+  for (let s = 0; s < 6; s++) { const l = footfall({ ...base, surf: s === 5 ? 0 : s, wet: s === 5 ? 1 : 0 }, Math.random), n = SOLES[s]!; assert.deepEqual(l.map(x => x.n), [`foot.${n}.heel`, `foot.${n}.grain`, 'foot.gear']); const t = footfall({ ...base, part: 'toe', surf: s === 5 ? 0 : s, wet: s === 5 ? 1 : 0 }, Math.random); assert.deepEqual(t.map(x => x.n), [`foot.${n}.toe`]); }
+  assert.ok(footfall({ ...base, part: 'land', hit: 9 }, Math.random).some(x => x.n === 'foot.land')); assert.deepEqual(footfall({ ...base, part: 'stroke', surf: 4 }, Math.random).map(x => x.n), ['swim']);
+});
+test('the thud is exactly as loud as the foot came down, and nothing else decides it', () => {
+  const g = (hit: number) => footfall({ ...base, hit, loud: strike(hit), rattle: Math.random() }, Math.random)[0]!.g; let was = 0; for (let h = .2; h < 14; h += .2) { const a = g(h); assert.ok(a > was, `${h.toFixed(1)} m/s: ${a} after ${was}`); assert.equal(a, g(h), 'the same drop is the same thud'); was = a; } assert.ok(g(.5) < g(3) * .4);
+  const fall = (v: number) => { const s = new Steps(), f = { x: 0, y: 1, z: 0, yaw: 0, ground: false, swim: false, vy: -v, aim: false }; for (let i = 0; i < 20; i++) s.update(1 / 60, f, () => ({ surf: 0, wet: 0 })); return s.update(1 / 60, { ...f, ground: true, vy: 0 }, () => ({ surf: 0, wet: 0 }))[0]!; }; assert.equal(fall(5).hit, 5); assert.equal(fall(11).hit, 11);
+});
+test('ground and gear come 0 to 18 thousandths of a second after the thud, through a band that moves by up to 6 percent', () => {
+  const D: number[] = [], F: number[] = []; let mid = 0; for (let i = 0; i < 900; i++) for (const l of footfall(base, Math.random) as Layer[]) if (l.n.endsWith('.heel')) assert.equal(l.t ?? 0, 0, 'the thud is on the picture'); else { assert.ok(l.t! >= 0 && l.t! <= .018); D.push(l.t!); if (l.n.endsWith('grain')) { mid ||= footfall(base, () => .5)[1]!.band!; const k = l.band! / mid; assert.ok(k >= .9399 && k <= 1.0601, String(k)); F.push(k); } } assert.ok(Math.min(...D) < .001 && Math.max(...D) > .017); assert.ok(Math.min(...F) < .945 && Math.max(...F) > 1.055);
+});
+test('ten takes or more of everything, all of them heard before one comes back, never twice running', () => {
+  for (const s of SOLES) for (const p of ['heel', 'grain', 'toe']) assert.ok(clips(`foot.${s}.${p}`).data.length >= 10, `${s} ${p}`); assert.ok(clips('foot.gear').data.length >= 10);
+  const b = new Bag(Math.random); let last = -1; for (let round = 0; round < 60; round++) { const seen = new Set<number>(); for (let i = 0; i < 10; i++) { const k = b.next('x', 10); assert.notEqual(k, last); last = k; seen.add(k); } assert.equal(seen.size, 10); } assert.equal(b.next('one', 1), 0);
+});
+test('no take is a copy of another one, not even a faster or slower one', () => {
+  for (const s of SOLES) for (const p of ['grain', 'toe']) { const c = clips(`foot.${s}.${p}`).data; for (let i = 0; i < c.length; i++) for (let j = 0; j < i; j++) for (const k of [.94, .97, 1, 1.03, 1.06]) { const a = c[i]!, b = c[j]!; let x = 0, y = 0, z = 0; const n = Math.min(a.length, Math.floor(b.length / k)); for (let q = 0; q < n; q++) { const v = b[Math.floor(q * k)]!; x += a[q]! * v; y += a[q]! ** 2; z += v * v; } assert.ok(Math.abs(x) / Math.sqrt(y * z) < .6, `${s} ${p} ${i} and ${j}`); } }
+});
+test('the thud is low, the ground is above it, the gear is high: they add up and never cancel', () => {
+  for (const s of SOLES) { const H = clips(`foot.${s}.heel`), G = clips(`foot.${s}.grain`); H.data.forEach((h, i) => { assert.ok(share(h, H.rate, 900, false) > .8, `${s} thud ${i}: ${share(h, H.rate, 900, false).toFixed(2)} below 900 Hz`); }); G.data.forEach((g, i) => { assert.ok(share(g, G.rate, 260, true) > .85, `${s} ground ${i}: ${share(g, G.rate, 260, true).toFixed(2)} above 260 Hz`); const h = H.data[i % H.data.length]!, r = G.rate / H.rate; for (const t of [0, .004, .009, .018]) { const o = Math.floor(t * G.rate); let x = 0, a = 0, b = 0; for (let q = 0; q < g.length; q++) { const v = h[Math.floor((q + o) / r)] ?? 0; x += 2 * v * g[q]!; a += v * v; b += g[q]! ** 2; } assert.ok(x > -.22 * (a + b), `${s} ${i} at ${t * 1000} ms loses ${(-100 * x / (a + b)).toFixed(0)}%`); } }); }
+  const R = clips('foot.gear'); R.data.forEach((g, i) => assert.ok(share(g, R.rate, 1600, true) > .85, `gear ${i}: ${share(g, R.rate, 1600, true).toFixed(2)}`));
+});
+test('gear rattles when you speed up, stop or turn hard, and settles in a steady walk', () => {
+  const run = (v: (t: number) => [number, number], from: number, to: number) => { const s = new Steps(); let x = 0, z = 0, most = 0, n = 0, sum = 0; for (let t = 0; t < to; t += 1 / 60) { const [a, b] = v(t); x += a / 60; z += b / 60; for (const e of s.update(1 / 60, { x, y: 0, z, yaw: 0, ground: true, swim: false, vy: 0, aim: false }, () => ({ surf: 0, wet: 0 }))) if (t > from && e.part === 'heel') { most = Math.max(most, e.rattle); sum += e.rattle; n++; } } return { most, mean: sum / n }; };
+  const steady = run(() => [4, 0], 2, 6), off = run(t => [t < 2 ? 0 : 7, 0], 2, 2.7), turn = run(t => [t < 2 ? 5 : -5, 0], 2, 2.7), sprint = run(() => [8, 0], 2, 6); assert.ok(off.most > steady.mean * 1.5, `${off.most} ${steady.mean}`); assert.ok(turn.most > steady.mean * 1.5); assert.ok(sprint.mean > steady.mean * 1.2); assert.ok(steady.most < .5);
+});
