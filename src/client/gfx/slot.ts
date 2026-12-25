@@ -98,7 +98,7 @@ export class Act {
   private go(m: Mood) { this.mood = m; this.t = 0; }
   spin(r: readonly number[]) { this.r = r; this.reels.spin(r); this.lever.pull(); this.since = 0; this.go('spin'); }
   /** A reel is still moving, or about to. */
-  get turning() { return this.since < TRIP + stops(this.r)[2]!; }
+  get turning() { return this.since < stops(this.r)[2]!; /* which counts from the pull */ }
   end(pay: number) { const k = tier(pay); this.more = k === 3 ? 3.5 : 0; this.go(k > 1 ? 'jackpot' : k ? 'win' : 'lose'); }
   update(dt: number): number[] {
     this.t += dt; this.since += dt; this.lever.update(dt); const hit = this.reels.update(dt); if (hit.includes(1) && tense(this.r)) this.go('tense'); if (hit.includes(2) && (this.mood === 'spin' || this.mood === 'tense')) this.go('hold');
