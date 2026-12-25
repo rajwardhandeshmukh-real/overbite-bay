@@ -23,7 +23,7 @@ start_of() { ps -o lstart= -p "$1" 2>/dev/null | tr -s ' ' '_' ; }
 own_table() { # prints: pid rss_kb command
   local roots=""
   while IFS='|' read -r pid st; do
-    [ -n "$pid" ] && [ "$(start_of "$pid")" = "$st" ] && roots="$roots $pid"
+    [ -n "$pid" ] && [ -n "$st" ] && [ "$(start_of "$pid")" = "$st" ] && roots="$roots $pid"
   done < "$PIDS"
   ps -axo pid=,ppid=,rss=,comm= | ROOTDIR="$ROOT/" ROOTS="$roots" SELF="$$" awk '
     BEGIN{ n=split(ENVIRON["ROOTS"],r," "); for(i=1;i<=n;i++) own[r[i]]=1; dir=ENVIRON["ROOTDIR"] }
@@ -34,8 +34,9 @@ own_table() { # prints: pid rss_kb command
 }
 own_mb()   { own_table | awk '{s+=$2} END{printf "%d", s/1024}'; }
 # The plain sum above counts shared pages once per process and pages that were already given back, so it runs a
-# third too high for a browser engine. This is the real cost, as Activity Monitor shows it. It takes a moment, so it
-# is only asked when the plain sum is over the cap. A process it cannot measure counts with its plain size.
+# third too high for a browser engine. It can also be too low: it leaves out memory on the graphics chip and pages the
+# Mac has compressed. This is the real cost, as Activity Monitor shows it, and it is asked on every look. A process it
+# cannot measure counts with its plain size.
 real_mb()  { local t; t=$(own_table); { echo "$t"; echo "--"; /usr/bin/footprint $(echo "$t" | awk '{print $1}') 2>/dev/null; } | awk '
     /^--$/{ second=1; next } !second{ plain[$1]=$2/1024; next }
     /\[[0-9]+\]:.*Footprint:/{ p=$0; sub(/\]:.*/,"",p); sub(/.*\[/,"",p); v=$0; sub(/.*Footprint: */,"",v); split(v,a," "); m=a[1]; if(a[2]=="KB") m/=1024; if(a[2]=="GB") m*=1024; if(p in plain) real[p]=m }
@@ -57,7 +58,7 @@ stop_ours() { # everything of ours except caffeinate unless "all"
 }
 
 # My own cap is held against the real cost, the user's 3 GB against the plain sum, which is the stricter of the two.
-report() { PLAIN=$(own_mb); OWN=$PLAIN; [ "$PLAIN" -gt "$OWN_LIMIT_MB" ] && OWN=$(real_mb); TOT=$(total_mb); DSK=$(disk_gb); peak own "$OWN"; peak total "$TOT"; }
+report() { PLAIN=$(own_mb); OWN=$(real_mb); TOT=$(total_mb); DSK=$(disk_gb); peak own "$OWN"; peak total "$TOT"; }
 line() { echo "[guard $(date +%H:%M:%S)] ours ${OWN}MB/${OWN_LIMIT_MB}MB (plain sum ${PLAIN}MB/${USER_LIMIT_MB}MB)  mac ${TOT}MB/${TOTAL_LIMIT_MB}MB  disk free ${DSK}GB"; }
 enforce() {
   report
@@ -70,7 +71,7 @@ enforce() {
   return 0
 }
 # Forget processes that ended long ago: asking about hundreds of them made every look take seconds.
-prune() { local keep=""; while IFS='|' read -r pid st; do [ -n "$pid" ] && [ "$(start_of "$pid")" = "$st" ] && keep="$keep$pid|$st"$'\n'; done < "$PIDS"; printf '%s' "$keep" > "$PIDS"; }
+prune() { local keep=""; while IFS='|' read -r pid st; do [ -n "$pid" ] && [ -n "$st" ] && [ "$(start_of "$pid")" = "$st" ] && keep="$keep$pid|$st"$'\n'; done < "$PIDS"; printf '%s' "$keep" > "$PIDS"; }
 register() { echo "$1|$(start_of "$1")" >> "$PIDS"; }
 
 case "${1:-status}" in

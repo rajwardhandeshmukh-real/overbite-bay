@@ -66,6 +66,7 @@ test('a bigger window does not cost more memory: the picture has a most, and kee
   try {
     assert.deepEqual(at(1280, 800, 2, 2), [1920, 1200], 'an ordinary window is as sharp as ever'); assert.deepEqual(at(1280, 800, 2, 1), [1600, 1000]); assert.deepEqual(at(1280, 800, 1, 2), [1280, 800]);
     for (const q of [0, 1, 2]) for (const [w, h, d] of [[1710, 1107, 2], [1495, 1008, 2], [1920, 1080, 1], [2560, 1440, 1], [3440, 1440, 1], [3840, 2160, 1.5]] as const) { const [a, b] = at(w, h, d, q) as [number, number]; assert.ok(a * b <= 1920 * 1200 * 1.002, `${w}x${h} at ${d}, quality ${q}: ${a}x${b}`); assert.ok(Math.abs(a / b / (w / h) - 1) < .004, `${a}x${b} is not the shape of ${w}x${h}`); assert.ok(a * b > 1.5e6 || a >= w * Math.min(d, [1, 1.25, 1.5][q]!) - 1, `${a}x${b}: smaller than it has to be`); }
+    for (const [w, h, d] of [[1280, 800, 2], [1710, 1107, 2], [3840, 2160, 1]]) { at(w!, h!, d!, 0); const full = st.w * st.h; st.setQuality(0, .75); const less = st.w * st.h; st.setQuality(0, .6); assert.ok(less < full * .6 && st.w * st.h < full * .4, `${w}x${h}: a slow computer that asks for fewer pixels gets fewer: ${full}, ${less}, ${st.w * st.h}`); }
   } finally { [G.innerWidth, G.innerHeight, G.devicePixelRatio] = was; }
 });
 test('when the boat leaves, the band of the old island packs up, and the next one waits until the new island stands', async () => {
@@ -74,5 +75,6 @@ test('when the boat leaves, the band of the old island packs up, and the next on
   s.next(); s.ctx.currentTime = 12; s.next(); assert.deepEqual(made, [], 'no new work on the way'); s.play('cove'); s.next(); assert.deepEqual(made, []); s.ctx.currentTime = 13; s.next(); assert.deepEqual(made, []); s.ctx.currentTime = 14.1; s.next(); assert.deepEqual(made, ['cove']);
   s = band(); s.sail(); s.play('cove'); s.ctx.currentTime = 11; s.next(); s.play('boss2'); assert.deepEqual(made, [], 'still settling'); s = band(); s.play('boss2'); assert.deepEqual(made, ['boss2'], 'without a boat there is no waiting');
   s = band(); s.sail(); s.ctx.currentTime = 19; s.next(); assert.deepEqual(made, ['key+'], 'a boat that never lands does not keep the band away for good'); s = band(1); s.sail(); assert.equal(s.deck.heat !== null, true, 'a fight you can hear is not cut off'); assert.equal(s.tunes.get('key').heat, 2); s = new Sound(); s.sail(); s.stop?.();
+  s = band(); s.tunes.get('key').heat = null; s.deck.heat = null; s.job = { tune: 'key', heat: true, stop() {} }; s.sail(); assert.equal(s.tunes.get('key').asked, false, 'a fight layer that was only half made is made again if you come back');
 });
 test('everybody on the boat hears it leave', async () => { const { Sound } = await import('../src/client/audio/sound.ts') as any, { FX } = await import('../src/shared/content.ts') as any, s = new Sound(); let n = 0; s.sail = () => { n++; }; s.fx(FX.puff, 0, 0, 0, 0, 0, 0); assert.equal(n, 0); s.fx(FX.travel, 0, 0, 0, 1, 0, 3); assert.equal(n, 1); });

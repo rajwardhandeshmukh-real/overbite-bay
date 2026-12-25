@@ -116,7 +116,7 @@ export class Sound {
   }
   /** The boat leaves. What this island's band still had to play is thrown out now, and the next one tunes up when the new island stands: the graphics chip needs that room for a moment. */
   sail() {
-    const c = this.ctx; if (!c) return; this.away = c.currentTime + 8; this.job?.stop(); this.job = null; const d = this.deck, got = d && this.tunes.get(d.tune); for (const t of [...this.tunes.keys()]) if (!this.busy(t)) this.tunes.delete(t);
+    const c = this.ctx; if (!c) return; this.away = c.currentTime + 8; if (this.job?.heat) { const t = this.tunes.get(this.job.tune); if (t) t.asked = false; } this.job?.stop(); this.job = null; const d = this.deck, got = d && this.tunes.get(d.tune); for (const t of [...this.tunes.keys()]) if (!this.busy(t)) this.tunes.delete(t);
     if (d?.heat && got && this.heat < .02 && d.hot.gain.value < .004) { d.heat.stop(); d.heat.disconnect(); d.heat = null; got.heat = null; got.asked = false; }
   }
   /** Until when nothing new is made. */ private away = 0;

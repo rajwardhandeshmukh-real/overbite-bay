@@ -194,6 +194,7 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 
 - **Then a second round on everything that had changed since.** It found 13 more, all real, and all fixed, each with a test that failed first. The worst three: a friend's gun kicked when they pulled the lever, a friend's win shook your picture, and your left hand jumped 19 cm in every reload of an empty harpoon rifle. The new checks also showed two hurried hand movements nobody had reported; they are slower now.
 - **A third reader** checked those fixes and found four small leftovers: the first coin shower was not got ready in advance, half of the island was still kept twice, a boss tune could start late when a friend rang the bell, and a long touch left a thing lit. Fixed as well, with tests.
+- **A fourth reader** checked the memory work, the fed fish and the guard, and found six things: the guard could miss graphics memory and kept some dead entries, a half-made fight layer was never made again after an unlucky boat trip, two quality steps did nothing in a big window, and a fed fish turned too far in its first picture and sometimes flipped over. Fixed, with tests.
 
 ## Memory (2.5.0)
 The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a new game starts. What changed:
@@ -202,6 +203,12 @@ The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a 
 - **Shadow pictures take a quarter of the room,** because they only need depth. The dock has its own only while you are there.
 - **Surfaces are got ready one at a time** while the title shows, not all at once.
 - **The soak test now fails by itself above 1.2 GB.** Before, somebody had to read the number.
+- **The hardest moments were found late.** The ten-minute test looks twice a minute, in a 1280x800 window, and starts on the first island. Looking three times a second showed 1,242 MB for about a second on the second island, 1,262 MB when sailing there, and 1,321 MB in a window nearly as big as the screen. The big window was over the limit in every version before this one too. `tests/app/start.mjs` now checks all of these.
+- **The picture has a most: 1920 x 1200 pixels,** however big the window. Each pixel costs about 70 bytes on the graphics chip. In full screen on a sharp display the picture is therefore a little softer than before; at 1280x800 nothing changes. The memory limit was yours, the sharpness was mine.
+- **Things are given back at once.** The browser engine counts neither sound data nor the page's copy of a shape when it decides whether to clean up, so 100 MB of used-up data stayed for 5 to 8 seconds. Sounds are now handed back as soon as they are copied, and the page is swept once, four pictures after a new island is first drawn (5 to 14 ms).
+- **When the boat leaves, the old island's band packs up,** and the new one starts work two seconds after landing, because the graphics chip needs that room for a moment. The old tune plays until the new one is ready.
+- **Getting lunch and the slot machine ready waits** until an island has been up for five seconds.
+- **The guard measures the real cost now.** Its plain sum counts shared pages several times and pages that were already given back: 1,411 MB on paper for 938 MB in use. The plain sum can be too low as well, because it leaves out the graphics chip: a test program with 262 MB there showed up as 32. My own cap of 1.5 GB is unchanged and held against the real number, as Activity Monitor shows it; your 3 GB is held against the plain sum, the stricter one; the 7 GB for the whole Mac is as it was. It had also grown slow, because it asked about 954 processes that ended long ago. It now stops a runaway in 2 to 4 seconds; it was up to 10.
 
 ## Lunch Break is a place (2.5.0)
 - **It is a real 3D scene of its own**: a dock, a crate and a cooler. The island is not drawn while you are there, but the game goes on, because friends keep playing.
