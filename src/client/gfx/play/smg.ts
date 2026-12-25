@@ -9,7 +9,7 @@ const FREE_T = (Math.sqrt(FAST * FAST + 2 * 9.8 * (FAR - FLUNG)) - FAST) / 9.8, 
 /** And from there to the pocket and back, always in the closed hand: this far, and this way as the gun sees it while it is held for loading. */
 const WAY = .456, TO = [-.061, -.311, .328] as const;
 /** The palm starts this high above the tube, meets the end of the handle at this share of it, and does not stop there: it carries on down past the left side. */
-const HIGH = .13, MEETS = .2;
+const HIGH = .13, MEETS = .24;
 /** Knocked at `t0`: gone at once, back past the middle, and still again. */
 const knock = (t: number, t0: number, hz: number, die: number) => t <= t0 ? 0 : Math.sin((t - t0) * hz * 6.2832) * Math.exp(-(t - t0) * die);
 /** Straight down out of the well, and as soon as it is clear the foot swings forwards. */
@@ -19,7 +19,7 @@ const COCKING: Six = [-.075, .05, .035, .1, .16, -.2], LOADING: Six = [-.085, .0
 export const smg: Play = {
   hip: [.17, -.195, -.42, .02, .06], aim: [0, 0, -.31, 0, 0], kg: 2.9, hands: 2, reaches: .4, kick: [.017, .029, .02],
   /* the engraving with the light running along it, then closer, for the lever; rolled over on its left side with the handle drawn back a third, to see the brass; let home by hand; the cartridges in the magazine and its foot; and back */
-  show: { keys: [[0, .17, -.195, -.42, .02, .06, 0], [.55, .1, -.1, -.4, .08, 1.02, -.2], [1.05, .07, -.1, -.37, .05, 1.2, -.06], [1.46, .045, -.085, -.33, .1, 1.08, .08], [2.06, .035, -.155, -.385, .72, .36, 1.2], [2.4, .025, -.15, -.355, .82, .24, 1.3], [2.68, .02, -.148, -.35, .84, .21, 1.32], [2.92, .04, -.14, -.38, .66, .38, 1.1], [3.5, .09, -.03, -.41, .1, .96, -.8], [3.96, .08, -.02, -.38, .05, 1.12, -.98], [4.36, .15, -.13, -.42, .12, .5, -.22], [5, .17, -.195, -.42, .02, .06, 0]],
+  show: { keys: [[0, .17, -.195, -.42, .02, .06, 0], [.55, .1, -.1, -.4, .08, 1.02, -.2], [1.05, .07, -.1, -.37, .05, 1.2, -.06], [1.46, .045, -.085, -.33, .1, 1.08, .08], [2.06, .035, -.155, -.385, .72, .36, 1.2], [2.4, .025, -.15, -.355, .82, .24, 1.3], [2.68, .02, -.148, -.35, .84, .21, 1.32], [2.92, .04, -.14, -.38, .66, .38, 1.1], [3.44, .09, -.02, -.39, .06, 1.16, -.52], [3.96, .08, -.02, -.36, .12, 1.4, -1.02], [4.36, .15, -.13, -.42, .12, .5, -.22], [5, .17, -.195, -.42, .02, .06, 0]],
     bare: 2.95, shift: [.6, 3.6], snd: [[.08, 'lift'], [2, 'draw'], [2.86, 'home'], [3.22, 'palm']], left: [HOLD, [1.96, .4, 'cock'], [2.92, .1, 'cock'], [3.24, .3, 'support']], rig: { cock: [[1.98, 0], [2.24, .33], [2.66, .33], [2.88, 0]], slide: [[1.98, 0], [2.24, .33], [2.66, .33], [2.88, 0]] } },
   out: FAR, drop: { part: 'mag', at: FAR, v: [0, -FALL_V, -.2] }, brass: { kind: 'brass9', shot: true, v: [2.7, 1.5, -.7] },
   /* half loaded, the handle still stands in its notch, with the bolt behind the port */
@@ -35,14 +35,14 @@ export const smg: Play = {
     if (rel !== undefined && out !== undefined) { // the old one
       L.push([rel, Math.min(.3, rel - .03), 'mag']); if (at.dry) { const u = t - rel, w = Math.max(0, u - FLICK), s = u <= 0 ? 0 : u < FLICK ? FLUNG * (u / FLICK) ** 2 : FLUNG + FAST * w + 4.9 * w * w; f.held = u > 0 && u < FLICK; f.slip = Math.min(FAR, s); if (s >= FAR) f.gone = f.loose = true; L.push([rel + FLICK, .02, 'mag'], [rel + FLICK + .27, .26, 'away']); add(knock(t, rel, 3.4, 9), [-.006, .012, -.004, .07, .05, -.13]); }
       else { /* into the pocket with it, never out of the hand */ const deep = out + .2; f.held = t > rel && t < deep; f.slip = ramp(t, rel - .02, out + .04) * FAR + ramp(t, out - .05, deep) * WAY; if (t >= deep) f.gone = true; add(bump(t, rel - .02, out + .12), [-.004, -.006, -.004, -.05, .02, -.05]); add(knock(t, rel + .1, 3.2, 9), [0, .007, 0, .03, 0, .04]); }
-    } else if (inn !== undefined) L.push([Math.max(.19, inn - .36), Math.max(.19, inn - .4), 'away']);
+    } else if (inn !== undefined) { L.push([.17, .17, 'mag']); if (t < .2) f.slip = FAR + WAY; } /* nothing in it: straight to the pocket */
     if (inn !== undefined) { // the new one: up from the pocket, front edge against the well, a moment, and home
-      const pocket = out === undefined ? Math.max(.19, inn - .36) : at.dry ? out + .15 : out + .2, up0 = inn - .11, go0 = Math.max(pocket + (out === undefined || at.dry ? .03 : 0), up0 - .29); L.push([Math.max(pocket, go0) + .03, .05, 'mag'], [inn + .19, .02, 'mag']);
+      const pocket = out === undefined ? .16 : at.dry ? out + .15 : out + .2, up0 = inn - (out === undefined ? .095 : .11), go0 = Math.max(pocket + (at.dry && out !== undefined ? .03 : 0), up0 - .29); L.push([Math.max(pocket, go0) + .03, .05, 'mag'], [inn + .19, .02, 'mag']);
       if (t > go0) { f.gone = false; f.loose = false; f.held = t < inn; f.full = true; f.slip = t < inn - .085 ? LIP + (FAR - LIP) * (1 - ramp(t, up0 - .12, inn - .085)) + WAY * (1 - ramp(t, go0, up0)) : t < inn - .055 ? LIP - .0014 * Math.sin((t - inn + .085) / .03 * Math.PI) : LIP * (1 - snap(t, inn - .055, inn)); } else if (t > pocket || out === undefined) { f.gone = true; f.held = false; f.slip = FAR + WAY; }
       add(bump(t, inn - .12, inn - .02), [0, -.006, 0, -.03, 0, .02]); add(knock(t, inn - .012, 3.6, 10), [.002, .017, .004, .06, 0, .03]); /* and a tug, to be sure */ add(bump(t, inn + .08, inn + .22), [-.003, -.016, 0, -.035, .01, -.03]);
     }
     if (rack !== undefined) { // the palm goes up, and comes down on the handle, which jumps out of its notch and flies home with the bolt
-      const there = inn === undefined ? rack - .15 : rack - .19; L.push([there, inn === undefined ? there - .01 : .26, 'slap'], [rack + .1, .02, 'slap']); if (t > rack - .36) r.hammer = t < rack ? ramp(t, rack - .36, rack - .2) * (1 + .1 * bump(t, rack - .2, rack - .06)) * (1 - clamp((t - rack + .105) / .105) ** 2.2) : -(1 - (1 - clamp((t - rack) / .12)) ** 2);
+      /* nothing else to do: from below round by the handle, where the hand turns over */ if (inn === undefined) L.push([rack - .22, rack - .22, 'cock'], [rack - .1, .12, 'slap']); else L.push([rack - .19, .26, 'slap']); L.push([rack + .1, .02, 'slap']); if (t > rack - .36) r.hammer = t < rack ? ramp(t, Math.max(0, rack - .36), rack - .2) * (1 + .1 * bump(t, rack - .2, rack - .06)) * (1 - clamp((t - rack + .105) / .105) ** 2) : -(1 - (1 - clamp((t - rack) / .12)) ** 2) * (1 - ramp(t, rack + .3, end - .01)) /* by then the hand has let go of it */;
       if (t > rack - .1) r.notch = t < rack ? clamp(r.hammer / MEETS) : 0; if (t > rack) r.cock = r.slide = 1 - snap(t, rack, rack + .036); if (t >= rack) f.live = true;
       add(bump(t, rack - .26, rack - .02), [.004, .008, 0, .025, 0, .04]); add(knock(t, rack - .012, 3, 7.5), [.004, -.034, .004, -.13, .02, -.1]);
     }
@@ -52,7 +52,7 @@ export const smg: Play = {
   firing(t, left, r) { r.slide = Math.max(r.slide, t < .026 ? t / .026 : t < .031 ? 1 : 1 - clamp((t - .031) / .039) ** 1.3); void left; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'in' ? [{ ev: 'lip', t: b.t - .075 }] : b.ev === 'open' ? [{ ev: 'pull', t: b.t - .14 }] : []); },
   parts(b, s) {
-    const r = s.rig, u = clamp((s.slip - CLEAR) / (FAR - CLEAR)); b.turn('slide', 0, 0, 0, 0, 0, PULL * r.slide); b.turn('cock', 0, 0, -UP * r.notch, 0, 0, PULL * r.cock); /* the claw holds the cartridge against the bolt until the case is thrown out */ if (s.live && s.since > .03) b.along('round', 'slide'); else b.hide('round');
+    const r = s.rig, u = clamp((s.slip - CLEAR) / (FAR - CLEAR)); b.turn('latch', .13 * clamp((r.latch - .4) / .6)); /* the paddle waits until the thumb lies on it */ b.turn('slide', 0, 0, 0, 0, 0, PULL * r.slide); b.turn('cock', 0, 0, -UP * r.notch, 0, 0, PULL * r.cock); /* the claw holds the cartridge against the bolt until the case is thrown out */ if (s.live && s.since > .03) b.along('round', 'slide'); else b.hide('round');
     const v = Math.max(0, s.slip - FAR) / WAY, d = Math.min(FAR, s.slip), bow = Math.sin(Math.min(1, v) * Math.PI); b.turn('mag', lean(d) + .3 * v, 0, .25 * bow, TO[0] * v - .035 * bow, TO[1] * v - d, TO[2] * v - .05 * bow - .02 * u * u); b.lies('mag'); if (s.gone) b.hide('mag'); { const h = Math.max(0, r.hammer), q = Math.max(0, -r.hammer); b.turn('hammer', .55 * h - .15 * q, 0, .12 * h + .55 * q, -.02 * h - .085 * q, HIGH * h - .075 * q * q, .02 * h - .01 * q); }
   },
 };

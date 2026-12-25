@@ -5,9 +5,9 @@ export const smg: Seats = {
   // under the handguard and a little to its left, so that the fingers close round the right side; the thumb along the left
   [`3.${L}Support`]: { item: 3, side: -1, mode: 'wrap', at: [-.014, .026, -.258], f: [.78, -.3, -.5], p: [.5, .85, 0] },
   // round the magazine from the left and behind: its front edge lies in the fingers, and the thumb reaches up to the paddle
-  [`3.${L}Mag`]: { item: 3, side: -1, mode: 'wrap', at: [-.0125, -.074, -.127], f: [.05, .4, -.92], p: [.99, 0, .1], on: 'mag' },
-  // over the handle like over the grip of a bicycle: two fingers hook round the front of it, the forearm lies behind it
-  [`3.${L}Cock`]: { item: 3, side: -1, mode: 'wrap', at: [-.053, .1, -.291], f: [.05, .62, -.78], p: [.1, -.75, -.62], on: 'cock' },
+  [`3.${L}Mag`]: { item: 3, side: -1, mode: 'wrap', at: [-.0125, -.074, -.127], f: [.05, .4, -.92], p: [.99, 0, .35], on: 'mag' },
+  // over the handle like over the grip of a bicycle: three fingers hook round the front of it, the little one hangs off its end, the forearm lies behind it
+  [`3.${L}Cock`]: { item: 3, side: -1, mode: 'wrap', at: [-.041, .092, -.301], f: [.25, .62, -.78], p: [.1, -.75, -.62], on: 'cock' },
   // the flat of the hand on top of the tube, where the handle was a moment ago; it rides on a part that nobody sees (see play/smg.ts)
-  [`3.${L}Slap`]: { item: 3, side: -1, mode: 'open', at: [-.016, .099, -.2], f: [.5, -.04, -.86], p: [.22, -1, .06], on: 'hammer' },
+  [`3.${L}Slap`]: { item: 3, side: -1, mode: 'open', at: [-.016, .099, -.2], f: [.5, -.04, -.86], p: [.07, -1, .06], on: 'hammer' },
 };
