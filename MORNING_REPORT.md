@@ -166,6 +166,17 @@ All measured on the finished 2.4.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.5.0:** reviews with fresh eyes, one after another, and the ten-minute test. The ones you would have noticed:
+- Memory went up to 1,460 MB just after starting a new game, over your limit of 1.2 GB. The table above has what it is now.
+- The slot machine told you the result 0.3 seconds after the last reel had stopped. Now it is the same picture.
+- When a friend pulled the lever, their gun kicked instead of their hand going to it, and when a friend won, your own picture shook.
+- Reloading an empty harpoon rifle made your left hand jump 19 cm in one picture, every time.
+- When you fed the machine a fish, your hands vanished for a moment.
+- After looking over a rod, the reel wound itself back.
+- On a touch screen, nothing on the lunch dock opened.
+
+All are fixed, and each has its own test now.
+
 **2.4.0:** five reviews with fresh eyes, my own look at the photos, and the last round of tests. The ones you would have noticed:
 - Every gun and rod in a friend's hands was nearly black. A setting covered them in soot from end to end. Yours looked right, which is why I found it so late.
 - The flare pistol's empty case usually vanished instead of falling, and a falling magazine jumped 18 cm and had a third of its sides missing.

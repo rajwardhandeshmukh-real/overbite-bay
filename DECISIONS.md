@@ -192,6 +192,16 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 ## The review of 2.5.0
 - One reviewer after another, never two at once, because of the memory rule. They found 35 things. One was fixed already, two did not hold up, two were the same one, so 31 were left. All 31 are fixed, each with a test that failed first.
 
+- **Then a second round on everything that had changed since.** It found 13 more, all real, and all fixed, each with a test that failed first. The worst three: a friend's gun kicked when they pulled the lever, a friend's win shook your picture, and your left hand jumped 19 cm in every reload of an empty harpoon rifle. The new checks also showed two hurried hand movements nobody had reported; they are slower now.
+
+## Memory (2.5.0)
+The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a new game starts. What changed:
+- **Nothing is kept twice.** Once a shape or a painted sheet is on the graphics chip, the copy on the page goes. If the chip ever forgets everything, which can happen when a laptop sleeps, the sheets are painted again. I made it forget once on purpose, and the picture came back whole.
+- **A giant's music is made when that giant may come:** on the last job of an island, or near its bell once it is beaten. It used to be there all the time.
+- **Shadow pictures take a quarter of the room,** because they only need depth. The dock has its own only while you are there.
+- **Surfaces are got ready one at a time** while the title shows, not all at once.
+- **The soak test now fails by itself above 1.2 GB.** Before, somebody had to read the number.
+
 ## Lunch Break is a place (2.5.0)
 - **It is a real 3D scene of its own**: a dock, a crate and a cooler. The island is not drawn while you are there, but the game goes on, because friends keep playing.
 - **Every thing you can click also has an invisible button on it**, so the keyboard and a controller work too.
