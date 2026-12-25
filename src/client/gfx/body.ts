@@ -112,7 +112,7 @@ function eyes(g: Geo, w: Wear, R: Slice[]) {
   const skin = w.skin, lid = w.shadow ?? blend(shade(skin, .9), '#d0705f', .12), hairy = w.beard ?? w.tache ?? w.hair ?? '#4a3326', b = w.brow ?? 1, tint = IRISES[[...w.skin + (w.hair ?? '') + w.top + w.bottom].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % IRISES.length]!;
   for (const s of [1, -1]) {
     const r = eyeR(w, s), at = { x: s * EX, y: EY, z: EZ, ...ROUND }, cap = (q: number, a: number, n: number): [number, number][] => Array.from({ length: n + 1 }, (_, i) => { const t = a * (1 - i / n); return [Math.sin(t) * q, Math.cos(t) * q]; });
-    g.bone(s > 0 ? J.gazeR : J.gazeL).push(at).white(r, {}, 2.3).iris(r, tint).pop(); if (!plain() && !w.mask) g.bone(J.head).tex(TX.skin, .3).push(at).lower(r, .98, lid).pop();
+    g.bone(s > 0 ? J.gazeR : J.gazeL).push(at).white(r, {}, 2.3).iris(r, tint).pop(); if (!plain()) g.bone(J.head).tex(TX.skin, .3).push(at).lower(r, .98, lid).pop();
     g.bone(J.lids).tex(TX.skin, .3).push(at).push({ rx: LID }).lathe(cap(r * 1.07, Math.PI / 2, 4), 14, lid); if (w.lips) g.tex(TX.cloth, .1).tube(Array.from({ length: 7 }, (_, i) => { const a = .25 + i / 6 * 2.64; return [Math.cos(a) * r * 1.07, 0, -Math.sin(a) * r * 1.07, .006]; }), 4, '#2b1a22'); g.pop().pop();
     if (!w.mask) { const by = EY + .1, bz = (x: number) => EZ - .05 + Math.abs(x - EX) * .3; g.bone(s > 0 ? J.browR : J.browL).tex(TX.cloth, .08).tube([[s * .03, by - .012, bz(.03), .009 * b], [s * .075, by + .006, bz(.075), .015 * b], [s * .125, by + .002, bz(.125), .012 * b], [s * .165, by - .016, bz(.165), .005 * b]], 6, hairy); }
   }

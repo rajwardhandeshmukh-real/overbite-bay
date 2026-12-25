@@ -3,9 +3,9 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth } from '../../shared/math.ts';
 import { towards } from './motion.ts';
 import { FO, HIP, J, NECK, personGeo, REST, RIBS, SH, SN, spot, TH, UP, type Pose, type Wear } from './body.ts';
-import { gear, PARTS } from './gear.ts';
+import { dress, gear, issued, PARTS } from './gear.ts';
 import { GRASP, LETGO } from './slot.ts';
-import { base as steel, hard, type Hard } from './steel.ts';
+import { hard, type Hard } from './steel.ts';
 import { lighter } from './geo.ts';
 import { mesh, surf, type Mat } from './mat.ts';
 export { lookWear, npcWear, type Wear } from './body.ts';
@@ -34,7 +34,7 @@ export class Person {
   /** Where the left hand has got to, in the world. */ palm(o: THREE.Vector3) { return o.copy(this.lh).applyMatrix4(this.mesh.matrixWorld); } private lh = new THREE.Vector3();
   /** 0 shot, 1 swing, 2 home run, 3 throw or cast, 4 hurt, 5 pull a lever. */
   do(k: number) { this.act = 0; this.actK = k; }
-  private setItem(i: number, rod: number) { if (this.item === i && (i || this.rodI === rod)) return; this.item = i; this.rodI = rod; this.hold.clear(); this.body = null; this.rodM?.dispose(); this.rodM = null; if (i < 0) return; const g = gear(i, rod); let m: Hard = steel(); if (i === 0) { m = this.rodM = hard({ bend: true }); m.u.uBend.value.z = g.len; } this.body = mesh(g.hi, m); this.body.userData = { hi: g.hi, lo: g.lo }; this.hold.add(this.body); if (this.own) this.hold.visible = false; }
+  private setItem(i: number, rod: number) { if (this.item === i && (i || this.rodI === rod)) return; this.item = i; this.rodI = rod; this.hold.clear(); this.body = null; this.rodM?.dispose(); this.rodM = null; if (i < 0) return; const g = gear(i, rod); let m: Hard; if (i) m = issued(i); else { m = this.rodM = dress(hard({ bend: true }), g, 0); m.u.uBend.value.z = g.len; } this.body = mesh(g.hi, m); this.body.userData = { hi: g.hi, lo: g.lo }; this.hold.add(this.body); if (this.own) this.hold.visible = false; }
   update(dt: number, far = 0) {
     const s = this.st, j = this.j, R = this.root, w = this.w; this.t += dt; s.scare = Math.max(0, s.scare - dt); this.fr = lerp(this.fr, s.scare > 0 ? 1 : 0, 1 - Math.exp(-dt * (s.scare > 0 ? 22 : 5))); const fr = this.fr, Q = FEAR[s.why] ?? FEAR[0]!, stand = w.pose ? STAND[w.pose] : null; this.act += dt; const t = this.t, sp = Math.hypot(s.vx, s.vz), c = Math.cos(s.yaw), q = Math.sin(s.yaw), fw = -(s.vx * q + s.vz * c), sd = s.vx * c - s.vz * q, k8 = 1 - Math.exp(-dt * 9), k14 = 1 - Math.exp(-dt * 14); this.lx = lerp(this.lx, sd, k8); this.lz = lerp(this.lz, fw, k8); this.downK = lerp(this.downK, s.down ? 1 : 0, 1 - Math.exp(-dt * 11)); this.swimK = lerp(this.swimK, s.swim && !s.down ? 1 : 0, k8); this.setItem(s.down || s.carry || s.swim || s.wet ? -1 : s.item, s.rod);
     R.position.set(s.x, s.y, s.z); R.rotation.set(0, s.yaw, 0); if (far > 60) return; const air = s.ground || s.swim ? 0 : 1; this.air = lerp(this.air, air, k14); if (s.ground && !this.wasG) this.sv = -3.2; this.wasG = s.ground; this.sv += (-this.squash * 260 - this.sv * 18) * Math.min(dt, .03); this.squash = clamp(this.squash + this.sv * dt, -.22, .2); const run = clamp(sp / 5, 0, 1.5) * (1 - this.air); this.ph += dt * (sp > .3 ? 4.2 + sp * 1.25 : 0) * (fw < -.5 ? -1 : 1); const ph = this.ph, sw = this.swimK, dk = this.downK, bob = Math.abs(Math.sin(ph)) * .055 * Math.min(1, run), idle = Math.sin(t * 1.9) * .006;
