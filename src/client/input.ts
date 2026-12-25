@@ -5,7 +5,7 @@ import { inspectKey, type Action, type Settings } from './settings.ts';
 
 export class Controls {
   s: Settings; canvas: HTMLCanvasElement; down = new Set<string>(); tapped = new Set<string>(); yaw = 0; pitch = 0; slot = 0; owned: boolean[] = [true, true]; playing = false; zoom = 1; capture: ((code: string | null) => void) | null = null; padUsed = false; padSprint = false; private padPrev: boolean[] = []; /** Buttons held since a menu was open. They do nothing until let go. */ private padOld: number[] = []; private padBtn = 0; private padMx = 0; private padMz = 0; private padTap = 0; private navT = 0;
-  onPause: () => void = () => {}; onLock: (on: boolean) => void = () => {}; onNav: (d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') => void = () => {}; onSlot: () => void = () => {}; onInspect: () => void = () => {}; onFirst: () => void = () => {}; force = false; /** Both hands are in the water: nothing can be swapped, shown or used. */ stowed = false;
+  onPause: () => void = () => {}; onLock: (on: boolean) => void = () => {}; onNav: (d: 'up' | 'down' | 'left' | 'right' | 'ok' | 'back') => void = () => {}; onSlot: () => void = () => {}; onInspect: () => void = () => {}; onFirst: () => void = () => {}; force = false; /** Whether both hands are in the water. Asked at every press, because one picture late is late. */ wet: () => boolean = () => false;
   constructor(canvas: HTMLCanvasElement, s: Settings) {
     this.canvas = canvas; this.s = s;
     addEventListener('keydown', e => { this.onFirst(); if (this.capture) { e.preventDefault(); e.stopPropagation(); if (!e.repeat && !e.code.startsWith('Meta')) { /* Command and Windows keys belong to the computer */ const c = this.capture; this.capture = null; c(e.code === 'Escape' ? null : e.code); } return; } if (!this.playing) return; if (e.code === 'Escape') { if (!this.locked) this.onPause(); return; } if (e.metaKey || e.altKey && e.code === 'F4') return; /* closing the window belongs to the computer */ e.preventDefault(); if (!e.repeat) { this.lock(0); this.press(e.code); } }, true);
@@ -24,6 +24,8 @@ export class Controls {
   lock(tries = 6) { if (this.force || !this.playing || this.locked) return; let r: unknown; try { r = this.canvas.requestPointerLock(); } catch { r = Promise.reject(); } if (r && typeof (r as Promise<void>).catch === 'function') (r as Promise<void>).catch(() => { if (tries > 0) setTimeout(() => this.lock(tries - 1), 280); }); }
   setPlaying(on: boolean) { if (this.playing === on) return; this.playing = on; this.down.clear(); this.tapped.clear(); this.padBtn = 0; if (on) { this.padOld = Array(20).fill(1); this.lock(); } else if (document.pointerLockElement) document.exitPointerLock(); }
   private press(c: string) { this.down.add(c); this.tapped.add(c); const k = this.s.keys; for (let i = 0; i < 7; i++) if (c === k[`slot${i + 1}` as Action]) this.pick(i); if (inspectKey(this.s, c)) this.show(); }
+  /** Nothing can be swapped, shown or used. */
+  get stowed() { return this.wet(); }
   private show() { if (!this.stowed) this.onInspect(); }
   pick(i: number) { if (this.stowed || i === this.slot || !this.owned[i]) return; this.slot = i; this.onSlot(); }
   /** Next or previous thing you actually own. */

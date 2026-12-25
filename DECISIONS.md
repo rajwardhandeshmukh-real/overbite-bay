@@ -174,6 +174,33 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **The lever is on the left**, where the free hand is. At the machine the belt, the ammunition and whatever you hold get out of the way.
 - **Badges come first.** While they are up, the counter moves over, islanders' names fade and cards wait.
 
+## The real-looking overhaul (2.5.0)
+- **Only the hardware is realistic.** Weapons, rods, the slot machine and the lunch dock are measured materials. Islands, plants, people and fish keep their soft look, as the brief says.
+- **No 4K or 8K picture files.** Every finish is a formula worked out on the graphics chip, down to a tenth of a millimetre. A set of 8K pictures for one gun is several hundred MB, and the whole game may use 1.2 GB.
+- **A surface is a metal or it is not.** No finish says "half metal". The only values in between are where bare metal starts, one picture point wide, and thin soot.
+- **Each item weighs what it weighs.** From 0.26 kg for the lightest rod to 5.1 kg for the rifle. The weight decides how far it lags behind when you turn fast, and how long it takes to settle.
+- **The hand takes a small detour** round a gun when it goes for the magazine, instead of through it.
+- **The thud of a footstep stays exactly on the picture.** Only the grit and the rattle of your gear come 0 to 18 thousandths of a second later, at random. Delaying the thud too would make walking feel late.
+- **Ten takes of every footstep**, so the sound bank may be 31 MB instead of 28.5.
+- **The shredder and the flare gun have no magazine**, so there is no slap from the palm. They are loaded shell by shell.
+- **The camera's tilt follows the "screen shake" setting**, like every other shake.
+
+## Lunch Break is a place (2.5.0)
+- **It is a real 3D scene of its own**: a dock, a crate and a cooler. The island is not drawn while you are there, but the game goes on, because friends keep playing.
+- **Every thing you can click also has an invisible button on it**, so the keyboard and a controller work too.
+- **Quit is an enamel tag on a rusted latch**, so nobody has to guess what the latch does.
+- **Low quality has no lens blur.** It is the most expensive part.
+- **The secret now gives you something**, a few gold flakes on your casts, for good. It changes nothing about the rules.
+
+## The slot machine, second version (2.5.0)
+- **Seven pictures, and the odds and prizes on it are the real ones.** It pays back about 90 of every 100 dollars. Game money only, and nothing can be bought with real money.
+- **Near misses are never faked.** The computer draws the three reels first, all at once. When the third one stops one notch past the jackpot, that is where it landed. The rare pictures sit next to common ones on the strip, so it does happen.
+- **The held breath is only for a pair that can pay.** Two skulls are nothing to get excited about.
+- **Reels stop 0.8, 1.5 and 2.1 or 3.2 seconds after the lever catches**, which is 0.3 seconds after you pull it.
+- **At most three flashes a second**, even in "strobe overdrive". Faster can cause seizures.
+- **The knob is drawn in your hand while you pull.** A real arm is too short to reach a machine from where you stand. The knob in the hand covers exactly the same part of the picture as the one on the machine.
+- **It is our own machine.** A crab crown, not a "Krab" one, and a molar on top.
+
 ## Hands, water and feet (2.4.0)
 - **Swimming takes both hands.** From the moment you float until you stand in water below your chest, nothing can be held, picked or fired; the computer that runs the game enforces it, not only the screen. What you held comes back when you stand. E still shoves whatever is in your face, so water is a place you can get out of.
 - **Reloading happens in steps, and the ammunition changes on the step, not at the end.** Stop halfway and the gun stays as you left it: magazine out, or a round in but not chambered. The staple gun and the harpoon keep a round in the chamber when you reload early; the flare gun breaks open; the shredder takes shells one at a time and can be interrupted between them.
