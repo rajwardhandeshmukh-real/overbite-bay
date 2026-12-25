@@ -125,5 +125,9 @@ export function palms(fish: boolean, N: { len: number; r: number }, c: At, v: At
 }
 /** Swing with the right, then a jab with the left if you are quick. */
 export class OneTwo { private last = -9; private jab = false; swing(t: number): boolean { this.jab = !this.jab && t - this.last < .95; this.last = t; return this.jab; } }
-/** The free hand at the slot machine: `t` seconds after the pull, with the lever's ball at `ball`, in front of the eye. An arm is short, so it stops on the way there, right in front of the ball. */
-export function toLever(t: number, ball: Readonly<P3>): P3 { const o = smooth(t / .1) * smooth((.62 - t) / .2), k = Math.min(1, .72 / Math.hypot(...ball)), rest = [-.34, -.62, -.3]; return ball.map((b, i) => rest[i]! + (b * k - rest[i]!) * o) as P3; }
+/** The knob of the lever is this big, and in the hand it looks like this. */
+const KNOB = .085, FIST = .031, knobK = (ball: Readonly<P3>) => Math.min(FIST / KNOB, .715 / Math.hypot(...ball));
+/** How much smaller to draw the knob while the hand is closed round it, and 0 while it is not. */
+export function onLever(t: number, ball: Readonly<P3>): number { return t >= .1 && t <= .42 ? knobK(ball) : 0; }
+/** The free hand at the slot machine: `t` seconds after the pull, with the lever's ball at `ball`, in front of the eye. An arm is short, so it stops on the way there, at the spot where the knob, drawn that much smaller, fits a hand and covers exactly the same part of the picture. */
+export function toLever(t: number, ball: Readonly<P3>): P3 { const o = smooth(t / .1) * smooth((.62 - t) / .2), k = knobK(ball), rest = [-.34, -.62, -.3]; return ball.map((b, i) => rest[i]! + (b * k - rest[i]!) * o) as P3; }

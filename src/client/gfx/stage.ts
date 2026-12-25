@@ -68,7 +68,7 @@ export class Stage {
   private overcast(): THREE.Texture { const es = new THREE.Scene(), sky = makeSky(); setMood(MOODS[0]!); es.add(sky); this.lunchEnv?.dispose(); this.lunchEnv = this.pm.fromScene(es, 0, .1, 100); setMood(this.mood); sky.geometry.dispose(); (sky.material as THREE.Material).dispose(); return this.lunchEnv.texture; }
   private lunchEnv: THREE.WebGLRenderTarget | null = null;
   /** Get the graphics chip ready for it while something else is on the screen, so that stopping for lunch does not make the picture stick. */
-  async warm() { const c = this.cooler(), was = this.r.getRenderTarget(); c.inside.visible = true; this.r.setRenderTarget(this.post.main); const done = this.r.compileAsync(c.scene, c.cam); this.r.setRenderTarget(was); await done; this.warmed = 1; }
+  async warm() { const c = this.cooler(), M = this.live?.molar, was = this.r.getRenderTarget(); c.inside.visible = true; this.r.setRenderTarget(this.post.main); const done = [this.r.compileAsync(c.scene, c.cam), ...M ? [this.r.compileAsync(M.root, this.cam, this.scene)] : []]; this.r.setRenderTarget(was); await Promise.all(done); this.warmed = 1; }
   /** 1 when lunch is ready to be drawn once out of sight, 2 when that is done. */ warmed = 0;
   /** Call right before drawing the island: the picture of lunch that this makes is painted over before anybody sees it. */
   rehearse() { if (this.warmed !== 1 || !this.level) return; this.warmed = 2; this.table(); }

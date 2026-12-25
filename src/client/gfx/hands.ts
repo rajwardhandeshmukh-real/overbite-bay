@@ -11,7 +11,7 @@ import type { Geo } from './geo.ts';
 import { mixPose, POSES, SQUEEZE, type P3, type Pose } from './grasp.ts';
 import { GRIPS, TARGETS, type Grip } from './grips.ts';
 import { surf } from './mat.ts';
-import { breath, CARRIED, Inspect, mixAngle, OneTwo, ripple, Sway, toLever, towards, tremor, Whip } from './motion.ts';
+import { breath, CARRIED, Inspect, mixAngle, OneTwo, ripple, Sway, onLever, toLever, towards, tremor, Whip } from './motion.ts';
 import { bendTip, type Wear } from './people.ts';
 import { hard, type Hard } from './steel.ts';
 export interface HandState { item: number; rod: number; aim: boolean; charge: number; fs: number; tension: number; speed: number; ground: boolean; vy: number; /** The reload going on, if any, and what is in the gun when there is none. */ load: Going | null; works: Works; swim: boolean; /** Swimming strokes so far. */ stroke: number; carry: boolean; wide: number; down: boolean; emote: boolean; dyaw: number; dpitch: number; /** Where in the walk, and speed to the right. */ ph: number; side: number; sprint: boolean; use: boolean; shocked: boolean; hidden: boolean; /** Where the hook is, in the world. */ hook?: { x: number; y: number; z: number } | null; /** Something else deserves the view: keep the thing low. */ away?: boolean }
@@ -22,7 +22,7 @@ const ADS: P5[] = [[.3, -.3, -.5, .5, -.1], [.33, -.05, -.64, .1, .85], [0, 0, -
 /** Not holding anything: both arms out, waving. x is mirrored for the left. */
 const CARRY = { f: [-.12, .1, -1] as P3, p: [-1, 0, .12] as P3 }, WAVE = { f: [.08, 1, -.1] as P3, p: [0, -.1, -1] as P3 };
 /** Hands round something as big as an armful, round the ball of a lever, and ready to press. */
-const HUG: Pose = [.14, .16, .3, .2, .03, .2, .32, .22, -.08, .24, .34, .24, -.2, .3, .36, .26, .9, .3, .9, .12, .12], BALL: Pose = [.1, .42, .66, .5, .02, .46, .7, .52, -.06, .5, .7, .52, -.16, .56, .7, .5, .55, .62, .85, .4, .4];
+const HUG: Pose = [.14, .16, .3, .2, .03, .2, .32, .22, -.08, .24, .34, .24, -.2, .3, .36, .26, .9, .3, .9, .12, .12], BALL: Pose = [.07, .50, .92, .62, .02, .54, .98, .66, -.04, .58, .98, .66, -.12, .66, .94, .62, .62, .62, .85, .5, .5];
 const SOCKET: Partial<Record<Place, string>> = { support: 'Socket_LeftHand_Support', mag: 'Socket_LeftHand_Mag', rack: 'Socket_LeftHand_Rack', tap: 'Socket_LeftHand_Tap', under: 'Socket_LeftHand_Tap', slide: 'Socket_LeftHand_Slide', crank: 'Socket_LeftHand_Crank', line: 'Socket_LeftHand_Line', grip: 'Socket_RightHand_Primary', bolt: 'Socket_RightHand_Bolt' };
 /** How one hand is held: where the wrist is, how it is turned, how the fingers are bent. */
 interface Hold { p: THREE.Vector3; q: THREE.Quaternion; pose: number[]; on: boolean }
@@ -34,7 +34,7 @@ const facing = (f: P3, p: P3, q: THREE.Quaternion) => { Z1.set(...f).normalize()
 function between(a: Hold, b: Hold, u: number, o: Hold, out = 0): Hold { if (u <= 0 || u >= 1) { const k = u <= 0 ? a : b; o.p.copy(k.p); o.q.copy(k.q); mixPose(k.pose, k.pose, 0, o.pose); o.on = k.on; return o; } const far = a.p.distanceTo(b.p); o.p.lerpVectors(a.p, b.p, u); o.p.z += Math.sin(u * Math.PI) * Math.min(.04, far * .14); o.p.x += Math.sin(u * Math.PI) * out * Math.min(.075, far * .4); o.q.slerpQuaternions(a.q, b.q, u); /* a hand that reaches opens, and closes only when it is there */ const open = smooth(clamp(u / .16, 0, 1)) * smooth(clamp((1 - u) / .14, 0, 1)) * Math.min(1, far * 6) * .85; mixPose(a.pose, b.pose, u, o.pose); if (open > .01) mixPose(o.pose, POSES.open, open, o.pose); o.on = a.on || b.on; return o; }
 /** When something is broken off, the hands do not jump: whatever was left between the old place and the new dies away. */
 class Glide { private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private lp = new THREE.Vector3(); private lq = new THREE.Quaternion(); private why = ''; private k = 0; private on = false;
-  run(h: Hold, why: string, dt: number) { if (why !== this.why && this.on && h.on) { this.p.copy(this.lp).sub(h.p); this.q.copy(this.lq).multiply(Q1.copy(h.q).invert()); if (this.p.length() < .9) this.k = 1; } this.why = why; if (this.k > .002) { this.k *= Math.exp(-dt * 17); h.p.addScaledVector(this.p, this.k); h.q.premultiply(Q1.identity().slerp(this.q, this.k)); } this.lp.copy(h.p); this.lq.copy(h.q); this.on = h.on; } }
+  run(h: Hold, why: string, dt: number, /** 0 when it has to be there now. */ left = 1) { if (why !== this.why && this.on && h.on) { this.p.copy(this.lp).sub(h.p); this.q.copy(this.lq).multiply(Q1.copy(h.q).invert()); if (this.p.length() < .9) this.k = 1; } this.why = why; this.k = Math.min(this.k, left); if (this.k > .002) { this.k *= Math.exp(-dt * 17); h.p.addScaledVector(this.p, this.k); h.q.premultiply(Q1.identity().slerp(this.q, this.k)); } this.lp.copy(h.p); this.lq.copy(h.q); this.on = h.on; } }
 const /** Seconds for a press, a lever and a jab. */ REACH = [.38, .62, .32];
 /** Seconds that water runs off whatever you draw after a swim. */
 export const DRIP = 2.5;
@@ -49,6 +49,7 @@ export class Hands {
   private swap() {
     for (const o of [...this.hold.children]) { if (o === this.bob) this.bob.geometry.dispose(); this.hold.remove(o); } this.item = this.want; this.bob = null; this.G = null; this.slip = 0; if (this.item < 0) return; const g = this.G = gear(this.item, this.rodI), H = this.item ? this.gunM : this.rodM, m = this.mk(g.hi, H); m.receiveShadow = true; H.u.uBend.value.z = g.len; H.u.uSoot.value.forEach((v, i) => v.set(...g.soot[i] ?? [0, 0, 0, 0] as [number, number, number, number])); H.u.uOil.value.forEach((v, i) => v.set(...g.oil[i] ?? [0, 0, 0, 0] as [number, number, number, number])); for (const p of H.u.uPart.value) p.identity(); H.u.uRounds.value = 99; H.u.uSag.value = 0; if (g.mag) H.u.uMag.value.set(...g.mag); this.len = g.len; this.muzzle.set(...g.muzzle); this.hold.add(m); if (this.item === 0) { this.bob = this.mk(bobber(Math.max(0, this.lure))); this.hold.add(this.bob); }
   }
+  /** How much smaller the knob of the lever is drawn while the hand is round it, or 0. */ knob = 0;
   /** 0 shot, 1 swing, 2 home run, 3 cast or throw, 4 press or take something, 5 pull a lever, 6 a jab with the left. */
   do(k: number, item = this.item) { this.look.stop(); if (k === 1 && this.item === 1 && this.pair.swing(this.t)) k = 6; if (k >= 4) { this.reach = 0; this.reachK = k; return; } this.act = 0; this.actK = k; if (k === 0) this.way.kick(Math.max(0, item), this.ads); if (k === 3 && this.item < 0) this.fling = .3; }
   /** Look over whatever you hold. Again to start over, or to put a carried thing back down to your chest. */
@@ -93,13 +94,13 @@ export class Hands {
       else if (s.emote) for (const e of [-1, 1]) free(e, (.3 + Math.sin(t * 14) * .03 * e) * e + bx, -.06 + Math.sin(t * 14) * .07 * e + by - rise, -.62, WAVE.f, WAVE.p, POSES.open);
       else if (s.swim) { const S = stroke(s.stroke, s.speed / 2.4), lap = Math.sin(t * 1.9) * .012; for (const e of [-1, 1]) { free(e, S.x * e, S.y + lap + W.y * .4 - rise, S.z + W.z * .4, S.f, S.p, POSES.flat); mixPose(POSES.flat, POSES.cup, S.cup, (e < 0 ? hl : hr).pose); } this.push = S.push; whyL = whyR = 'swim'; }
     }
-    if (this.reach < REACH[this.reachK - 4]! && !s.down && !s.hidden && it >= 0) { /* the free hand does it */
+    this.knob = 0; if (this.reach < REACH[this.reachK - 4]! && !s.down && !s.hidden && it >= 0) { /* the free hand does it */
       const K = this.reachK, u = this.reach / REACH[K - 4]!, to = (x: number, y: number, z: number, f: P3, p: P3, pose: Pose) => { hl.on = true; hl.p.set(x, y, z); facing([-f[0], f[1], f[2]], [-p[0], p[1], p[2]], hl.q); mixPose(pose, pose, 0, hl.pose); whyL = 'reach'; };
-      if (K === 5) { const at = toLever(this.reach, this.lever); to(at[0], at[1], at[2], [-.15, .2, -1], [-.3, -1, 0], BALL); hl.p.sub(V.set(0, -.045, -.055).applyQuaternion(hl.q)); }
+      if (K === 5) { const at = toLever(this.reach, this.lever); this.knob = onLever(this.reach, this.lever); to(at[0], at[1], at[2], [-.15, .2, -1], [-.3, -1, 0], BALL); hl.p.sub(V.set(0, -.045, -.055).applyQuaternion(hl.q)); }
       else if (K === 6) { const o = u < .3 ? 1 - (1 - u / .3) ** 3 : 1 - smooth((u - .3) / .7); to(lerp(-.34, -.05, o) + bx, lerp(-.46, -.1, o) + by, lerp(-.3, -.6, o), [-.14, .1, -1], [-.45, -1, 0], POSES.fist); out = o * .4; }
       else { const o = smooth(Math.min(1, u * 4)) * smooth(Math.min(1, (1 - u) * 3.2)); to(lerp(-.34, -.05, o) + bx, lerp(-.55, -.09, o) + by, lerp(-.3, -.56, o), [-.12, .08, -1], [-.2, -1, .1], POSES.point); }
     }
-    this.glide[0]!.run(hl, whyL, dt); this.glide[1]!.run(hr, whyR, dt); this.L.visible = hl.on; this.R.visible = hr.on; for (const [i, arm, h] of [[0, this.L, hl], [1, this.R, hr]] as const) { const g = tight[i]!; arm.grip += (g - arm.grip) * (1 - Math.exp(-dt * (g > arm.grip ? 34 : 5.5))); if (h.on) { arm.bend(h.pose); arm.place(h.p, h.q, dt, clamp(out + this.splay * .3, 0, 1)); } }
+    this.glide[0]!.run(hl, whyL, dt, whyL === 'reach' && this.reachK === 5 ? 1 - smooth(this.reach / .1) : 1); this.glide[1]!.run(hr, whyR, dt); this.L.visible = hl.on; this.R.visible = hr.on; for (const [i, arm, h] of [[0, this.L, hl], [1, this.R, hr]] as const) { const g = tight[i]!; arm.grip += (g - arm.grip) * (1 - Math.exp(-dt * (g > arm.grip ? 34 : 5.5))); if (h.on) { arm.bend(h.pose); arm.place(h.p, h.q, dt, clamp(out + this.splay * .3, 0, 1)); } }
   }
   /** How hard the left and the right hand hold on: as hard as what they hold pulls. */
   private tight(s: HandState, load: Going | null, it: number): [number, number] {

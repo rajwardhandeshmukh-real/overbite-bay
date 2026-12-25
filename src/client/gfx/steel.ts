@@ -20,7 +20,7 @@ function etched(): THREE.Texture {
 /** A mark cut or printed on a flat place, `w` metres wide, facing +z of its own frame. */
 export function mark(g: Geo, m: Mark, w: number, color: Parameters<Geo['add']>[1], t: Parameters<Geo['add']>[2]) { const [x, y, a, b] = ETCH[m], h = w * b / a / 2, W = w / 2, u0 = x / 1024, u1 = (x + a) / 1024, v1 = 1 - y / 512, v0 = 1 - (y + b) / 512; g.tex(FIN.etch); g.add({ p: [-W, -h, 0, W, -h, 0, W, h, 0, -W, -h, 0, W, h, 0, -W, h, 0], n: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], u: [u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1] }, color, t); return g; }
 
-const NOISE = `
+export const NOISE = `
 float h2(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec2 h22(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yzx+33.33); return fract((q.xx+q.yz)*q.zy); }
 float h3(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
@@ -169,8 +169,8 @@ let shared: Hard | null = null;
 export const base = () => shared ??= hard();
 
 /** Turn a finished model into something to draw: works out how much sky each corner can see, and stores that beside the number of the part it belongs to. */
-export function forge(g: Geo): THREE.BufferGeometry {
-  const P = g.pos, N = g.nor, n = P.length / 3, S = .007, lo = [1e9, 1e9, 1e9]; for (let i = 0; i < P.length; i++) lo[i % 3] = Math.min(lo[i % 3]!, P[i]!); const cell = new Set<number>(), key = (x: number, y: number, z: number) => (Math.floor((x - lo[0]!) / S) + 8) + (Math.floor((y - lo[1]!) / S) + 8) * 1024 + (Math.floor((z - lo[2]!) / S) + 8) * 1048576;
+export function forge(g: Geo, S = .007): THREE.BufferGeometry {
+  const P = g.pos, N = g.nor, n = P.length / 3, lo = [1e9, 1e9, 1e9]; for (let i = 0; i < P.length; i++) lo[i % 3] = Math.min(lo[i % 3]!, P[i]!); const cell = new Set<number>(), key = (x: number, y: number, z: number) => (Math.floor((x - lo[0]!) / S) + 8) + (Math.floor((y - lo[1]!) / S) + 8) * 1024 + (Math.floor((z - lo[2]!) / S) + 8) * 1048576;
   for (let i = 0; i < P.length; i += 9) { const v = (a: number, b: number, c: number) => cell.add(key(P[i]! * a + P[i + 3]! * b + P[i + 6]! * c, P[i + 1]! * a + P[i + 4]! * b + P[i + 7]! * c, P[i + 2]! * a + P[i + 5]! * b + P[i + 8]! * c)), e = Math.max(Math.hypot(P[i]! - P[i + 3]!, P[i + 1]! - P[i + 4]!, P[i + 2]! - P[i + 5]!), Math.hypot(P[i]! - P[i + 6]!, P[i + 1]! - P[i + 7]!, P[i + 2]! - P[i + 8]!), Math.hypot(P[i + 6]! - P[i + 3]!, P[i + 7]! - P[i + 4]!, P[i + 8]! - P[i + 5]!)), k = Math.min(60, Math.max(1, Math.ceil(e / S))); for (let a = 0; a <= k; a++) for (let b = 0; b <= k - a; b++) v(a / k, b / k, (k - a - b) / k); }
   const was = [...g.swy], shade = new Map<string, number>(); for (let i = 0; i < n; i++) { const x = P[i * 3]!, y = P[i * 3 + 1]!, z = P[i * 3 + 2]!, a = N[i * 3]!, b = N[i * 3 + 1]!, c = N[i * 3 + 2]!, id = `${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)},${a.toFixed(1)},${b.toFixed(1)},${c.toFixed(1)}`; let o = shade.get(id); if (o === undefined) { o = 0; /* the way out, and four ways leaning over */ const ux = Math.abs(b) < .9 ? c : 0, uy = Math.abs(b) < .9 ? 0 : -c, uz = Math.abs(b) < .9 ? -a : b, l = Math.hypot(ux, uy, uz) || 1, U1 = [ux / l, uy / l, uz / l], V1 = [b * U1[2]! - c * U1[1]!, c * U1[0]! - a * U1[2]!, a * U1[1]! - b * U1[0]!]; for (const [p, q, w] of [[0, 0, 1], [1, 0, .8], [-1, 0, .8], [0, 1, .8], [0, -1, .8]] as const) for (let s = 1; s < 6; s++) { const f = S * (.8 + s * .95), dx = a + p * U1[0]! + q * V1[0]!, dy = b + p * U1[1]! + q * V1[1]!, dz = c + p * U1[2]! + q * V1[2]!, m = f / Math.hypot(dx, dy, dz); if (cell.has(key(x + a * S * .9 + dx * m, y + b * S * .9 + dy * m, z + c * S * .9 + dz * m))) { o += w * (1 - (s - 1) / 6) / 4.2; break; } } o = Math.min(.9, o); shade.set(id, o); } g.swy[i] = Math.round(was[i]!) + o * .9; }
   const r = g.build(); g.swy = was; return r;
