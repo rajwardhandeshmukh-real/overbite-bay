@@ -26,8 +26,10 @@ export const MARKS = all({
   serialShred: { at: [642, 198, 380, 38], say: 'S/N 5000-03318-K', font: SERIAL },
 
   // hunting rifle: y 240 to 300
-  harpoon: { at: [0, 242, 640, 56], say: 'The Last Word   .300 MAGNUM   Overbite Bay Arms', font: 'italic 700 36px Georgia' },
-  serialHarpoon: { at: [650, 250, 370, 38], say: 'SER. No. LW-000060', font: SERIAL },
+  harpoon: { at: [0, 242, 400, 56], say: 'The Last Word', font: 'italic 700 47px "Snell Roundhand", "Segoe Script", "Brush Script MT", Georgia' },
+  maker: { at: [410, 244, 610, 26], say: '.300 MAGNUM     OVERBITE BAY ARMS', font: '700 22px Georgia', gap: '2px' },
+  serialHarpoon: { at: [410, 274, 330, 25], say: 'SER. No. LW-000060', font: '700 23px "Courier New"' },
+  three: { at: [750, 273, 270, 26], say: 'THREE SHOULD DO', font: '700 21px Georgia', gap: '3px' },
 
   // machete: y 304 to 372, x 0 to 630
   initials: { at: [0, 304, 300, 68], say: 'O.B.  18 IN.', font: '700 48px Georgia', gap: '2px' },
