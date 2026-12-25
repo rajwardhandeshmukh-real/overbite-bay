@@ -6,8 +6,10 @@ const PULL = .1, UP = 50 * Math.PI / 180;
 /** The magazine: this far down it is clear of the well; this far it hangs in the hand; an empty one is flicked out and is on its own from here on, at this speed. */
 const CLEAR = .0405, FAR = .15, FLICK = .085, FLUNG = .055, FAST = 2 * FLUNG / FLICK, LIP = .0475;
 const FREE_T = (Math.sqrt(FAST * FAST + 2 * 9.8 * (FAR - FLUNG)) - FAST) / 9.8, FALL_V = FAST + 9.8 * FREE_T;
-/** The palm starts this high above the tube, and meets the end of the handle at this share of it. */
-const HIGH = .105, MEETS = .25;
+/** And from there to the pocket and back, always in the closed hand: this far, and this way as the gun sees it while it is held for loading. */
+const WAY = .456, TO = [-.061, -.311, .328] as const;
+/** The palm starts this high above the tube, meets the end of the handle at this share of it, and does not stop there: it carries on down past the left side. */
+const HIGH = .13, MEETS = .2;
 /** Knocked at `t0`: gone at once, back past the middle, and still again. */
 const knock = (t: number, t0: number, hz: number, die: number) => t <= t0 ? 0 : Math.sin((t - t0) * hz * 6.2832) * Math.exp(-(t - t0) * die);
 /** Straight down out of the well, and as soon as it is clear the foot swings forwards. */
@@ -32,15 +34,15 @@ export const smg: Play = {
     }
     if (rel !== undefined && out !== undefined) { // the old one
       L.push([rel, Math.min(.3, rel - .03), 'mag']); if (at.dry) { const u = t - rel, w = Math.max(0, u - FLICK), s = u <= 0 ? 0 : u < FLICK ? FLUNG * (u / FLICK) ** 2 : FLUNG + FAST * w + 4.9 * w * w; f.held = u > 0 && u < FLICK; f.slip = Math.min(FAR, s); if (s >= FAR) f.gone = f.loose = true; L.push([rel + FLICK, .02, 'mag'], [rel + FLICK + .27, .26, 'away']); add(knock(t, rel, 3.4, 9), [-.006, .012, -.004, .07, .05, -.13]); }
-      else { f.held = t > rel; f.slip = ramp(t, rel - .02, out + .03) * FAR; L.push([out + .01, .1, 'mag'], [out + .215, .205, 'away']); if (t > out + .215) f.gone = true; add(bump(t, rel - .02, out + .12), [-.004, -.006, -.004, -.05, .02, -.05]); add(knock(t, rel + .1, 3.2, 9), [0, .007, 0, .03, 0, .04]); }
+      else { /* into the pocket with it, never out of the hand */ const deep = out + .2; f.held = t > rel && t < deep; f.slip = ramp(t, rel - .02, out + .04) * FAR + ramp(t, out - .05, deep) * WAY; if (t >= deep) f.gone = true; add(bump(t, rel - .02, out + .12), [-.004, -.006, -.004, -.05, .02, -.05]); add(knock(t, rel + .1, 3.2, 9), [0, .007, 0, .03, 0, .04]); }
     } else if (inn !== undefined) L.push([Math.max(.19, inn - .36), Math.max(.19, inn - .4), 'away']);
     if (inn !== undefined) { // the new one: up from the pocket, front edge against the well, a moment, and home
-      const up0 = inn - (at.dry ? .15 : .115), from0 = out === undefined ? Math.max(.19, inn - .36) : at.dry ? out + .15 : out + .215, rise = Math.min(.34, up0 - from0); L.push([up0, Math.max(.05, rise), 'mag'], [inn + .19, .02, 'mag']);
-      if (t > up0 - rise) { f.gone = false; f.loose = false; f.held = t < inn; f.full = true; f.slip = t < inn - .085 ? FAR + (LIP - FAR) * ramp(t, up0 - .1, inn - .085) : t < inn - .055 ? LIP - .0014 * Math.sin((t - inn + .085) / .03 * Math.PI) : LIP * (1 - snap(t, inn - .055, inn)); } else if (t > from0 || out === undefined) f.gone = true;
+      const pocket = out === undefined ? Math.max(.19, inn - .36) : at.dry ? out + .15 : out + .2, up0 = inn - .11, go0 = Math.max(pocket + (out === undefined || at.dry ? .03 : 0), up0 - .29); L.push([Math.max(pocket, go0) + .03, .05, 'mag'], [inn + .19, .02, 'mag']);
+      if (t > go0) { f.gone = false; f.loose = false; f.held = t < inn; f.full = true; f.slip = t < inn - .085 ? LIP + (FAR - LIP) * (1 - ramp(t, up0 - .12, inn - .085)) + WAY * (1 - ramp(t, go0, up0)) : t < inn - .055 ? LIP - .0014 * Math.sin((t - inn + .085) / .03 * Math.PI) : LIP * (1 - snap(t, inn - .055, inn)); } else if (t > pocket || out === undefined) { f.gone = true; f.held = false; f.slip = FAR + WAY; }
       add(bump(t, inn - .12, inn - .02), [0, -.006, 0, -.03, 0, .02]); add(knock(t, inn - .012, 3.6, 10), [.002, .017, .004, .06, 0, .03]); /* and a tug, to be sure */ add(bump(t, inn + .08, inn + .22), [-.003, -.016, 0, -.035, .01, -.03]);
     }
     if (rack !== undefined) { // the palm goes up, and comes down on the handle, which jumps out of its notch and flies home with the bolt
-      const there = inn === undefined ? rack - .15 : rack - .19; L.push([there, inn === undefined ? there - .01 : .26, 'slap'], [rack + .1, .02, 'slap']); if (t > rack - .36) r.hammer = t < rack ? ramp(t, rack - .36, rack - .22) * (1 + .12 * bump(t, rack - .22, rack - .06)) * (1 - clamp((t - rack + .115) / .115) ** 2) : .3 * bump(t, rack + .03, rack + .33);
+      const there = inn === undefined ? rack - .15 : rack - .19; L.push([there, inn === undefined ? there - .01 : .26, 'slap'], [rack + .1, .02, 'slap']); if (t > rack - .36) r.hammer = t < rack ? ramp(t, rack - .36, rack - .2) * (1 + .1 * bump(t, rack - .2, rack - .06)) * (1 - clamp((t - rack + .105) / .105) ** 2.2) : -(1 - (1 - clamp((t - rack) / .12)) ** 2);
       if (t > rack - .1) r.notch = t < rack ? clamp(r.hammer / MEETS) : 0; if (t > rack) r.cock = r.slide = 1 - snap(t, rack, rack + .036); if (t >= rack) f.live = true;
       add(bump(t, rack - .26, rack - .02), [.004, .008, 0, .025, 0, .04]); add(knock(t, rack - .012, 3, 7.5), [.004, -.034, .004, -.13, .02, -.1]);
     }
@@ -51,6 +53,6 @@ export const smg: Play = {
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'in' ? [{ ev: 'lip', t: b.t - .075 }] : b.ev === 'open' ? [{ ev: 'pull', t: b.t - .14 }] : []); },
   parts(b, s) {
     const r = s.rig, u = clamp((s.slip - CLEAR) / (FAR - CLEAR)); b.turn('slide', 0, 0, 0, 0, 0, PULL * r.slide); b.turn('cock', 0, 0, -UP * r.notch, 0, 0, PULL * r.cock); /* the claw holds the cartridge against the bolt until the case is thrown out */ if (s.live && s.since > .03) b.along('round', 'slide'); else b.hide('round');
-    b.turn('mag', lean(s.slip), 0, 0, 0, -s.slip, -.02 * u * u); b.lies('mag'); if (s.gone) b.hide('mag'); b.turn('hammer', .5 * r.hammer, 0, .1 * r.hammer, -.012 * r.hammer, HIGH * r.hammer, .012 * r.hammer);
+    const v = Math.max(0, s.slip - FAR) / WAY, d = Math.min(FAR, s.slip), bow = Math.sin(Math.min(1, v) * Math.PI); b.turn('mag', lean(d) + .3 * v, 0, .25 * bow, TO[0] * v - .035 * bow, TO[1] * v - d, TO[2] * v - .05 * bow - .02 * u * u); b.lies('mag'); if (s.gone) b.hide('mag'); { const h = Math.max(0, r.hammer), q = Math.max(0, -r.hammer); b.turn('hammer', .55 * h - .15 * q, 0, .12 * h + .55 * q, -.02 * h - .085 * q, HIGH * h - .075 * q * q, .02 * h - .01 * q); }
   },
 };
