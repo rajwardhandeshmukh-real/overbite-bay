@@ -8,7 +8,7 @@ import { GLSL_GLOW, GLSL_HAZE, U } from './mat.ts';
 import { GLSL_H, seaU } from './sea.ts';
 import { SKY_GLSL, skyU } from './sky.ts';
 /** By quality: how many pixels along one side, and how many frames between two sides. */
-export const SIDES = [{ n: 64, every: 2 }, { n: 128, every: 1 }, { n: 256, every: 1 }] as const;
+export const SIDES = [{ n: 64, every: 2 }, { n: 128, every: 1 }, { n: 192, every: 1 }] as const;
 /** The most triangles the small copy of an island may have. */
 export const PROBE_TRIS = 9000;
 /** Its smaller copies, which rough metal looks into, are made for all six sides at once and cost more than drawing a side. So they are made after every third side, not after each. */

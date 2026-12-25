@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { U } from './mat.ts';
 /** By quality: one pixel here covers this many of the real picture; and how many places are looked at along each line of sight, near your hands, and on the way to the sun. */
-export const RAY = [{ part: 6, steps: 6, close: 0, stream: 8 }, { part: 4, steps: 11, close: 5, stream: 12 }, { part: 4, steps: 16, close: 7, stream: 16 }] as const;
+export const RAY = [{ part: 6, steps: 6, close: 0, stream: 8 }, { part: 4, steps: 9, close: 4, stream: 10 }, { part: 4, steps: 12, close: 5, stream: 12 }] as const;
 /** Holes that light falls through. `m`: turns of the pattern per metre. `lo`, `hi`: where shade ends and full light begins. `run`: how much the pattern is drawn out along one side. */
 export interface Holes { m: number; lo: number; hi: number; run: number; seed: number; drift: number }
 export const GAPS: Holes = { m: .022, lo: .465, hi: .595, run: 1, seed: .37, drift: .0035 }, BLADES: Holes = { m: 1.12, lo: .465, hi: .555, run: .3, seed: .71, drift: .009 };
