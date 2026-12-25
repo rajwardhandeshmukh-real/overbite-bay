@@ -184,12 +184,21 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **Ten takes of every footstep**, so the sound bank may be 31 MB instead of 28.5.
 - **The shredder and the flare gun have no magazine**, so there is no slap from the palm. They are loaded shell by shell.
 - **The camera's tilt follows the "screen shake" setting**, like every other shake.
+- **Only the slot machine glows.** Highlights on guns and rods are capped just above white, so a wet barrel in the sun shines but never blooms like a lamp. Sight dots are enamel, not lights. `tests/app/contrast.mjs` measures it.
+- **You see down the barrel of the flare gun and the staple gun** when you inspect them. The rifle is a metre long, and no arm can turn its muzzle round to its owner's eye. Its rifling is there, and friends can see it.
+- **Inspecting is broken off in the very next picture** by shooting, aiming, reloading, changing item or water.
+- **Friends carry the same worn, printed guns as you.** Guns in the shop are new: no wear, no thumbprints.
+
+## The review of 2.5.0
+- One reviewer after another, never two at once, because of the memory rule. They found 35 things. One was fixed already, two did not hold up, two were the same one, so 31 were left. All 31 are fixed, each with a test that failed first.
 
 ## Lunch Break is a place (2.5.0)
 - **It is a real 3D scene of its own**: a dock, a crate and a cooler. The island is not drawn while you are there, but the game goes on, because friends keep playing.
 - **Every thing you can click also has an invisible button on it**, so the keyboard and a controller work too.
 - **Quit is an enamel tag on a rusted latch**, so nobody has to guess what the latch does.
 - **Low quality has no lens blur.** It is the most expensive part.
+- **A click belongs to what is lit up.** Things rise towards you when you point at them, so each still counts where it lay before.
+- **Nothing of the game follows you to the table**: no red edges, no water on the lens, no sound from under the sea. The heartbeat stays when you are badly hurt, because the game goes on without you.
 - **The secret now gives you something**, a few gold flakes on your casts, for good. It changes nothing about the rules.
 
 ## The slot machine, second version (2.5.0)
@@ -199,6 +208,9 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 - **Reels stop 0.8, 1.5 and 2.1 or 3.2 seconds after the lever catches**, which is 0.3 seconds after you pull it.
 - **At most three flashes a second**, even in "strobe overdrive". Faster can cause seizures.
 - **The knob is drawn in your hand while you pull.** A real arm is too short to reach a machine from where you stand. The knob in the hand covers exactly the same part of the picture as the one on the machine.
+- **It takes fish.** Hold a dead one, point at the machine and press E: it swallows the fish and spins for what the scale would have paid.
+- **It says nothing before the last reel has stopped.** Win, badge, coins and sound all wait for the picture, also for friends who watch.
+- **Only the one who pulls gets the darkened island and the closer view.** Friends beside the machine see and hear it, and their own picture is left alone.
 - **It is our own machine.** A crab crown, not a "Krab" one, and a molar on top.
 
 ## Hands, water and feet (2.4.0)

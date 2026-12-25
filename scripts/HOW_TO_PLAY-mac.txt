@@ -85,6 +85,10 @@ THE JOB
   Swimming takes both hands: whatever you hold is put away until you can
   stand again, and you cannot shoot or fish until then.
 
+  The slot machine by the shop takes the crew's money when you press E, or a
+  dead fish if you are holding one. It is worth what the scale would pay. The
+  odds are printed on the machine, and it is never real money.
+
   There are 27 achievements. The title screen and the pause menu list them.
 
 IF IT RUNS SLOWLY

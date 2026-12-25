@@ -13,6 +13,7 @@ To carry on:
 - Reloads: steps and times in `src/shared/reload.ts`, used by the host and by the drawing. Movements: `src/client/gfx/choreo.ts`. Grips: `node scripts/bake-grips.ts`, after any change to a model in `gear.ts`. Which sound belongs to which step: `src/client/audio/mech.ts`. `tests/mech.test.ts` holds sound and picture together.
 - Lunch Break: `src/client/lunch.ts` (what it does), `src/client/gfx/cooler.ts` and `wares.ts` (the dock and the things on it), `lunchbits.ts` (springs, and the rules of the secret). `tests/app/lunch.mjs` tries all of it. `tests/app/hands.mjs` tries water, reloads and the slot machine's timing. `tests/app/torture.mjs` walks in and out of the sea with every item while hammering every key, and looks at every picture.
 - Materials: finishes and measured roughness in `src/client/gfx/steel.ts`, checked by `tests/measured.test.ts`. A finish that needs few programs is much quicker to draw; see `only`, `bare` and `grain`.
+- `tests/app/contrast.mjs` measures that the hardware never glows and the slot machine does. `tests/look.test.ts` holds what the last review found about models: hollow barrels, friends' guns, prints, wet eyes.
 - `tests/app/lesson.mjs` plays the whole first lesson and job two with real keys.
 - `DESIGN.md` says what the game is, `DECISIONS.md` why it is that way, `MORNING_REPORT.md` what was tested.
 

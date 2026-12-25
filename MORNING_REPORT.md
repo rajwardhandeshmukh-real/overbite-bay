@@ -1,8 +1,32 @@
 # Report: Overbite Bay
 
-Version 2.4.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.5.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
+
+## New in version 2.5.0
+| Your brief | Now |
+|---|---|
+| 1. Real-looking guns and rods | Every surface is either a metal or not, with measured roughness, milling marks, worn edges, soot and thumbprints. Barrels are hollow with grooves inside, screws have hexagon sockets, each gun has its own serial number, the scope glass shines green and purple, and the staple gun's clear magazine shows its rounds. Rods have woven carbon, lacquered wraps and cork with a worn patch. The line is a real string: it hangs, floats, shakes and whistles when it is tight |
+| 2. Eyes | The pupil is 24% as wide as the iris. Behind a clear dome sits a hollow iris that shifts when a head turns. There are fine veins, a lower lid, and a wet line on it that catches the sky and the slot machine |
+| 3. Hands and weight | Arms are two real bones with damped elbows. Everything has a weight, from 0.26 kg for the lightest rod to 5.1 kg for the rifle. Heavy things lag, swing past and settle; a light rod bends in the air. Fingers tighten when a gun kicks |
+| 4. Inspecting | Guns: a look along the side, a 15 mm pull on the slide that shows the brass inside, the bottom of the magazine, and down the barrel of the two short ones. Rods: the guides, one flick of the reel, a pluck on the line. It breathes slightly, and shooting, aiming, reloading or swimming ends it in the very next picture |
+| 5. Reloads | Short with a round left, long from empty, with a slap from the palm and a tilt of the view. Each step has its own small sound. Magazines fall with spin and sound different on wood, stone and wet sand |
+| 6. Footsteps | Three layers: heel, ground and gear. Ten versions of each for wet sand, dry grit, rock, planks, shallow water and grass. What you hear is what is painted under your foot, on all three islands |
+| 7. Swimming | From chest deep, no key, wheel or button brings anything into your hands. Below the surface everything is muffled (about 520 Hz), water pulls at the edges of the picture, and the first thing you draw on land drips for 2.5 seconds |
+| 8. Lunch Break | No longer a flat menu but a real 3D place: a weathered dock with a cooler, a sandwich, a cold can, a till receipt that keeps count and a rusted latch, seen through a lens with a soft background. Three clicks on the small golden fish under the lid open it |
+| 9. Slot machine | Rebuilt: iron and brushed metal with rust at the corners, curved glass with dust and smudges, bulbs with filaments, three real drums, a lever with a spring, coloured light on you and the rocks, and a display with odds and the last rolls. The stops, the long last reel, the darker island and the closer view follow your times. It also takes dead fish as money |
+
+**Where I did it differently, and why.**
+- **No 4K or 8K picture files.** The surfaces are formulas on the graphics chip, sharp down to a tenth of a millimetre. A set of 8K pictures for one gun is several hundred MB, and the whole game may use 1.2 GB.
+- **Real-looking, not a photograph.** The guns, rods and slot machine have real materials and real light, but the game still has to run at 60 pictures a second on an ordinary laptop.
+- **The slot machine never fakes a near miss.** When the jackpot stops one notch away, that is where it really landed. The odds on the machine are the true ones, it is game money only, and nothing flashes more than three times a second, because faster can cause seizures.
+- **You cannot look down the rifle's barrel.** It is a metre long, and no arm can turn that end to its owner's eye. Friends can see it.
+- **The flare gun and the shredder get no slap from the palm,** because they have no magazine.
+- **The thud of a footstep has no random delay.** Only the grit and the rattle of your gear do. A late thud makes walking feel slow.
+- **It is a crab with a crown,** and the rest of the machine is this game's own too.
+
+**Everyone needs 2.5.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.4.0
 | Your brief | Now |
@@ -23,8 +47,6 @@ Version 2.4.0 is finished and runs on this Mac, alone and online. The Windows ve
 - **The slot machine does not fake near misses.** The tension only comes when the first two reels really match. Bulbs flash at most three times a second, because faster can cause seizures.
 - **There is no crouching in this game,** so footsteps get quieter when you walk slowly or aim. Metal floors sound like rock, and you do not hear other players' footsteps.
 - **Still not *How to Fish* itself.** The features are from your brief; the art, names and sounds are this game's own.
-
-**Everyone needs 2.4.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.3.0
 | You asked for | Now |

@@ -142,12 +142,13 @@ class App implements Game {
   }
 
   // ---- time
+  private slot0 = 0;
   simulate(now: number) {
     const dt = Math.min(.25, (now - this.last) / 1000); this.last = now; const c = this.client; if (!c) return; c.update(dt, now); this.acc += dt; let n = 0;
     while (this.acc >= DT && n < 8) {
       this.acc -= DT; n++; if (!c.level || c.id < 0) continue; let i = this.ctl.take(); if (this.botOn) { this.bot ??= new Bot(c, c.id); i = this.bot.think(); this.ctl.yaw = i.yaw; this.ctl.pitch = i.pitch; this.ctl.slot = i.slot; } if (this.scripted) { const s = this.scripted(i); if (s) i = s; }
       const dn = i.buttons & ~this.prevBtn; this.prevBtn = i.buttons; if (this.hud.talk) { if (dn & (BT.grab | BT.use | BT.jump)) this.hud.next(); this.mute = ACT | BT.jump; i.buttons &= ~this.mute; } else { if (dn & BT.grab && this.hud.reachable) this.wv.hands.do(4); this.mute &= i.buttons; i.buttons &= ~this.mute; } // the press that closes a chat should not also cast
-      if (i.buttons & (BT.use | BT.aim | BT.reload)) this.wv.hands.look.stop(); /* now, and not when the host says so */ const wasG = c.me.ground; c.input(i); if (!this.menus.open && wasG && !c.me.ground && c.me.vy > 4) this.snd.jump();
+      if (i.buttons & (BT.use | BT.aim | BT.reload) || i.slot !== this.slot0) this.wv.hands.look.stop(); this.slot0 = i.slot; /* now, and not when the host says so */ const wasG = c.me.ground; c.input(i); if (!this.menus.open && wasG && !c.me.ground && c.me.vy > 4) this.snd.jump();
     } if (n >= 8) this.acc = 0; if (this.client === c) this.hostG?.advance(now);
   }
   

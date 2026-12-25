@@ -24,7 +24,7 @@ mist that lies low over the water, a thin line of light round people, fish and w
 
 **Islands.** Cavity Key (a tropical beach under a grey sky), Canine Cove (pine forest, last light, mist), Wisdom Rock (black volcanic, night, lava).
 **Giants.** Rent-Free Rita (hermit crab in a shipping container), The Long Goodbye (eel), The Chairman (colossal angler with gold dentures).
-**15 fish**, each with its own behaviour and a gold-toothed variant. **6 weapons**, **4 rods**, **3 lures**. Grill, slot machine (game coins only),
+**15 fish**, each with its own behaviour and a gold-toothed variant. **6 weapons**, **4 rods**, **3 lures**. Grill, slot machine (game coins or a dead fish),
 hidden denture crates, quests, field guide, hats, 27 achievements.
 
 **The game explains itself.** Eleven-step first lesson done with your own hands, one-time cards for anything new, a "how" line on every job,
