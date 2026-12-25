@@ -29,13 +29,13 @@ const FREE = (p: Place, item: number) => p === 'away' || item === 4 && p === 'ma
 /** 0 at a place where the hand is meant to touch, 1 on the way. */
 export function between01(a: Place, b: Place, u: number, item: number): number { if (a === b) return FREE(a, item) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a, item) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * 1.6 : u), FREE(b, item) ? 0 : near(1 - u)); }
 /** Which way out: from under a gun downwards, otherwise to the hand's own side. */
-export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
+export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3, item = 0): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' || p === 'mag' && item === 5 /* flush with the belly of the rifle: that hand comes and goes from below */ ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
 /** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */
 export class Dodge {
   private at = new THREE.Vector3(); private want = new THREE.Vector3(); private dir = new THREE.Vector3(); private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion();
   /** `hold`: where the thing is. Moves `h` out of it. `w` is how much this matters now. */
   run(dt: number, item: number, parts: readonly THREE.Matrix4[], hold: THREE.Matrix4, h: { p: THREE.Vector3; q: THREE.Quaternion; pose: Pose }, a: Place, b: Place, u: number, left: boolean, w: number, held = false): void {
-    const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
+    const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir, item); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
     const more = this.want.lengthSq() > this.at.lengthSq(); this.at.lerp(this.want, dt > 0 ? 1 - Math.exp(-dt * (more ? 140 : 16)) : 1); if (k < 1e-3 || this.at.lengthSq() < 1e-7) return; /* exactly there on arrival, however late the rest is */ h.p.add(this.p.copy(this.at).multiplyScalar(1 - (1 - k) ** 2).applyQuaternion(this.r.setFromRotationMatrix(hold)));
   }
 }
