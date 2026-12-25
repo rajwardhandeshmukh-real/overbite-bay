@@ -46,7 +46,7 @@ export class Menus {
   private unbind() { this.rebinding = null; this.g.ctl.capture = null; }
   /** Draw this page again without moving the list. */
   private redo() { const at = () => this.root.querySelector('.in'), y = at()?.scrollTop ?? 0; this.root.classList.add('still'); this.render(); const e = at(); if (e) e.scrollTop = y; }
-  hide() { this.unbind(); this.screen = 'none'; this.back = []; this.root.replaceChildren(); }
+  hide() { this.unbind(); this.lunch?.leave(); this.screen = 'none'; this.back = []; this.root.replaceChildren(); }
   /** Redraw in place, keeping scroll and focus where they were. */
   refresh() {
     if (this.screen === 'none' || (this.screen === 'settings' || this.screen === 'look' || this.screen === 'join') && document.activeElement?.tagName === 'INPUT') return; const keep = [...this.root.querySelectorAll<HTMLElement>('[data-s]')].map(e => [e.dataset.s!, e.scrollTop] as const), f = (document.activeElement as HTMLElement | null)?.dataset?.k; this.root.classList.add('still'); this.render(); for (const [k, y] of keep) { const e = this.root.querySelector<HTMLElement>(`[data-s="${k}"]`); if (e) e.scrollTop = y; } if (f) this.root.querySelector<HTMLElement>(`[data-k="${f}"]`)?.focus({ preventScroll: true });
@@ -106,11 +106,11 @@ export class Menus {
   /** Lunch is on: the dock is what you see, also behind what you opened from it. Except behind the settings, where you want to see what they do to the island. */
   get table() { return !!this.lunch && this.screen !== 'settings' && (this.screen === 'pause' || this.back.includes('pause')); }
   /** Once a picture. Says whether to draw the dock. */
-  lay(dt: number): boolean { const on = this.table; if (on) this.lunch!.frame(dt, this.screen === 'pause'); return this.laid = on; }
+  lay(dt: number): boolean { const on = this.table; if (on) this.lunch!.frame(dt, this.screen === 'pause'); else if (this.laid) this.lunch?.leave(); return this.laid = on; }
   private lunchNow(): LunchState { const g = this.g, M = g.client?.meta, me = M?.players.find(p => p.id === g.client!.id); return { online: !!g.code || !g.isHost, code: g.code, host: g.isHost, lesson: g.lessonOn(), face: g.thumbs.look(g.save.look, 0), title: g.save.hints.includes(SNACK) ? 'yes' : '', since: g.since, caught: me?.caught ?? 0, kills: me?.kills ?? 0, best: me?.best ?? 0, downs: me?.downs ?? 0, earned: me?.earned ?? 0, coins: M?.coins ?? 0 }; }
   private pause() {
     const g = this.g, others = () => (g.client?.meta?.players.filter(p => p.on).length ?? 1) > 1, back = () => { this.back = []; g.resume(); }, to = (s: Screen) => () => this.show(s, true);
-    this.lunch = new Lunch({ play: back, room: to('room'), guide: to('guide'), settings: to('settings'), fish: to('fish'), awards: to('awards'), look: to('look'), sound: (n, v, r) => g.snd.lunch(n, v, r), found: () => g.snack(), lesson: () => { if (g.lessonOn()) g.skipLesson(); else g.relearn(); back(); },
+    this.lunch?.leave(); this.lunch = new Lunch({ play: back, room: to('room'), guide: to('guide'), settings: to('settings'), fish: to('fish'), awards: to('awards'), look: to('look'), sound: (n, v, r) => g.snd.lunch(n, v, r), hush: () => g.snd.still(/^lunch\.fanfare/, .12), found: () => g.snack(), lesson: () => { if (g.lessonOn()) g.skipLesson(); else g.relearn(); back(); },
       quit: () => this.ask('Pack up?', g.isHost && others() ? 'You are the host, so everyone goes home when you leave. The game is saved.' : 'The game is saved.', 'Save and leave', () => g.leave(), { yes: 'Quit to desktop', act: () => g.quit() }) }, this.lunchNow(), g.cooler()); if (!this.laid) g.cooler().arrive(); return this.lunch.el;
   }
   private room() {
