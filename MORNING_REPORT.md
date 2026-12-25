@@ -132,14 +132,15 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 577 automated tests | All pass |
-| 379 checks on the finished app, in 16 tests | All pass. It took four rounds. In the first, three tests were stopped by my own memory guard and one check was wrong. In the second, two tests failed because of a repair I had just made. In the third everything passed, but another repair made badges stutter, so I took it back. Everything here is from the fourth round, on the files you have now, except where it says otherwise |
-| 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending. I ran them earlier in 2.5.0. The rules, the islands, the robots and the online part have not changed since, only pictures, sound and memory |
-| Memory at the hardest moments, in a window nearly as big as the screen | Continue on each island and sailing to each: 1,061 MB at most, looked at about three times a second |
+| 602 automated tests | All pass |
+| 434 checks on the finished 2.6.0 app, in 17 tests, plus ten minutes of nonstop play | All pass, in one round, on the files you have now |
+| 21 whole games by robot players without graphics, 1 to 4 players, all on the 2.6.0 rules with limited ammo | All reached the ending. Two got stuck at first and showed me a real mistake, see "Found late" |
+| Memory at the hardest moments, in a window nearly as big as the screen | Continue on each island and sailing to each: 1,101 MB at most, looked at many times a second |
 | Hands, reloads, inspecting and swimming, in the finished app | 39 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
 | In and out of the sea with every item while hammering every key | 36 checks, looking at every single picture: nothing floats, nothing makes a sound, and what you draw on land drips for 2.5 seconds |
 | Hardware against surroundings | 27 checks: guns and rods never glow, only the slot machine does, on every island |
-| Lunch Break, in the finished app | 62 checks: every button, the flask, the spinner, the receipt and the secret |
+| The shop with its Ammo page, at two window sizes | 26 checks at each: prices, buttons, an empty gun with an empty bag, and that a controller keeps its place |
+| Lunch Break, in the finished app | 63 checks: every button, the flask, the spinner, the receipt and the secret |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
 | Badges at five window sizes, in the finished app | 3 or 10 badges at once stay clear of messages, the counter, the ammunition and the cards |
@@ -155,21 +156,21 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.5.0 app, except where it says otherwise.
+All measured on the finished 2.6.0 app, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 1,032 MB at the start, 941 MB at the end, 1,095 MB at most, looked at 501 times. Numbers in my earlier reports came from only 20 looks |
-| Memory aim | under 800 MB | **Missed on every quality.** After a minute of play, measured on the same code just before packaging: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
+| Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 1,053 MB at the start, 996 MB at the end, 1,087 MB at most, looked at 503 times |
+| Memory aim | under 800 MB | **Missed on every quality.** After a minute of play, measured on 2.5.0: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
 | Growth over time, with three friends | none | Not growing: 871, 849, 828 and 792 MB after four rounds of friends swapping items, leaving and coming back |
-| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 44, right after the start; 33 slow frames out of 36,046, the worst a quarter of a second |
-| Triangles | 250,000 | 244,773 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 45, right after the start; 23 slow frames out of 36,065, the worst 0.4 seconds |
+| Triangles | 250,000 | 244,829 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 197 at most, in the same views |
-| Physics bodies | 60 | 17 at most in the same 10 minutes; 48 at most across the 21 robot games |
+| Physics bodies | 60 | 17 at most in the same 10 minutes; 34 at most across the 21 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. It is about 2,600 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. It is about 2,660 MB now |
 
 ## Not tested
 - **Memory in real full screen.** The biggest window I measured was 1495 by 1008, a bit smaller than your screen. The picture itself stops growing there, only the text on it gets a little bigger.
