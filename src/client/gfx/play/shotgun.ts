@@ -54,17 +54,17 @@ export const shotgun: Play = {
     }
     if (S.length) { const l = S[S.length - 1]!; if (t >= l + .004) { f.slip = -GATE * .9 * ramp(t, l + .004, l + .16); f.gone = t > l + .2; } L.push([end - .02, .2, 'support']); }
   },
-  firing(t, left, r) { if (left.ready) r.pump = r.slide = Math.max(r.pump, haul(t, .16, .268) * (1 - haul(t, .305, .43))); },
+  firing(t, left, r) { if (left.ready) r.pump = r.slide = Math.max(r.pump, haul(t, .16, .268) * (1 - haul(t, .32, .452))); /* home when its clack is loudest, a moment after the step */ },
   /** The gun is drawn back with the pump and tips over to the left, so that the empty hull has a free way out; it stops with a jerk, goes forward with it, and nods when that stops. */
   swing(n, o) {
-    if (n.k !== 0 || n.act > 1 || !n.works.ready || !n.works.seated) return; const t = n.act, a = 1 - n.ads * .5, b = haul(t, .15, .268) * (1 - ramp(t, .3, .44)), h = bump(t, .31, .55), j = bump(t, .262, .34), k = bump(t, .425, .56);
+    if (n.k !== 0 || n.act > 1 || !n.works.ready || !n.works.seated) return; const t = n.act, a = 1 - n.ads * .5, b = haul(t, .15, .268) * (1 - ramp(t, .315, .46)), h = bump(t, .325, .565), j = bump(t, .262, .34), k = bump(t, .445, .58);
     o.x -= b * .028 * a; o.y += (b * .014 - k * .006) * a; o.z += (b * .034 + j * .008 - h * .026) * a; o.rx += (b * .1 + j * .022 - h * .045 - k * .02) * a; o.ry += b * .035 * a; o.rz += (b * .27 + j * .03 - h * .04) * a;
   },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'shell' ? [{ ev: 'feed', t: b.t - .066 }] : b.ev === 'load' ? [{ ev: 'feed', t: b.t - .1 }] : []); },
   parts(b, s) {
     const back = TRAVEL * s.rig.slide; b.turn('pump', 0, 0, 0, 0, 0, TRAVEL * s.rig.pump); b.turn('slide', 0, 0, 0, 0, 0, back);
     /* the shell in the chamber goes back with the bolt; one from the side slides in over the edge of the port, and the hand stays outside */ const over = (u: number) => { const [x, y, z, rx, rz] = drop(u); b.turn('shell', rx, 0, rz, x, y, back + z); }, up = 1 - ramp(s.since, .276, .325);
-    if (s.port) { over(Math.max(EDGE, s.slip)); b.lies('shell'); over(s.slip); } else if (s.since > .272 && s.since < .43 && s.rig.slide > .001) /* the empty one is out, and the next one comes up from below in front of the bolt */ b.turn('shell', -.12 * up, 0, 0, 0, -.026 * up, back - .002 * up); else b.turn('shell', 0, 0, 0, 0, 0, back); if (!s.live) b.hide('shell'); if (!s.port && s.rig.latch > .5 && s.rig.slide < .001) /* the one behind it pushes it on, until it is out of sight */ { const far = s.gone ? LONG : s.slip; if (far < .03) b.hide('shell'); else b.turn('shell', 0, 0, 0, 0, TUBED[0], TUBED[1] - clamp(1 - far / LONG) * LONG); }
+    if (s.port) { over(Math.max(EDGE, s.slip)); b.lies('shell'); over(s.slip); } else if (s.since > .272 && s.since < .452 && s.rig.slide > .001) /* the empty one is out, and the next one comes up from below in front of the bolt */ b.turn('shell', -.12 * up, 0, 0, 0, -.026 * up, back - .002 * up); else b.turn('shell', 0, 0, 0, 0, 0, back); if (!s.live) b.hide('shell'); if (!s.port && s.rig.latch > .5 && s.rig.slide < .001) /* the one behind it pushes it on, until it is out of sight */ { const far = s.gone ? LONG : s.slip; if (far < .03) b.hide('shell'); else b.turn('shell', 0, 0, 0, 0, TUBED[0], TUBED[1] - clamp(1 - far / LONG) * LONG); }
     const lay = ([x, y, z, tip, over = 0]: readonly [number, number, number, number, number?]) => b.turn('round', tip, 0, over, x, y, z), u = s.slip; if (s.port) b.hide('round'); else { lay(u < 0 ? leave(-u) : push(u)); b.lies('round'); lay(way(Math.max(0, u))); if (s.gone) b.hide('round'); }
   },
 };
