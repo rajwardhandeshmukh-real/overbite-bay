@@ -55,3 +55,7 @@ test('in the press-check you look into the open action, and there is a real cart
     assert.ok(T[2][0] - T[1][0] >= .4, `${NAMES[i]}: open long enough to see it: ${(T[2][0] - T[1][0]).toFixed(2)} s`);
     const shown = () => new THREE.Vector3().setFromMatrixScale(h.gunM.u.uPart.value[PARTS.round]).x > .5; assert.ok(shown()); wait(h, { item: i, works: { rounds: 0, seated: true, ready: false } }, .4); assert.ok(!shown(), 'gone when it is empty'); h.dispose(); }
 });
+test('in a fight the rod bends towards the fish, wherever it is, and more the harder it pulls', () => {
+  const tip = (hook: any, tension: number) => { const h = hands(); let sx = 0, n = 0; wait(h, { fs: 5, tension, hook, use: true }, 1.5, () => {}); wait(h, { fs: 5, tension, hook, use: true }, 1, () => { sx += h.tip.x; n++; }); const o = { x: sx / n, y: h.tip.y, len: h.len }; h.dispose(); return o; };
+  const L = tip({ x: -9, y: -2, z: -7 }, .8), R = tip({ x: 9, y: -2, z: -7 }, .8), F = tip({ x: 0, y: -2, z: -12 }, .8), G = tip({ x: 0, y: -2, z: -12 }, .2); assert.ok(L.x < F.x - .15 && R.x > F.x + .15, `left ${L.x.toFixed(2)}, ahead ${F.x.toFixed(2)}, right ${R.x.toFixed(2)}`); assert.ok(F.y < -.3 && F.y < G.y - .1, `hard ${F.y.toFixed(2)}, gentle ${G.y.toFixed(2)}`); assert.ok(Math.abs(F.x) < .35);
+});

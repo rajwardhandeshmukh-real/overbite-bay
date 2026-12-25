@@ -44,6 +44,8 @@ export class Sway {
 }
 
 /** The air pushes on a long thin rod, four times as hard at twice the speed; let go, it whips back and forth until it is still. `x` down, `y` to the left, in radians at the tip. */
+/** Which way a loaded rod bends: towards the fish. `h` is where the hook is as the rod sees it (x right, y up, -z along the blank), `m` how hard it is bent. Answers down and left, in radians. */
+export function towards(h: { x: number; y: number; z: number }, len: number, m: number): [number, number] { const x = h.x, y = h.y, z = h.z + len, l = Math.hypot(x, y, z) || 1, across = Math.hypot(x, y) || 1e-6, k = m * Math.min(1, across / l * 1.5); return [-y / across * k, -x / across * k]; }
 export class Whip { private a = new Spring(190, 4.5); private b = new Spring(190, 4.5); get x() { return this.a.x; } get y() { return this.b.x; }
   /** Turning left and up in radians a second, how long it is in metres, and how soft, 0 to 1. */
   update(dt: number, turn: number, tilt: number, len: number, soft: number) { const push = (v: number) => .8 * Math.tanh(.0024 * (.7 + soft * .9) * (v * len) * Math.abs(v * len) / .8); this.a.step(push(tilt), dt); this.b.step(-push(turn), dt); } }

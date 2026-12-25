@@ -13,12 +13,12 @@ import type { Ask, Reply } from './jobs.ts';
 
 export type Tune = 'menu' | 'key' | 'cove' | 'rock' | 'boss1' | 'boss2' | 'boss3' | 'victory';
 export type UiSound = 'move' | 'ok' | 'back' | 'error' | 'open' | 'swap' | 'join' | 'leave' | 'coin' | 'quest' | 'tick' | 'tip' | 'award';
-export type LoopName = 'reel' | 'sea' | 'wind' | 'birds' | 'lava' | 'fire' | 'zap' | 'heartbeat';
+export type LoopName = 'reel' | 'sea' | 'wind' | 'birds' | 'lava' | 'fire' | 'zap' | 'sing' | 'heartbeat';
 
 const RATE = 44100, FADE = 1.5, VOICES = 28, SAME = 4, SAME_MS = 60, TUNE_BYTES = 80e6;
 /** The tune most likely to be needed next, rendered quietly in advance so a boss never waits for its band. */
 const NEXT: Partial<Record<Tune, Tune>> = { key: 'boss1', cove: 'boss2', rock: 'boss3' };
-const LOOPS: Partial<Record<LoopName, string>> = { sea: 'sea', wind: 'wind', birds: 'birds', lava: 'lava', fire: 'fireloop', zap: 'zaploop' };
+const LOOPS: Partial<Record<LoopName, string>> = { sea: 'sea', wind: 'wind', birds: 'birds', lava: 'lava', fire: 'fireloop', zap: 'zaploop', sing: 'linesing' };
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x, rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 interface Loaded { calm: AudioBuffer; heat: AudioBuffer | null; asked: boolean; used: number }
