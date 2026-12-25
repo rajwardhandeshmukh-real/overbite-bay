@@ -24,6 +24,7 @@ Version 2.5.0 is finished and runs on this Mac, alone and online. The Windows ve
 - **You cannot look down the rifle's barrel.** It is a metre long, and no arm can turn that end to its owner's eye. Friends can see it.
 - **The flare gun and the shredder get no slap from the palm,** because they have no magazine.
 - **The thud of a footstep has no random delay.** Only the grit and the rattle of your gear do. A late thud makes walking feel slow.
+- **In a big window or full screen the picture is a little softer** than before: 1920 by 1200 points at most, stretched to fit. More would break your memory limit. At normal window size nothing changes.
 - **It is a crab with a crown,** and the rest of the machine is this game's own too.
 
 **Everyone needs 2.5.0.** Send your friend the new file. An older copy gets a "different game version" message.
@@ -109,9 +110,9 @@ All in the `release` folder:
 
 | Send this | To | Size |
 |---|---|---|
-| `OverbiteBay-Mac-AppleSilicon.zip` | Friends with an M1 or newer Mac | 113.9 MB |
-| `OverbiteBay-Mac-Intel.zip` | Friends with an older Intel Mac | 121.0 MB |
-| `OverbiteBay-Windows.zip` | Friends with 64-bit Windows 10 or 11 | 140.9 MB |
+| `OverbiteBay-Mac-AppleSilicon.zip` | Friends with an M1 or newer Mac | 114.0 MB |
+| `OverbiteBay-Mac-Intel.zip` | Friends with an older Intel Mac | 121.1 MB |
+| `OverbiteBay-Windows.zip` | Friends with 64-bit Windows 10 or 11 | 141.0 MB |
 | `Overbite Bay.app` | You. Double-click it | |
 
 Each zip has a `HOW_TO_PLAY.txt`. Tell Windows friends to extract the whole zip first. Everyone sees a security warning the first time, because the game is not registered with Apple or Microsoft. The text file explains how to get past it.
@@ -121,11 +122,14 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 420 automated tests | All pass |
-| 332 checks on the finished app | All pass. In the first round one failed: my test had put a player behind a palm tree, so they could not reach the fish. I corrected the test and ran it three more times |
-| 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending. In my reports before this one, 2 of the 21 were repeats, so it was really 19 different games. Now all 21 are different |
-| Hands, reloads, inspecting and swimming, in the finished app | 34 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
-| Lunch Break, in the finished app | 37 checks: every button, the flask, the spinner, the receipt and the secret |
+| 577 automated tests | All pass |
+| 379 checks on the finished app, in 16 tests | All pass. It took four rounds. In the first, three tests were stopped by my own memory guard and one check was wrong. In the second, two tests failed because of a repair I had just made. In the third everything passed, but another repair made badges stutter, so I took it back. Everything here is from the fourth round, on the files you have now, except where it says otherwise |
+| 21 whole games by robot players without graphics, 1 to 4 players | All reached the ending. I ran them earlier in 2.5.0. The rules, the islands, the robots and the online part have not changed since, only pictures, sound and memory |
+| Memory at the hardest moments, in a window nearly as big as the screen | Continue on each island and sailing to each: 1,061 MB at most, looked at about three times a second |
+| Hands, reloads, inspecting and swimming, in the finished app | 39 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
+| In and out of the sea with every item while hammering every key | 36 checks, looking at every single picture: nothing floats, nothing makes a sound, and what you draw on land drips for 2.5 seconds |
+| Hardware against surroundings | 27 checks: guns and rods never glow, only the slot machine does, on every island |
+| Lunch Break, in the finished app | 62 checks: every button, the flask, the spinner, the receipt and the secret |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
 | Badges at five window sizes, in the finished app | 3 or 10 badges at once stay clear of messages, the counter, the ammunition and the cards |
@@ -141,23 +145,24 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.4.0 app, except where it says otherwise.
+All measured on the finished 2.5.0 app, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10 minutes of nonstop play | under 1.2 GB | 1,092 MB at the start, 1,036 MB at the end, 1,092 MB at most. That is 118 MB more at the end than 2.3.0 |
-| Memory aim | under 800 MB | **Missed on High.** On Low about 715 MB and on Medium about 780 MB, measured on 2.0.0 |
+| Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 1,032 MB at the start, 941 MB at the end, 1,095 MB at most, looked at 501 times. Numbers in my earlier reports came from only 20 looks |
+| Memory aim | under 800 MB | **Missed on every quality.** After a minute of play: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
 | Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
-| Growth over time, with three friends | none | Not growing: 952, 907, 895 and 877 MB after four rounds of friends swapping items, leaving and coming back |
-| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 46, right after the start; 25 slow frames out of 36,097, the worst a quarter of a second |
-| Triangles | 250,000 | 249,176 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
+| Growth over time, with three friends | none | Not growing: 871, 849, 828 and 792 MB after four rounds of friends swapping items, leaving and coming back |
+| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 44, right after the start; 33 slow frames out of 36,046, the worst a quarter of a second |
+| Triangles | 250,000 | 244,773 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
 | Draw calls | 200 | 197 at most, in the same views |
-| Physics bodies | 60 | 20 at most in the same 10 minutes; 48 at most across the 21 robot games |
+| Physics bodies | 60 | 17 at most in the same 10 minutes; 48 at most across the 21 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over three times for a short while:** 3,116 MB, 3,207 MB, and 3,372 MB while I unpacked all three finished files to check them. Each time I cleared my own leftovers. Not in the last two versions: 2,987 MB at most that I saw this time. It is about 2,770 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. It is about 2,600 MB now |
 
 ## Not tested
+- **Memory in real full screen.** The biggest window I measured was 1495 by 1008, a bit smaller than your screen. The picture itself stops growing there, only the text on it gets a little bigger.
 - **Windows.** I checked what is inside the zip. The game has never been run on Windows.
 - **Two homes.** Everything ran on this Mac. Joining between two networks, and a network that blocks connections, are untested.
 - **Two full copies side by side.** They do not fit under my memory cap, so the second player was a robot without graphics.
@@ -166,8 +171,10 @@ All measured on the finished 2.4.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
-**2.5.0:** reviews with fresh eyes, one after another, and the ten-minute test. The ones you would have noticed:
-- Memory went up to 1,460 MB just after starting a new game, over your limit of 1.2 GB. The table above has what it is now.
+**2.5.0:** five reviews with fresh eyes, one after another, and much stricter memory tests. The ones you would have noticed:
+- **Memory went over your limit of 1.2 GB (1,228 MB), and my old test could not see it.** Right after starting a new game it reached 1,460 MB. In a window nearly as big as the screen it reached 1,321 MB, and that was so in earlier versions too, which I had told you were fine. My ten-minute test used a smaller window and looked only twice a minute. Now it looks about once a second, and another test covers the big window, starting on every island and sailing. The table above has what they say now.
+- The first of my repairs for that made the first stop for lunch stick for 0.4 seconds. The second made badges stutter as they slid in. The first is fixed, the second taken back.
+- A dead fish you fed to the slot machine jumped half a metre and doubled in size as it left your arms, and some flipped over in the air.
 - The slot machine told you the result 0.3 seconds after the last reel had stopped. Now it is the same picture.
 - When a friend pulled the lever, their gun kicked instead of their hand going to it, and when a friend won, your own picture shook.
 - Reloading an empty harpoon rifle made your left hand jump 19 cm in one picture, every time.
