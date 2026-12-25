@@ -22,6 +22,7 @@ import { logo } from './dom.ts';
 import { Stage } from './gfx/stage.ts';
 import { WorldView } from './gfx/view.ts';
 import { FishBody } from './gfx/fish.ts';
+import { Late } from './gfx/slot.ts';
 import { CARRIED } from './gfx/motion.ts';
 import { lookWear, Person } from './gfx/people.ts';
 import { Menus, PROBLEMS, SNACK, type Game } from './ui.ts';
@@ -37,6 +38,8 @@ const roomToken = async (t: string, code: string) => [...new Uint8Array(await cr
 const token = () => crypto.randomUUID().toLowerCase(), pick = (n: number) => Math.floor(Math.random() * n);
 /** A new player gets a random outfit, so two new friends rarely turn up as twins. */
 const firstSave = () => { const s = newSave(token()); s.look.skin = pick(5); s.look.shirt = pick(6); s.look.tie = pick(6); s.look.hat = pick(2); return s; };
+/** Every sound that belongs to the island, and none that belongs to a button. */
+const WORLD = /^(?!ui\.|lunch\.)/;
 const TUNES: Tune[] = ['key', 'cove', 'rock'], BOSSES: Tune[] = ['boss1', 'boss2', 'boss3'], ACT = BT.grab | BT.use | BT.aim;
 
 /** Building an island leaves a lot of scraps behind. Sweep them up while the loading card still covers the screen. */
@@ -104,7 +107,7 @@ class App implements Game {
       (why: NetProblem) => { if (gone()) return; if (this.retries > 0 && (why === 'noroom' || why === 'offline')) { this.retries--; setTimeout(() => { if (!gone()) this.join(code); }, 2500); return; } this.retries = 0; const was = this.phase === 'lost'; if (this.phase !== 'title') this.toTitle(); this.menus.message(...PROBLEMS[was && why === 'noroom' ? 'lost' : why], code); });
   }
   cancelJoin() { this.joinTry++; this.retries = 0; this.teardown(); if (this.phase !== 'title') this.toTitle(); }
-  private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { $('tags').style.visibility = 'hidden'; this.hud.reset(); this.stage.post.clear(); this.wv.reset(); this.snd.quiet(); this.snd.hush(); this.snd.swim = 0; this.snd.under = false; } }
+  private teardown() { const c = this.client; this.client = null; this.bot = null; c?.leave(); this.hostG?.d.flush(); this.hostG?.close(); this.hostG = null; this.peer?.close(); this.peer = null; this.code = ''; this.room = 'none'; this.isHost = false; if (c) { $('tags').style.visibility = 'hidden'; this.hud.reset(); this.stage.post.clear(); this.wv.reset(); this.news.clear(); this.snd.quiet(); this.snd.hush(); this.snd.still(WORLD); this.snd.swim = 0; this.snd.under = false; } }
   private day = '';
   leave() { this.day = ''; this.joinTry++; this.retries = 0; this.teardown(); this.toTitle(); void this.store(true); }
   quit() { this.teardown(); void this.store(true).then(() => bridge.quit()); }
@@ -127,12 +130,13 @@ class App implements Game {
   private meta(m: Meta, first: boolean) {
     const c = this.client!, me = m.players.find(p => p.id === c.id); if (this.isHost && me && !first && (me.rod !== this.save.gear.rod || me.lure !== this.save.gear.lure)) { this.save.gear = { rod: me.rod, lure: me.lure }; void this.store(); } if (!this.isHost && me && !first) this.lastGear = { room: this.menus.lastCode, rod: me.rod, lure: me.lure }; this.ctl.owned = [true, ...m.weapons]; this.awards.meta(m, c.id, first);
     if (m.isle !== this.isle) {
-      this.isle = m.isle; this.phase = 'play'; this.retries = 0; if (this.menus.screen === 'shop' || this.menus.screen === 'boat') this.resume(); const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
+      this.isle = m.isle; this.phase = 'play'; this.retries = 0; this.news.clear(); if (!first) this.snd.still(WORLD, .5); if (this.menus.screen === 'shop' || this.menus.screen === 'boat') this.resume(); const L = c.level!; this.stage.setLevel(L); tidy(); this.wv.level(L); this.wv.reset(); tidy(); $('hud').classList.remove('hide'); this.hud.closeTalk(true); this.hud.fade(false); this.hud.title(m.isle); const n = L.npcs.find(o => NPCS[o.i]!.role === 'story')!, s = L.spawns[Math.max(0, c.id)]!; this.ctl.yaw = yawTo(n.x - s.x, n.z - s.z); this.ctl.pitch = -.04; if (first && this.menus.screen !== 'room') this.resume();
       this.last = performance.now();
     } else this.menus.refresh(); this.snd.play(m.phase === 'boss' ? BOSSES[m.isle]! : m.phase === 'victory' ? 'victory' : TUNES[m.isle]!);
   }
+  /** What the slot machine paid, until its reels stand still. */ private news = new Late();
   private effect(f: number[]) {
-    const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); if (code === FX.cast && a === id) this.wv.gild = this.save.hints.includes(SNACK); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
+    if (f[0] === FX.spin) for (const o of this.news.due(false)) this.effect(o); if (this.news.keep(f, !!this.wv.molar?.act.turning)) return; const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); if (code === FX.cast && a === id) this.wv.gild = this.save.hints.includes(SNACK); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
     if (code === FX.tricks && b === id) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && this.ctl.slot !== W.fizz + 1) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
     if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }
@@ -154,7 +158,7 @@ class App implements Game {
   }
   private gameView(c: GameClient, V: View, dt: number, raw: number) {
     const M = c.meta!, me = V.players.find(p => p.id === c.id), wv = this.wv, menu = this.menus.open, aim = !!me && (me.flags & PF.aiming) !== 0 && !menu, scope = aim && me!.item === 5 && !(me!.flags & PF.reload), z = scope ? .3 : aim ? .72 : 1; this.fov += (this.s.fov * z - this.fov) * Math.min(1, raw * (scope ? 18 : 12)); this.ctl.zoom = Math.max(.24, this.fov / this.s.fov);
-    wv.freecam = !!this.shot; if (this.shot) { this.shot(this.stage.cam); this.stage.cam.updateMatrixWorld(); wv.eye.copy(this.stage.cam.position); } wv.real = raw; wv.update(c, V, dt, { yaw: this.ctl.yaw, pitch: this.ctl.pitch, menu, fov: this.fov, sprintFov: 6 }); const down = !!me && (me.flags & PF.fallen) !== 0, u = this.stage.post.out.uniforms, table = this.menus.lay(raw); u.hurt!.value = Math.max(this.hud.hurtAmount, me && me.hp < .3 && !down ? .32 + Math.sin(this.time * 7) * .1 : 0); u.gray!.value += ((down ? .8 : 0) - u.gray!.value) * Math.min(1, raw * 5);
+    wv.freecam = !!this.shot; if (this.shot) { this.shot(this.stage.cam); this.stage.cam.updateMatrixWorld(); wv.eye.copy(this.stage.cam.position); } wv.real = raw; wv.update(c, V, dt, { yaw: this.ctl.yaw, pitch: this.ctl.pitch, menu, fov: this.fov, sprintFov: 6 }); for (const f of this.news.due(!!this.wv.molar?.act.turning)) this.effect(f); const down = !!me && (me.flags & PF.fallen) !== 0, u = this.stage.post.out.uniforms, table = this.menus.lay(raw); u.hurt!.value = Math.max(this.hud.hurtAmount, me && me.hp < .3 && !down ? .32 + Math.sin(this.time * 7) * .1 : 0); u.gray!.value += ((down ? .8 : 0) - u.gray!.value) * Math.min(1, raw * 5);
     if (table) this.stage.table(); else this.stage.render(dt, wv.held); this.hud.update(c, V, this.stage.cam, raw, menu); $('hud').classList.toggle('dimmed', menu); $('hud').classList.toggle('gone', table); $('tags').style.visibility = menu ? 'hidden' : ''; this.sound(c, V, M, me, raw, menu);
   }
   private sound(c: GameClient, V: View, M: Meta, me: View['players'][number] | undefined, dt: number, menu: boolean) {

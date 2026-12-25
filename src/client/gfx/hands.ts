@@ -51,7 +51,7 @@ export class Hands {
   }
   /** How much smaller the knob of the lever is drawn while the hand is round it, or 0. */ knob = 0;
   /** 0 shot, 1 swing, 2 home run, 3 cast or throw, 4 press or take something, 5 pull a lever, 6 a jab with the left. */
-  do(k: number, item = this.item) { this.look.stop(); if (k === 1 && this.item === 1 && this.pair.swing(this.t)) k = 6; if (k >= 4) { this.reach = 0; this.reachK = k; return; } this.act = 0; this.actK = k; if (k === 0) this.way.kick(Math.max(0, item), this.ads); if (k === 3 && this.item < 0) this.fling = .3; }
+  do(k: number, item = this.item) { this.look.stop(); if (k === 1 && this.item === 1 && this.pair.swing(this.t)) k = 6; if (k === 4 && this.reachK === 5 && this.reach < REACH[1]!) return; /* that hand is on the lever */ if (k >= 4) { this.reach = 0; this.reachK = k; return; } this.act = 0; this.actK = k; if (k === 0) this.way.kick(Math.max(0, item), this.ads); if (k === 3 && this.item < 0) this.fling = .3; }
   /** Look over whatever you hold. Again to start over, or to put a carried thing back down to your chest. */
   show() { if (this.busy) return; if (this.item < 0 && this.look.on) return this.look.stop(); const w = this.works, id = this.item - 1, R = id > 0 ? resting(id, w) : null; this.look.start(this.item < 0 ? CARRIED : this.item, !!R && (R.rig.slide > 0 || R.rig.lift > 0 || R.rig.barrel > 0), !!R?.gone); }
   private works: Works = { rounds: 0, seated: true, ready: true };

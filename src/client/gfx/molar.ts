@@ -4,6 +4,7 @@ import { tier } from '../../shared/slots.ts';
 import type { Struct } from '../../shared/terrain.ts';
 import { CASE, casing, type Casing } from './casing.ts';
 import { bent, CUTS, glowSheet, LED, led, PELT, SEVEN } from './emblem.ts';
+import { FishBody } from './fish.ts';
 import { exact, Geo, mix, paint, rounded, type Paint, type RGB, type Tf } from './geo.ts';
 import { Act, Board, bounce, COIN, coinAt, Hopper, lampAt, PIVOT, type Lamp } from './slot.ts';
 import { FIN, forge } from './steel.ts';
@@ -107,7 +108,7 @@ export function trophy(n: number): Geo {
   } return g;
 }
 
-const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Euler();
+const M4 = new THREE.Matrix4(), V = new THREE.Vector3(), E = new THREE.Euler(), Z = new THREE.Vector3(0, 0, 1), Q4 = new THREE.Quaternion();
 /** How near you must be for the good version, and for the chrome. */
 export const NEAR = 9, MID = 26;
 export class Molar {
@@ -129,8 +130,10 @@ export class Molar {
   at(x: number, y: number, z: number) { const c = Math.cos(this.s.yaw), q = Math.sin(this.s.yaw); return { x: this.s.x + x * c + z * q, y: this.s.y + y, z: this.s.z - x * q + z * c }; }
   /** Out of the front of it. */
   get out() { return { x: Math.sin(this.s.yaw), z: Math.cos(this.s.yaw) }; }
-  /** `hand` is where the money comes from, in the world. */
-  spin(r: readonly number[], hand?: { x: number; y: number; z: number }) { this.act.spin(r); this.board.spin(r); if (hand) this.root.worldToLocal(this.from.set(hand.x, hand.y, hand.z)); else this.from.set(.16, 1.22, 1.15); if (r[0] === r[1] && r[1] === r[2]) this.show(r[0]!); }
+  /** A fish on its way into the chute. */ meal: FishBody | null = null;
+  private swallow() { if (this.meal) { this.meal.o.removeFromParent(); this.meal.dispose(); this.meal = null; } }
+  /** `hand` is where the money comes from, in the world. `fish`: it is not money at all. */
+  spin(r: readonly number[], hand?: { x: number; y: number; z: number }, fish?: { sp: number; gold: boolean }) { this.swallow(); if (fish) { const b = this.meal = new FishBody(fish.sp, fish.gold); b.o.castShadow = false; b.o.visible = false; b.jaw(1); this.root.add(b.o); } this.act.spin(r); this.board.spin(r); if (hand) this.root.worldToLocal(this.from.set(hand.x, hand.y, hand.z)); else this.from.set(.16, 1.22, 1.15); if (r[0] === r[1] && r[1] === r[2]) this.show(r[0]!); }
   /** The ball on the lever, in the world. */
   ball(o: THREE.Vector3) { return this.lever.localToWorld(o.set(0, PIVOT.h, 0)); }
   /** The knob in the hand: the same one, drawn `k` times as big and as far from the eye. */
@@ -153,9 +156,10 @@ export class Molar {
     if (near) {
       const l = this.at(-.135, .985, .505), c = coinAt(A.since), P = this.C.bits.u.uPart.value, gone = A.since - COIN; u.uLamp.value.set(l.x, l.y, l.z, A.mood === 'lose' ? .016 : .036); this.lever.updateMatrix(); P[1]!.copy(this.lever.matrix).multiply(M4.makeTranslation(-PIVOT.x, -PIVOT.y, -PIVOT.z));
       /* the gate gives way to the coin, and claps shut behind it */ const g = gone > -.025 && gone < .5 ? Math.exp(-Math.max(0, gone) * 17) * (gone < 0 ? 1 + gone / .025 : Math.cos(gone * 44)) : 0; P[2]!.makeTranslation(0, 0, -.007 * Math.abs(g)); u.uGlowK.value = 1 + 2.2 * Math.exp(-Math.max(0, gone) * 7) * +(gone > 0 && gone < 1.5);
-      if (c) { const e = this.from; M4.makeRotationFromEuler(E.set(c.p * 9 * (1 - c.p), Math.PI / 2 * c.p + (1 - c.p) * 5, 0, 'XYZ')); P[3]!.copy(M4).setPosition(e.x + (.39 - e.x) * c.p, e.y + (.888 - e.y) * c.p + c.up, e.z + (.452 - e.z) * c.p); } else P[3]!.makeScale(0, 0, 0);
+      if (c && !this.meal) { const e = this.from; M4.makeRotationFromEuler(E.set(c.p * 9 * (1 - c.p), Math.PI / 2 * c.p + (1 - c.p) * 5, 0, 'XYZ')); P[3]!.copy(M4).setPosition(e.x + (.39 - e.x) * c.p, e.y + (.888 - e.y) * c.p + c.up, e.z + (.452 - e.z) * c.p); } else P[3]!.makeScale(0, 0, 0);
       const key = JSON.stringify(this.board.read(A)); if (key !== this.said) { this.said = key; const k = (this.screen.image as HTMLCanvasElement).getContext('2d')!; led(k, this.board.read(A)); this.screen.needsUpdate = true; }
     }
+    if (this.meal) { const c = coinAt(A.since), e = this.from, b = this.meal, o = b.o; if (!c) this.swallow(); else { const p = c.p, L = b.f.L, q = p * p * (3 - 2 * p); o.visible = near; o.position.set(e.x + (.39 - e.x) * p, e.y + (.888 - e.y) * p + c.up * .7, e.z + (.452 - e.z) * p); V.set(.39 - e.x, .888 - e.y, .452 - e.z).normalize(); o.quaternion.setFromUnitVectors(Z, V).multiply(Q4.setFromAxisAngle(Z, p * 2.4)); o.scale.setScalar((Math.min(.62, L) * (1 - q) + .09 * q) / L); b.m.u.uBend.value.y = Math.sin(p * 19) * .5 * (1 - p); } }
     if (this.hopper.busy) { this.hopper.update(dt); const a = this.hopper.coins; let n = 0; for (const c of a) if (c.on) { M4.makeRotationFromEuler(E.set(c.tilt, c.turn, 0, 'YXZ')).scale(V.setScalar(c.size)).setPosition(...c.p); this.heap.setMatrixAt(n++, M4); } this.heap.count = n; this.heap.instanceMatrix.needsUpdate = true; this.heap.visible = n > 0; } else this.heap.visible = false;
     const show = A.mood === 'jackpot' && this.pay >= 21; this.prize.visible = show && far < MID; if (show) { const t = A.t, up = Math.min(1, t / .5), pop = 1 - Math.exp(-t * 9) * Math.cos(t * 17), end = Math.min(1, Math.max(0, (7.2 - t) / .5)); u.uBeam.value = up * end; u.uPrize.value = .10; if (this.cup) { this.cup.position.set(0, 1.10 + .30 * (1 - Math.exp(-t * 4)) + .012 * Math.sin(t * 2.1), .80); this.cup.rotation.set(.10 * Math.sin(t * 1.3), t * 1.9, 0); this.cup.scale.setScalar(Math.max(.001, pop * end)); } } else u.uPrize.value = .06;
     return hit;

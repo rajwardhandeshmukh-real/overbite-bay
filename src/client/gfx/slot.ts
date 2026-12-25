@@ -1,4 +1,5 @@
 // The Lucky Molar's reels, lever, lights and display, as plain numbers. The model that wears them is in molar.ts.
+import { FX } from '../../shared/content.ts';
 import { chance, ODDS, PLACE, rungs, RUNG, SKIN, stops, SYMBOLS, tense, tier, TRIP } from '../../shared/slots.ts';
 
 export type RGB3 = [number, number, number];
@@ -81,14 +82,26 @@ export const bounce = (m: Mood, t: number): { x: number; y: number; z: number; r
 const LONG: Partial<Record<Mood, number>> = { win: 1.9, jackpot: 5, lose: .4 };
 /** How much darker the island gets while the last reel turns. */
 const GLOOM = .25;
+/** What the machine paid, kept back until its last reel stands still: the host counts the time a little ahead of the picture. */
+export class Late {
+  private q: number[][] = [];
+  /** True if this one has to wait. */
+  keep(f: number[], turning: boolean) { if (!turning || f[0] !== FX.win && !(f[0] === FX.lose && f[5]! >= 0)) return false; this.q.push(f); return true; }
+  due(turning: boolean) { return turning ? [] : this.q.splice(0); }
+  clear() { this.q.length = 0; }
+}
+/** What a pull does to your own picture, `d` metres from the machine: whoever pulled is knocked about and leans in. Everybody else only sees it get dark, and only while they look (`seen`, 0 to 1). */
+export const felt = (mine: boolean, d: number, seen: number) => ({ knock: mine && d < 5, lean: mine ? clamp((6 - d) / 2, 0, 1) : 0, dim: clamp((9 - d) / 4, 0, 1) * (mine ? 1 : seen) });
 /** The whole act, from the pull to the lights calming down. */
 export class Act {
   reels = new Reels(); lever = new Lever(); mood: Mood = 'idle'; t = 0; /** Seconds since the pull. */ since = 99; /** How much darker the rest of the island is, 0 to a quarter. */ gloom = 0; /** How far you lean in, 0 to 1. */ tight = 0; r: readonly number[] = [0, 1, 2]; private more = 0;
   private go(m: Mood) { this.mood = m; this.t = 0; }
   spin(r: readonly number[]) { this.r = r; this.reels.spin(r); this.lever.pull(); this.since = 0; this.go('spin'); }
+  /** A reel is still moving, or about to. */
+  get turning() { return this.since < TRIP + stops(this.r)[2]!; }
   end(pay: number) { const k = tier(pay); this.more = k === 3 ? 3.5 : 0; this.go(k > 1 ? 'jackpot' : k ? 'win' : 'lose'); }
   update(dt: number): number[] {
-    this.t += dt; this.since += dt; this.lever.update(dt); const hit = this.reels.update(dt); if (hit.includes(1) && tense(this.r)) this.go('tense'); if (hit.includes(2)) this.go('hold');
+    this.t += dt; this.since += dt; this.lever.update(dt); const hit = this.reels.update(dt); if (hit.includes(1) && tense(this.r)) this.go('tense'); if (hit.includes(2) && (this.mood === 'spin' || this.mood === 'tense')) this.go('hold');
     const m = this.mood, hope = tense(this.r), want = m === 'spin' ? GLOOM * .2 : m === 'tense' ? GLOOM : m === 'hold' && hope ? GLOOM * .8 : 0; this.gloom = want || m === 'hold' ? this.gloom + (want - this.gloom) * (1 - Math.exp(-dt * 5)) : 0; const lean = m === 'tense' || m === 'hold' && hope ? 1 : 0; this.tight += (lean - this.tight) * (1 - Math.exp(-dt * (lean ? 2.6 : 9)));
     if (this.t > (LONG[m] ?? (m === 'hold' ? 2 : 99)) + (m === 'jackpot' ? this.more : 0) && m !== 'idle') this.go('idle'); return hit;
   }

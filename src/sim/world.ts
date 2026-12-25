@@ -37,7 +37,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 export class World {
   phys: RAPIER.World; level!: Level; tick = 0; time = 0; ents: Ent[] = []; players: Player[] = []; shoals: Shoal[] = []; fxq: number[][] = []; rng: Rng; nextEnt = 1; statics: RAPIER.Collider[] = []; boss: BossFight | null = null;
   levels: number[] = WEAPONS.map(() => 0); owned: boolean[] = WEAPONS.map(w => w.price === 0); grill: Ent[] = []; blastT = 0; respawnQ: { t: number; p: number; x: number; y: number; z: number }[] = []; force: number[] = []; want = -1;
-  onKill: (e: Ent, p: Player | null, styles: number[]) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSell: (e: Ent, by: number) => void = () => {}; onCook: (by: number) => void = () => {}; onDown: (p: Player) => void = () => {}; /** Tricks earned after the kill itself. */ onStyle: (by: number, n: number) => void = () => {}; onUse: (spot: string, p: Player) => void = () => {}; onSteal: (n: number) => number = () => 0;
+  onKill: (e: Ent, p: Player | null, styles: number[]) => void = () => {}; onCatch: (sp: number, g: boolean, by: number, size: number) => void = () => {}; onSell: (e: Ent, by: number) => void = () => {}; onCook: (by: number) => void = () => {}; /** A fish held out to the slot machine. False if nobody wants it. */ onFeed: (e: Ent, p: Player) => boolean = () => false; onDown: (p: Player) => void = () => {}; /** Tricks earned after the kill itself. */ onStyle: (by: number, n: number) => void = () => {}; onUse: (spot: string, p: Player) => void = () => {}; onSteal: (n: number) => number = () => 0;
   constructor(seed: number) { this.rng = new Rng(seed); this.phys = new RAPIER.World({ x: 0, y: -GRAV, z: 0 }); this.phys.timestep = DT; this.setLevel(0); }
   dispose() { this.phys.free(); }
 
@@ -185,6 +185,8 @@ export class World {
     if (e.tail) { const v = e.tail.linvel(); e.tail.setLinvel({ x: v.x * .75 + p.mv.vx * .1, y: Math.min(v.y, 0) - .5, z: v.z * .75 + p.mv.vz * .1 }, true); } this.face(e, p.yaw + Math.PI / 2, 9);
     if (e.kind === EK.fish && !this.dead(e)) { e.data += DT; if (e.data > 2.2) { e.data = 0; this.drop(p); this.vel(e, this.rng.range(-3, 3), 6, this.rng.range(-3, 3), true); this.hurt(p, 3, 0, 2, 0); } }
   }
+  /** A dead fish in your arms is as good as money to the slot machine. */
+  private intoSlots(p: Player, e: Ent): boolean { return e.kind === EK.fish && this.dead(e) && aimed(this.level, p.mv, p.yaw, p.pitch, [])?.spot?.id === 'slots' && this.onFeed(e, p); }
   /** Beside the grill, letting go of a fish lays it on the grill. */
   private ontoGrill(p: Player, e: Ent): boolean {
     const g = this.level.structs.find(o => o.t === 'grill'); if (!g || !atGrill(this.level, p.mv) || e.mass > 26 || !(e.kind === EK.fish && this.dead(e) || e.kind === EK.prop && e.sub === PROP.steak)) return false;
@@ -210,7 +212,7 @@ export class World {
     if (M.wet) { this.afloat(p, down, i.buttons); this.move(p, i, wasAir, vy, wasSwim); if (!M.wet) p.cd = Math.max(p.cd, .25); /* first it has to be drawn */ return; }
     const slot = i.slot === 0 || (i.slot <= WEAPONS.length && this.owned[i.slot - 1]) ? i.slot : p.slot; if (slot !== p.slot && !p.carry) { p.slot = slot; p.charge = 0; p.cd = Math.max(p.cd, .16); stopReload(p); if (p.fishing.st !== FS.fight) resetFishing(p); }
     if (down & BT.emote) { p.emote = 1.4; this.fx(FX.wave, M.x, M.y + 1.6, M.z, p.id); }
-    if (p.carry) { this.carryTick(p); const e = this.find(p.carry); if (e) { if (e.kind === EK.prop && e.sub === PROP.steak && down & BT.use) { this.fx(FX.eat, M.x, M.y + 1.2, M.z, p.id); this.remove(e); p.hp = 100; p.buff = 90; p.cd = .4; this.onCook(p.id); } else { if (i.buttons & BT.use) p.charge = Math.min(1, p.charge + DT / .7); if (up & BT.use && p.charge > 0) { this.toss(p, p.charge); p.charge = 0; p.cd = .3; } else if (down & BT.grab && !this.ontoGrill(p, e)) this.drop(p); } } }
+    if (p.carry) { this.carryTick(p); const e = this.find(p.carry); if (e) { if (e.kind === EK.prop && e.sub === PROP.steak && down & BT.use) { this.fx(FX.eat, M.x, M.y + 1.2, M.z, p.id); this.remove(e); p.hp = 100; p.buff = 90; p.cd = .4; this.onCook(p.id); } else { if (i.buttons & BT.use) p.charge = Math.min(1, p.charge + DT / .7); if (up & BT.use && p.charge > 0) { this.toss(p, p.charge); p.charge = 0; p.cd = .3; } else if (down & BT.grab && !this.ontoGrill(p, e) && !this.intoSlots(p, e)) this.drop(p); } } }
     else {
       if (down & BT.grab) this.interact(p); else if (i.buttons & BT.grab) this.helpUp(p);
       if (p.slot === 0) fishingTick(this, p, (i.buttons & BT.use) !== 0, (down & BT.use) !== 0, (up & BT.use) !== 0); else { if (p.fishing.st) resetFishing(p); weaponTick(this, p, i.buttons, down, up); }

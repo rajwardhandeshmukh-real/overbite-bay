@@ -4,6 +4,7 @@ import { clamp, lerp, smooth } from '../../shared/math.ts';
 import { towards } from './motion.ts';
 import { FO, HIP, J, NECK, personGeo, REST, RIBS, SH, SN, spot, TH, UP, type Pose, type Wear } from './body.ts';
 import { gear, PARTS } from './gear.ts';
+import { GRASP, LETGO } from './slot.ts';
 import { base as steel, hard, type Hard } from './steel.ts';
 import { lighter } from './geo.ts';
 import { mesh, surf, type Mat } from './mat.ts';
@@ -11,7 +12,7 @@ export { lookWear, npcWear, type Wear } from './body.ts';
 
 // ------------------------------------------------------------------ posing
 const TURN = new THREE.Matrix4();
-export interface Mood { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; ground: boolean; swim: boolean; /** Nothing in the hands: they are swimming, or were a moment ago. */ wet?: boolean; down: boolean; item: number; rod: number; aim: boolean; charge: number; fs: number; tension: number; /** Where the hook is, in the world. */ hook?: { x: number; y: number; z: number } | null; /** Turning the reel. */ use?: boolean; carry: number; reload: boolean; emote: boolean; talk: number; shocked: boolean; away: boolean; /** Seconds of fright left, and what caused it: 0 swung at, 1 shot at, 2 something thrown, 3 a blast, 4 a live fish. */ scare: number; why: number }
+export interface Mood { x: number; y: number; z: number; yaw: number; pitch: number; vx: number; vz: number; ground: boolean; swim: boolean; /** Nothing in the hands: they are swimming, or were a moment ago. */ wet?: boolean; down: boolean; item: number; rod: number; aim: boolean; charge: number; fs: number; tension: number; /** Where the hook is, in the world. */ hook?: { x: number; y: number; z: number } | null; /** The ball on the lever of the slot machine, in the world, while this one has hold of it. */ lever?: { x: number; y: number; z: number } | null; /** Turning the reel. */ use?: boolean; carry: number; reload: boolean; emote: boolean; talk: number; shocked: boolean; away: boolean; /** Seconds of fright left, and what caused it: 0 swung at, 1 shot at, 2 something thrown, 3 a blast, 4 a live fish. */ scare: number; why: number }
 export const calm = (): Mood => ({ x: 0, y: 0, z: 0, yaw: 0, pitch: 0, vx: 0, vz: 0, ground: true, swim: false, down: false, item: -1, rod: 0, aim: false, charge: 0, fs: 0, tension: 0, carry: 0, reload: false, emote: false, talk: 0, shocked: false, away: false, scare: 0, why: 0 });
 const ONE = new THREE.Vector3(1, 1, 1), DN = new THREE.Vector3(0, -1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3(), Pv = new THREE.Vector3(), Qa = new THREE.Quaternion(), Eu = new THREE.Euler(), Mx = new THREE.Matrix4();
 /** Bend a two-part limb so its end reaches `to`. The middle joint leans towards `pole`. */
@@ -30,7 +31,8 @@ export class Person {
     const lo = lighter(() => personGeo(w).build()), geo = own ? lo : personGeo(w).build(); for (const g of [geo, lo]) g.computeBoundingSphere(); this.own = own; // your own body only throws a shadow
     this.mat = own ? surf() : personMat(); if (own) { this.mat.colorWrite = false; this.mat.depthWrite = false; } this.mesh = new THREE.SkinnedMesh(geo, this.mat); this.mesh.userData = { hi: geo, lo }; for (let i = 0; i < REST.length; i++) { const b = new THREE.Bone(); b.position.set(...REST[i]!); this.j.push(b); this.mesh.add(b); } this.mesh.updateMatrixWorld(true); this.mesh.bind(new THREE.Skeleton(this.j)); this.mesh.castShadow = true; this.mesh.receiveShadow = !own; this.mesh.frustumCulled = false; this.root.add(this.mesh); this.mesh.add(this.hold);
   }
-  /** 0 shot, 1 swing, 2 home run, 3 throw or cast, 4 hurt. */
+  /** Where the left hand has got to, in the world. */ palm(o: THREE.Vector3) { return o.copy(this.lh).applyMatrix4(this.mesh.matrixWorld); } private lh = new THREE.Vector3();
+  /** 0 shot, 1 swing, 2 home run, 3 throw or cast, 4 hurt, 5 pull a lever. */
   do(k: number) { this.act = 0; this.actK = k; }
   private setItem(i: number, rod: number) { if (this.item === i && (i || this.rodI === rod)) return; this.item = i; this.rodI = rod; this.hold.clear(); this.body = null; this.rodM?.dispose(); this.rodM = null; if (i < 0) return; const g = gear(i, rod); let m: Hard = steel(); if (i === 0) { m = this.rodM = hard({ bend: true }); m.u.uBend.value.z = g.len; } this.body = mesh(g.hi, m); this.body.userData = { hi: g.hi, lo: g.lo }; this.hold.add(this.body); if (this.own) this.hold.visible = false; }
   update(dt: number, far = 0) {
@@ -54,7 +56,8 @@ export class Person {
       this.hold.position.set(0, SH.y + .03 - RIBS, 0).applyMatrix4(tor); Qa.setFromEuler(Eu.set(clamp(pit, -1.3, 1.3), 0, 0)); A.set(px, py, pz).applyQuaternion(Qa); this.hold.position.add(A.applyQuaternion(Qa.setFromAxisAngle(B.set(0, 1, 0), 0))); this.hold.quaternion.setFromEuler(Eu.set(clamp(pit, -1.3, 1.3) + rx, ry, it === 1 && e >= .5 ? Math.sin(ph) * .1 * run : 0, 'XYZ')); this.hold.updateMatrix(); hr.copy(this.hold.position); if (G.left && !(it === 2 && !s.aim)) { hl.set(...G.left).applyMatrix4(this.hold.matrix); if (s.reload) hl.y -= Math.abs(Math.sin(t * 7)) * .15; if (it === 0 && s.fs === 5) { const a = t * 13; hl.x -= .05; hl.y += Math.sin(a) * .05; hl.z += Math.cos(a) * .05; } }
       if (this.rodM) { const b = s.fs === 5 ? .3 + s.tension * .85 : s.fs === 4 ? .35 + Math.sin(t * 30) * .15 : s.fs === 1 ? -s.charge * .5 : 0, u = this.rodM.u.uBend.value; let bx = b, by = 0; if (s.fs === 5 && s.hook) { this.hold.updateWorldMatrix(true, false); const q = towards(A.set(s.hook.x, s.hook.y, s.hook.z).applyMatrix4(TURN.copy(this.hold.matrixWorld).invert()), G.len, b); bx = Math.max(.12, q[0]); by = q[1] + Math.sin(t * 5) * .06; } u.x = lerp(u.x, bx, k14); u.y = lerp(u.y, by, k14); if (s.fs === 5 && s.use) { this.crank += dt * 15; const p = gear(0, this.rodI).pivot.handle!; this.rodM.u.uPart.value[PARTS.handle]!.makeTranslation(p[0], p[1], p[2]).multiply(TURN.makeRotationX(this.crank)).multiply(TURN.makeTranslation(-p[0], -p[1], -p[2])); } bendTip(G.len, u.x, u.y, this.tip); this.tip.applyMatrix4(this.hold.matrix); }
     }
-    limb(j[5]!, j[6]!, sL, hl, UP, FO, B.set(-.75, -.6, .5).normalize().clone()); limb(j[7]!, j[8]!, sR, hr, UP, FO, B.set(.75, -.6, .5).normalize().clone());
+    if (s.lever && this.actK === 5) { const k = smooth(clamp(this.act / GRASP, 0, 1)) * (1 - smooth(clamp((this.act - LETGO) / .25, 0, 1))); if (k > 0) { R.updateMatrixWorld(); hl.lerp(this.mesh.worldToLocal(B.set(s.lever.x, s.lever.y, s.lever.z)), k); } }
+    limb(j[5]!, j[6]!, sL, hl, UP, FO, B.set(-.75, -.6, .5).normalize().clone()); this.lh.copy(j[6]!.position).addScaledVector(D, FO); limb(j[7]!, j[8]!, sR, hr, UP, FO, B.set(.75, -.6, .5).normalize().clone());
     const M = this.mesh; M.position.set(0, 0, 0); M.rotation.set(0, 0, 0); if (sw > .01) { M.rotation.x = -sw * clamp(.35 + sp * .16, 0, 1.15); M.position.y = sw * .25; M.position.z = sw * .35; } if (dk > .01) { M.rotation.x = dk * 1.52; M.position.y = dk * .2; M.position.z = -dk * .88; if (dk > .8) { M.rotation.z = Math.sin(t * 2.1) * .08; } } if (s.shocked) M.position.x += (Math.random() - .5) * .05;
   }
   /** Something just happened to frighten them. */

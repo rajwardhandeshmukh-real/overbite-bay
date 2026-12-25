@@ -1,7 +1,7 @@
 // Draws whatever the game says is true right now: people, fish, things, giants, lines, warnings and your own two hands.
 import * as THREE from 'three';
 import { AI, EF, EK, FS, NPCS, PCOLORS, PF, PROJ, PROP, SPECIES } from '../../shared/content.ts';
-import { clamp, lerp, wrapAngle, yawTo, type V3 } from '../../shared/math.ts';
+import { clamp, lerp, smoothstep, wrapAngle, yawTo, type V3 } from '../../shared/math.ts';
 import { EYE, floorAt, P_HEIGHT } from '../../shared/move.ts';
 import { bodyH, groundAt, type Level, underfoot } from '../../shared/terrain.ts';
 import { BA } from '../../sim/bosses.ts';
@@ -20,7 +20,7 @@ import { CARRIED, closeUp, eight, Head, JOLT, palms, Spring } from './motion.ts'
 import { Steps, type Tread } from '../steps.ts';
 import { going, type BeatName, ReloadClock } from '../../shared/reload.ts';
 import { slackOf, Strand, whistle } from './line.ts'; import { partGeo, Spent, type Knock } from './spent.ts';
-import { hard, type Hard } from './steel.ts';
+import { felt } from './slot.ts'; import { hard, type Hard } from './steel.ts';
 import { base, goldMat, mesh } from './mat.ts';
 import { lookWear, npcWear, Person } from './people.ts';
 import { propGeo } from './props.ts';
@@ -98,7 +98,7 @@ export class WorldView {
   private others(c: GameClient, V: View, dt: number, me?: PSnap) {
     const meta = c.meta!, seen = new Set<number>(); for (const s of V.players) {
       if (s.id === c.id || s.flags & PF.away) continue; const inf = meta.players.find(p => p.id === s.id); if (!inf) continue; seen.add(s.id); const key = `${inf.skin}.${inf.shirt}.${inf.tie}.${inf.hat}`; let o = this.people.get(s.id); if (o && o.key !== key) { this.drop(s.id, o); o = undefined; } if (!o) { const tag = document.createElement('div'), name = document.createElement('b'), bar = document.createElement('i'), wrap = document.createElement('span'); tag.className = 'tag'; tag.style.setProperty('--c', PCOLORS[s.id]!); wrap.append(bar); tag.append(name, wrap); this.tags.append(tag); const p = new Person(lookWear(inf, s.id)); this.root.add(p.root); o = { p, key, tag, name, bar, x: s.x, z: s.z }; this.people.set(s.id, o); }
-      const p = o.p, d = Math.hypot(s.x - this.eye.x, s.z - this.eye.z), k = dt > 0 ? Math.min(1, dt * 12) : 0; p.st.vx = lerp(p.st.vx, dt > 0 ? (s.x - o.x) / dt : 0, k); p.st.vz = lerp(p.st.vz, dt > 0 ? (s.z - o.z) / dt : 0, k); if (Math.hypot(p.st.vx, p.st.vz) > 30) p.st.vx = p.st.vz = 0; o.x = s.x; o.z = s.z; Object.assign(p.st, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, ground: (s.flags & PF.ground) !== 0, swim: (s.flags & PF.swim) !== 0, wet: (s.flags & PF.wet) !== 0, down: (s.flags & PF.fallen) !== 0, item: s.item, rod: inf.rod, aim: (s.flags & PF.aiming) !== 0, charge: s.charge, fs: s.fs, tension: s.tension, hook: s.fs === FS.fight ? { x: s.hx, y: s.hy, z: s.hz } : null, carry: s.held ? 1 : 0, use: (s.flags & PF.using) !== 0, reload: (s.flags & PF.reload) !== 0, emote: (s.flags & PF.emote) !== 0, shocked: (s.flags & PF.shocked) !== 0 }); p.root.visible = this.inView(s.x, s.y + 1, s.z, 3); p.update(dt, d); p.mesh.castShadow = d < 34; if (d < 12) this.st.push(s.x, s.y, s.z, .85); if (s.flags & PF.burning && Math.random() < dt * 24) this.flame(s.x + rand(.25), s.y + Math.random() * 1.2, s.z + rand(.25), .4);
+      const p = o.p, d = Math.hypot(s.x - this.eye.x, s.z - this.eye.z), k = dt > 0 ? Math.min(1, dt * 12) : 0; p.st.vx = lerp(p.st.vx, dt > 0 ? (s.x - o.x) / dt : 0, k); p.st.vz = lerp(p.st.vz, dt > 0 ? (s.z - o.z) / dt : 0, k); if (Math.hypot(p.st.vx, p.st.vz) > 30) p.st.vx = p.st.vz = 0; o.x = s.x; o.z = s.z; Object.assign(p.st, { x: s.x, y: s.y, z: s.z, yaw: s.yaw, pitch: s.pitch, ground: (s.flags & PF.ground) !== 0, swim: (s.flags & PF.swim) !== 0, wet: (s.flags & PF.wet) !== 0, down: (s.flags & PF.fallen) !== 0, item: s.item, rod: inf.rod, aim: (s.flags & PF.aiming) !== 0, charge: s.charge, fs: s.fs, tension: s.tension, hook: s.fs === FS.fight ? { x: s.hx, y: s.hy, z: s.hz } : null, lever: this.puller === s.id && this.molar && this.molar.act.since < 1 ? this.molar.ball(o.p.st.lever as THREE.Vector3 ?? new THREE.Vector3()) : null, carry: s.held ? 1 : 0, use: (s.flags & PF.using) !== 0, reload: (s.flags & PF.reload) !== 0, emote: (s.flags & PF.emote) !== 0, shocked: (s.flags & PF.shocked) !== 0 }); p.root.visible = this.inView(s.x, s.y + 1, s.z, 3); p.update(dt, d); p.mesh.castShadow = d < 34; if (d < 12) this.st.push(s.x, s.y, s.z, .85); if (s.flags & PF.burning && Math.random() < dt * 24) this.flame(s.x + rand(.25), s.y + Math.random() * 1.2, s.z + rand(.25), .4);
       if (this.pin(o.tag, s.x, s.y + (s.flags & PF.fallen ? 1 : P_HEIGHT + .42), s.z, d, d < 60)) { const nm = s.flags & PF.fallen ? `Help ${inf.name}!` : inf.name; if (o.name.textContent !== nm) o.name.textContent = nm; o.tag.classList.toggle('sos', (s.flags & PF.fallen) !== 0); o.bar.style.width = `${Math.round((s.flags & PF.fallen ? s.prog : s.hp) * 100)}%`; }
     } for (const [i, o] of this.people) if (!seen.has(i)) this.drop(i, o);
   }
@@ -180,14 +180,15 @@ export class WorldView {
   // ------------------------------------------------------------ scale, bell, slot machine, boat, dentures
   /** This cast leaves gold in the air. Ask the crab. */
   private loading = new ReloadClock();
+  /** Who pulled the lever last, and whether that was you. */ puller = -1; pulled = false;
   gild = false; /** Seconds since the last picture, even while a blow holds everything else still: the slot machine keeps time with its sounds. */ real = 0;
   /** Everything but the machine goes dark while the last reel turns, for whoever is near enough to care. */
   private dimTo(M: { gloom: number; at(x: number, y: number, z: number): { x: number; y: number; z: number } }, d: number) {
-    const s = this.st.post.out.uniforms.spot!.value as THREE.Vector4, k = M.gloom * Math.min(1, Math.max(0, (9 - d) / 4)); if (k < .004) { s.w = 0; return; } const a = M.at(0, 1.45, .3), b = M.at(0, 2.6, .3), c = this.st.cam; v.set(a.x, a.y, a.z).project(c); const x = v.x, y = v.y, ahead = v.z < 1; w.set(b.x, b.y, b.z).project(c); if (!ahead) { s.set(-9, -9, .1, k); return; } s.set(x * .5 + .5, y * .5 + .5, Math.max(.2, Math.abs(w.y - y) * .5 * .95), k);
+    const s = this.st.post.out.uniforms.spot!.value as THREE.Vector4; if (M.gloom < .004 || d > 9) { s.w = 0; return; } const a = M.at(0, 1.45, .3), b = M.at(0, 2.6, .3), c = this.st.cam; v.set(a.x, a.y, a.z).project(c); const x = v.x, y = v.y, ahead = v.z < 1, k = M.gloom * felt(this.pulled, d, ahead ? smoothstep(1.35, .95, Math.abs(x)) * smoothstep(1.5, 1.1, Math.abs(y)) : 0).dim; if (k < .004) { s.w = 0; return; } w.set(b.x, b.y, b.z).project(c); if (!ahead) { s.set(-9, -9, .1, k); return; } s.set(x * .5 + .5, y * .5 + .5, Math.max(.2, Math.abs(w.y - y) * .5 * .95), k);
   }
   private toSlots() { const q = this.molar!.root.position; return Math.hypot(q.x - this.eye.x, q.z - this.eye.z); }
   /** The slot machine goes first: the camera flinches when a reel stops, and the hand holds on to its lever. */
-  private slots() { const M = this.molar; if (!M) return; const d = this.toSlots(); for (const i of M.update(this.real, d)) if (d < 5) { this.jolt = [.0030, .0038, .0056][i]!; this.shake(.05 + i * .03); } this.tight = M.act.tight * clamp((6 - d) / 2, 0, 1); if (d < 14) for (const k of M.ticks) this.onTick(k.v, (k.reel - 1) * .16, Math.max(0, d - 1.4)); }
+  private slots() { const M = this.molar; if (!M) return; const d = this.toSlots(); for (const i of M.update(this.real, d)) if (felt(this.pulled, d, 0).knock) { this.jolt = [.0030, .0038, .0056][i]!; this.shake(.05 + i * .03); } this.tight = M.act.tight * felt(this.pulled, d, 0).lean; if (d < 14) for (const k of M.ticks) this.onTick(k.v, (k.reel - 1) * .16, Math.max(0, d - 1.4)); }
   get molar() { return this.st.live?.molar ?? null; }
   private places(dt: number, L: Level, c: GameClient) {
     const V = this.st.live; if (!V) return; const h = Math.min(dt, .033); this.nw = Math.max(0, this.nw - dt * .9); this.nv += ((this.nw > 0 ? 1.9 : 0) - this.needle) * 80 * h - this.nv * 6 * h; this.needle += this.nv * h; V.needle.rotation.z = -this.needle; this.bellT += dt; if (V.bell) V.bell.rotation.x = Math.sin(this.bellT * 7) * .75 * Math.exp(-this.bellT * .7);

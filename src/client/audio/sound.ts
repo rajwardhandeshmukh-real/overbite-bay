@@ -24,7 +24,7 @@ const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x, rn
 
 interface Loaded { calm: AudioBuffer; heat: AudioBuffer | null; asked: boolean; used: number }
 interface Deck { tune: Tune; t0: number; gain: GainNode; hot: GainNode; calm: AudioBufferSourceNode; heat: AudioBufferSourceNode | null; gone: number }
-interface Voice { src: AudioBufferSourceNode; gain: GainNode; level: number; end: number }
+interface Voice { n: string; src: AudioBufferSourceNode; gain: GainNode; level: number; end: number }
 interface Held { src: AudioBufferSourceNode; gain: GainNode; vol: number; rate: number; dead: number }
 /** One layer of an effect. g: loudness, r: speed, far: how far it carries, all: never quieter than this, t: delay, duck: how far the music steps back, hold: for how long. */
 interface Lay { n: string; /** Keep the pitch exactly as written. */ exact?: boolean; g?: number; r?: number; far?: number; all?: number; t?: number; duck?: number; hold?: number }
@@ -154,11 +154,11 @@ export class Sound {
     if (cut < 15000) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cut; f.Q.value = .4; out.connect(f); out = f; used.push(f); }
     if (band) { const f = c.createBiquadFilter(); f.type = 'peaking'; f.frequency.value = band; f.Q.value = .9; f.gain.value = 5; out.connect(f); out = f; used.push(f); }
     if (Math.abs(pan) > .02) { const p = c.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); out.connect(p); out = p; used.push(p); }
-    out.connect(this.dry); if (wet > 0 && this.room?.buffer) out.connect(this.sends[wet - 1]!); src.start(t); const v: Voice = { src, gain, level, end: t + dur }; this.voices.push(v); src.onended = () => { for (const n of used) n.disconnect(); const k = this.voices.indexOf(v); if (k >= 0) this.voices.splice(k, 1); }; return v;
+    out.connect(this.dry); if (wet > 0 && this.room?.buffer) out.connect(this.sends[wet - 1]!); src.start(t); const v: Voice = { n: name, src, gain, level, end: t + dur }; this.voices.push(v); src.onended = () => { for (const n of used) n.disconnect(); const k = this.voices.indexOf(v); if (k >= 0) this.voices.splice(k, 1); }; return v;
   }
   /** Something happened in the world. The meaning of a and b depends on the code; see layers(). */
   fx(code: number, x: number, y: number, z: number, a: number, b: number, me: number, c = 0) {
-    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log);
+    if (!this.ctx) return; const now = performance.now(), log = (this.recent.get(code) ?? []).filter(t => now - t < SAME_MS); if (log.length >= SAME) return; const own = OWNED.has(code) ? a === me : code === FX.hit || code === FX.style || code === FX.tricks ? b === me : false, lays = this.layers(code, a, b, own, c); if (!lays.length) return; log.push(now); this.recent.set(code, log); if (code === FX.spin) this.still(/^(win\.|hopper)/); /* a new pull: the band packs up */
     const dx = x - this.ear.x, dy = y - this.ear.y, dz = z - this.ear.z, d = Math.hypot(dx, dy, dz), sn = Math.sin(this.ear.yaw), cs = Math.cos(this.ear.yaw), side = (dx * cs - dz * sn) / Math.max(1.5, d), ahead = (-dx * sn - dz * cs) / Math.max(1.5, d);
     for (const l of lays) { const near = 1 / (1 + d / (7 * (l.far ?? 1))), g = (l.g ?? 1) * (own ? Math.max(1, near) : Math.max(l.all ?? 0, near * .92)); this.shot(l.n, g, (l.r ?? 1) * (l.exact ? 1 : rnd(.965, 1.035)), own ? 0 : side * .85, own ? 20000 : 21000 / (1 + d / (22 * (l.far ?? 1))) * (ahead < 0 ? .8 : 1), own ? 1 : d < 14 ? 1 : d < 45 ? 2 : 3, l.t ?? 0); if (l.duck && (own || near > .16 || l.all)) this.lean(l.duck, l.hold ?? .35); }
   }
@@ -264,6 +264,8 @@ export class Sound {
     if (Math.abs(p - l.rate) > .004) { l.rate = p; l.src.playbackRate.cancelScheduledValues(0); l.src.playbackRate.setTargetAtTime(p, t, .05); }
   }
   /** Lets go of every held sound. Music carries on. */
+  /** Fades out what is sounding and calls off what was planned, for the clips with such names. */
+  still(which: RegExp, sec = .2) { const c = this.ctx; if (!c) return; const t = c.currentTime; for (const v of this.voices.filter(o => which.test(o.n))) { v.gain.gain.cancelScheduledValues(0); v.gain.gain.setTargetAtTime(0, t, sec / 4); v.src.stop(t + sec); this.voices.splice(this.voices.indexOf(v), 1); } }
   quiet() { for (const n of [...this.held.keys()]) this.loop(n as LoopName, 0); this.reelAt = 0; }
 
   // ------------------------------------------------------------------ people
