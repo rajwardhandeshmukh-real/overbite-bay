@@ -8,6 +8,8 @@ export const MOODS: Mood[] = [
   { zen: '#39424c', mid: '#7d7470', hor: '#b89f7d', glow: '#b98550', sun: [.74, .24, .5], sunC: '#e8c69c', sunI: 2.7, amb: 1.25, env: 1.3, fog: '#85786a', near: 9, far: 130, shallow: '#5b7a6b', deep: '#15292f', cloud: '#a89684', under: '#4d4650', cover: .62, night: 0, wind: .5, exp: 1.06, sat: .8, lift: [.01, .012, .016], gain: [1.01, 1, .94], caus: .2, bloom: .58, vig: .44, mist: .006, shine: .75 },
   { zen: '#080a14', mid: '#1b1a28', hor: '#5e3630', glow: '#a0522f', sun: [-.42, .62, .48], sunC: '#b3bfd8', sunI: 3.3, amb: 1.7, env: 1.5, fog: '#2b2227', near: 14, far: 170, shallow: '#2e4c5c', deep: '#0a131f', cloud: '#383443', under: '#6b3527', cover: .56, night: 1, wind: 1.2, exp: 1.25, sat: .84, lift: [.006, .007, .012], gain: [1.02, 1, 1], caus: .1, bloom: .74, vig: .42, mist: .007, shine: .12 },
 ];
+/** Under the awning where you have lunch: the first island on an overcast noon, exposed for things on a table. */
+export const NOON: Mood = { ...MOODS[0]!, exp: 1.14, sat: .92, vig: .44, bloom: .34, lift: [.004, .006, .008], gain: [1.01, 1, .97] };
 export const SKY_GLSL = `uniform vec3 sZen,sMid,sHor,sGlow,sCloud,sUnder,sSun,sSunC; uniform float sCover,sNight; 
 float h31(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 vec3 skyBase(vec3 d){ float y=max(d.y,0.); vec3 c=mix(sHor,sMid,smoothstep(0.,.28,y)); c=mix(c,sZen,smoothstep(.16,.85,y)); float s=max(dot(d,sSun),0.); c+=sGlow*(pow(s,6.)*.22+pow(s,60.)*.35)*(1.-sNight*.7)*(1.-y*.4); return c; }

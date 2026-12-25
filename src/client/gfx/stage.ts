@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { TICK } from '../../shared/content.ts';
 import { groundAt, waveAmp, waveAt, type Level, mooring } from '../../shared/terrain.ts';
 import { Budget } from './budget.ts';
+import { Cooler } from './cooler.ts';
 import { base, goldMat, GLOWS, loadTiles, U } from './mat.ts';
 import { heightTex, litter, makeGrass, makeGround, makeLava, maskTex, plant } from './land.ts';
 import { Post } from './post.ts';
 import { SOFT } from './steel.ts';
 import { makeStructs, type Live } from './props.ts';
 import { makeSea, seaU } from './sea.ts';
-import { makeSky, MOODS, setMood, skyU, type Mood } from './sky.ts';
+import { makeSky, MOODS, NOON, setMood, skyU, type Mood } from './sky.ts';
 export type Quality = 0 | 1 | 2;
 export interface Glow { x: number; y: number; z: number; r: number; c: [number, number, number]; life: number; max: number }
 /** Per quality: shadow map size, shadow reach in metres, frames between shadow updates, antialiasing, near and far grass, sea detail, smallest pixel ratio. */
@@ -22,7 +23,7 @@ export class Stage {
   constructor(canvas: HTMLCanvasElement) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.toneMapping = THREE.NoToneMapping; r.outputColorSpace = THREE.LinearSRGBColorSpace; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.shadowMap.autoUpdate = false; r.info.autoReset = false; loadTiles(512); this.post = new Post(r); this.pm = new THREE.PMREMGenerator(r); this.sky = makeSky(); this.sun.castShadow = true; this.sun.shadow.bias = -.0004; this.sun.shadow.normalBias = .05; this.sun.shadow.radius = 2.3; this.scene.fog = new THREE.Fog('#fff', 40, 300); this.scene.add(this.sky, this.sun, this.sun.target, this.hemi, this.world, this.cam);
     // After a driver hiccup or a sleep the graphics chip can forget everything. Paint it all again.
-    canvas.addEventListener('webglcontextrestored', () => { loadTiles(512); this.pm = new THREE.PMREMGenerator(r); const L = this.level; this.key = ''; if (L) this.setLevel(L); this.dirty = true; });
+    canvas.addEventListener('webglcontextrestored', () => { loadTiles(512); this.pm = new THREE.PMREMGenerator(r); const L = this.level; this.key = ''; if (L) this.setLevel(L); if (this.lunch) this.lunch.scene.environment = this.overcast(); this.dirty = true; });
   }
   get isle() { return this.level?.isle ?? 0; }
   /** Build an island, throwing the last one away. */
@@ -46,7 +47,7 @@ export class Stage {
   setQuality(q: Quality, scale: number) {
     if (q === this.quality && scale === this.scale && !this.dirty && this.w) return; const swap = q !== this.quality; this.quality = q; this.scale = scale; const o = Q[q], S = this.sun.shadow; SOFT.value = o.aa ? 1 : 0; S.mapSize.set(o.sm, o.sm); S.map?.dispose(); S.map = null; this.dirty = true; const c = S.camera; c.left = c.bottom = -o.reach; c.right = c.top = o.reach; c.near = 1; c.far = 170; c.updateProjectionMatrix(); U.uDetail.value = q ? 1 : .5; if (swap && this.level) this.carpet(); this.w = 0; this.resize();
   }
-  resize() { const o = Q[this.quality], pr = Math.min(devicePixelRatio || 1, o.px, 1.5) * this.scale, w = Math.max(320, Math.round(innerWidth * pr)), h = Math.max(200, Math.round(innerHeight * pr)); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.post.size(w, h, o.aa, o.ao); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }
+  resize() { const o = Q[this.quality], pr = Math.min(devicePixelRatio || 1, o.px, 1.5) * this.scale, w = Math.max(320, Math.round(innerWidth * pr)), h = Math.max(200, Math.round(innerHeight * pr)); if (w === this.w && h === this.h) return; this.w = w; this.h = h; this.r.setPixelRatio(1); this.r.setSize(w, h, false); this.post.size(w, h, o.aa, o.ao, this.quality > 0); this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }
   // ---- little touches other parts ask for
   ripple(x: number, z: number, a = 1) { this.ripI = (this.ripI + 1) % 10; seaU.uRip.value[this.ripI]!.set(x, z, this.time, a); }
   glow(x: number, y: number, z: number, r: number, c: [number, number, number], life: number) { if (this.glows.length > 24) this.glows.shift(); this.glows.push({ x, y, z, r, c, life, max: life }); }
@@ -60,6 +61,21 @@ export class Stage {
     this.under = e.y < this.seaAt(e.x, e.z) - .02 && groundAt(L, e.x, e.z) < 0 ? 1 : 0; const f = this.scene.fog as THREE.Fog; if (this.under) { f.color.set(M.deep).lerp(seaU.cShal.value, .35); f.near = .5; f.far = 24; U.uMist.value = 0; U.uHaze.value.setRGB(0, 0, 0); } else { f.color.set(M.fog); f.near = M.near; f.far = M.far; U.uMist.value = M.mist; U.uHaze.value.set(M.glow).multiplyScalar(M.shine); } seaU.fogC.value.copy(f.color); seaU.fogN.value = f.near; seaU.fogF.value = f.far; this.post.out.uniforms.under!.value = this.under; this.flash = Math.max(0, this.flash - dt * 4); skyU.sFlash.value = this.flash;
     { const q = Q[this.quality]; if (this.dirty || this.frame % q.every === 0) { c.getWorldDirection(v); const l = Math.hypot(v.x, v.z) || 1, d = q.reach * .56, tx = e.x + v.x / l * d, tz = e.z + v.z / l * d, s = U.uSun.value, st = q.reach * 2 / q.sm; ax.crossVectors(up, s).normalize(); ay.crossVectors(s, ax); const p = v.set(tx, 1.5, tz), a = p.dot(ax), b = p.dot(ay); p.addScaledVector(ax, Math.round(a / st) * st - a).addScaledVector(ay, Math.round(b / st) * st - b); this.sun.target.position.copy(p); this.sun.position.copy(p).addScaledVector(s, 90); this.sun.target.updateMatrixWorld(); this.r.shadowMap.needsUpdate = true; this.dirty = false; } }
     this.budget.plan(this, dt, [0, 10, 16][this.quality]!, this.quality ? 1 : .6); this.lights(dt, held); this.r.info.reset(); this.info = this.post.render(this.scene, c, this.time); this.budget.done(); this.frame++;
+  }
+  private lunch: Cooler | null = null;
+  /** The place where you have lunch, built the first time somebody stops for it. It has its own sky, which is always the overcast one. */
+  cooler(): Cooler { return this.lunch ??= new Cooler(this.overcast()); }
+  private overcast(): THREE.Texture { const es = new THREE.Scene(), sky = makeSky(); setMood(MOODS[0]!); es.add(sky); this.lunchEnv?.dispose(); this.lunchEnv = this.pm.fromScene(es, 0, .1, 100); setMood(this.mood); sky.geometry.dispose(); (sky.material as THREE.Material).dispose(); return this.lunchEnv.texture; }
+  private lunchEnv: THREE.WebGLRenderTarget | null = null;
+  /** Get the graphics chip ready for it while something else is on the screen, so that stopping for lunch does not make the picture stick. */
+  async warm() { const c = this.cooler(), was = this.r.getRenderTarget(); c.inside.visible = true; this.r.setRenderTarget(this.post.main); const done = this.r.compileAsync(c.scene, c.cam); this.r.setRenderTarget(was); await done; this.warmed = 1; }
+  /** 1 when lunch is ready to be drawn once out of sight, 2 when that is done. */ warmed = 0;
+  /** Call right before drawing the island: the picture of lunch that this makes is painted over before anybody sees it. */
+  rehearse() { if (this.warmed !== 1 || !this.level) return; this.warmed = 2; this.table(); }
+  /** Draw lunch instead of the island. Everything it borrows is given back at once. */
+  table() {
+    const c = this.lunch!, p = this.post, u = p.out.uniforms, was = { under: u.under!.value, wet: u.wet!.value, sheet: u.sheet!.value, split: u.split!.value, gray: u.gray!.value }, rim = U.uRim.value.clone(); p.mood(NOON); U.uRim.value.set(.3, .36, .42); Object.assign(u.under!, { value: 0 }); for (const k of ['wet', 'sheet', 'split', 'gray']) u[k]!.value = 0; for (let i = 0; i < GLOWS; i++) { const l = c.lamps[i], g = U.uGlow.value[i]!; if (l) { g.set(l.p[0], l.p[1], l.p[2], l.r); U.uGlowC.value[i]!.set(l.c[0], l.c[1], l.c[2]); } else g.set(0, -99, 0, 1); }
+    this.r.shadowMap.needsUpdate = c.stirred; this.r.info.reset(); this.info = p.render(c.scene, c.cam, this.time, c.focus); this.r.shadowMap.needsUpdate = false; this.dirty = true; for (const [k, v] of Object.entries(was)) u[k]!.value = v; p.mood(this.mood); U.uRim.value.copy(rim); this.frame++;
   }
   private lights(dt: number, held: Glow[]) {
     const e = this.cam.position, t = this.time, l: { s: number; g: Glow; k: number }[] = [], add = (g: Glow, k: number) => { const s = (g.c[0] + g.c[1] + g.c[2]) * k * g.r / (4 + Math.hypot(g.x - e.x, g.y - e.y, g.z - e.z)); if (s > .02) l.push({ s, g, k }); }; for (const g of this.glows) g.life -= dt; this.glows = this.glows.filter(g => g.life > 0); for (const g of this.glows) add(g, Math.pow(g.life / g.max, 1.5)); for (const g of held) add(g, 1); (this.live?.lights ?? []).forEach((o, i) => { add(o as unknown as Glow, 1 - o.f * (.5 + .5 * Math.sin(t * 9 + i * 7) * Math.sin(t * 5.3 + i * 3))); }); l.sort((a, b) => b.s - a.s); for (let i = 0; i < GLOWS; i++) { const o = l[i], p = U.uGlow.value[i]!, c = U.uGlowC.value[i]!; if (o) { p.set(o.g.x, o.g.y, o.g.z, o.g.r); c.set(o.g.c[0] * o.k, o.g.c[1] * o.k, o.g.c[2] * o.k); } else p.set(0, -99, 0, 1); }

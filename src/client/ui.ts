@@ -15,11 +15,12 @@ import { Lunch, type LunchState } from './lunch.ts';
 import type { Controls } from './input.ts';
 import { ACTION_NAMES, ACTIONS, DEFAULT_KEYS, keyName, turnOk, type Settings } from './settings.ts';
 import type { Sound } from './audio/sound.ts';
+import type { Cooler } from './gfx/cooler.ts';
 import type { Thumbs } from './thumbs.ts';
 
 export interface Game {
   s: Settings; save: SaveData; thumbs: Thumbs; client: GameClient | null; awards: Awards; isHost: boolean; code: string; room: 'none' | 'opening' | 'open' | 'lost' | 'failed'; snd: Sound; ctl: Controls; fullscreen: boolean;
-  play(fresh: boolean): void; host(): void; openRoom(): void; join(code: string): void; cancelJoin(): void; leave(): void; quit(): void; resume(): void; say(m: ClientMsg): void; kick(id: number): void; lock(on: boolean): void; setLook(l: Look): void; settingsChanged(): void; setFullscreen(on: boolean): void; relearn(): void; lessonOn(): boolean; /** When this session began, on the page's clock. */ since: number; /** Somebody found the crumb. */ snack(): void; skipLesson(): void; keyed(t: string): Kid[];
+  play(fresh: boolean): void; host(): void; openRoom(): void; join(code: string): void; cancelJoin(): void; leave(): void; quit(): void; resume(): void; say(m: ClientMsg): void; kick(id: number): void; lock(on: boolean): void; setLook(l: Look): void; settingsChanged(): void; setFullscreen(on: boolean): void; relearn(): void; lessonOn(): boolean; /** When this session began, on the page's clock. */ since: number; /** Somebody found the crumb. */ snack(): void; cooler(): Cooler; skipLesson(): void; keyed(t: string): Kid[];
 }
 export const PROBLEMS: Record<NetProblem, [string, string]> = {
   offline: ['No answer from the meeting point', 'The game uses a small public server to introduce players to each other, and it did not answer. Check that this computer is online, then try again. You can play solo without the internet.'],
@@ -28,13 +29,13 @@ export const PROBLEMS: Record<NetProblem, [string, string]> = {
   turn: ['The relay did not work', 'The TURN relay in Settings did not get you connected. Check its address, name and password under Settings, Online.'],
   lost: ['The connection dropped', 'You were disconnected and could not get back in. If your friend is still hosting, join again with the same code. Your seat is kept.'],
 };
-/** Written in the save once the crumb has been found. */
+/** Written in the save once the golden anchovy has been found. */
 export const SNACK = 'snack';
 export type Screen = 'none' | 'title' | 'join' | 'joining' | 'message' | 'pause' | 'room' | 'shop' | 'boat' | 'fish' | 'look' | 'settings' | 'victory' | 'confirm' | 'awards' | 'guide';
 /** Screens that sit over a running game, where Back means carry on playing. */
 const OVER: Screen[] = ['pause', 'shop', 'boat', 'victory'];
 export class Menus {
-  g: Game; root: HTMLElement; screen: Screen = 'none'; private back: Screen[] = []; tab = 'play'; private msg: { title: string; body: string; again?: string } | null = null; joinStep = ''; private sure: { title: string; body: string; yes: string; act: () => void } | null = null; private rebinding: string | null = null; lastCode = ''; shopTab: 'weapon' | 'rod' | 'lure' = 'weapon'; pick = 0; fishPick = 0; page = 0; shopNpc = 1; private over: Element | null = null;
+  g: Game; root: HTMLElement; screen: Screen = 'none'; private back: Screen[] = []; tab = 'play'; private msg: { title: string; body: string; again?: string } | null = null; joinStep = ''; private sure: { title: string; body: string; yes: string; act: () => void; /** Another way out, next to the first. */ or?: { yes: string; act: () => void } } | null = null; private rebinding: string | null = null; lastCode = ''; shopTab: 'weapon' | 'rod' | 'lure' = 'weapon'; pick = 0; fishPick = 0; page = 0; shopNpc = 1; private over: Element | null = null;
   constructor(g: Game, root: HTMLElement) { this.g = g; this.root = root; root.addEventListener('pointerover', e => { const b = (e.target as HTMLElement).closest?.('button'); if (b && b !== this.over && !b.disabled && !b.closest('.lunch')) this.g.snd.ui('move'); this.over = b; }); root.addEventListener('pointermove', e => { if (e.movementX || e.movementY) root.classList.remove('nav'); }); }
   get open() { return this.screen !== 'none'; }
   /** Switch screens. `from` remembers where Back should go. */
@@ -79,8 +80,8 @@ export class Menus {
   }
   private joining() { return this.form('Joining ' + this.lastCode, [h('p', 'mid2', null, this.joinStep || 'One moment'), h('p', 'dim', null, 'This can take up to half a minute.')], [h('div', 'grow'), this.btn('Cancel', () => { this.g.cancelJoin(); this.show('join'); this.back = ['title']; })], 520); }
   private messageForm() { const m = this.msg!, g = this.g; return this.form(m.title, h('p', '', null, m.body), [this.btn('Settings', () => this.show('settings', true)), h('div', 'grow'), m.again ? this.btn('Try again', () => g.join(m.again!), 'main') : null, g.client ? this.btn('Carry on', () => g.resume(), 'main') : this.btn('Main menu', () => this.show('title'))], 600); }
-  private confirm() { const s = this.sure!; return this.form(s.title, h('p', '', null, s.body), [this.btn('Go back', () => this.goBack(), '', { quiet: true }), h('div', 'grow'), this.btn(s.yes, () => { this.back = []; s.act(); }, 'main')], 520); }
-  private ask(title: string, body: string, yes: string, act: () => void) { this.sure = { title, body, yes, act }; this.show('confirm', true); }
+  private confirm() { const s = this.sure!; return this.form(s.title, h('p', '', null, s.body), [this.btn('Go back', () => this.goBack(), '', { quiet: true }), h('div', 'grow'), s.or ? this.btn(s.or.yes, () => { this.back = []; s.or!.act(); }) : null, this.btn(s.yes, () => { this.back = []; s.act(); }, 'main')], 520); }
+  private ask(title: string, body: string, yes: string, act: () => void, or?: { yes: string; act: () => void }) { this.sure = { title, body, yes, act, or }; this.show('confirm', true); }
 
   // ---------------------------------------------------------------- shop
   private bars(l: [string, number, number?][]) { return h('dl', 'bars', null, l.map(([n, v, w]) => [h('dt', '', null, n), h('dd', '', null, h('i', 'next', { style: `width:${Math.min(1, w ?? 0) * 100}%` }), h('i', '', { style: `width:${Math.min(1, v) * 100}%` }))])); }
@@ -101,12 +102,16 @@ export class Menus {
   }
 
   // ---------------------------------------------------------------- pause, room
-  private lunch: Lunch | null = null;
+  private lunch: Lunch | null = null; private laid = false;
+  /** Lunch is on: the dock is what you see, also behind what you opened from it. Except behind the settings, where you want to see what they do to the island. */
+  get table() { return !!this.lunch && this.screen !== 'settings' && (this.screen === 'pause' || this.back.includes('pause')); }
+  /** Once a picture. Says whether to draw the dock. */
+  lay(dt: number): boolean { const on = this.table; if (on) this.lunch!.frame(dt, this.screen === 'pause'); return this.laid = on; }
   private lunchNow(): LunchState { const g = this.g, M = g.client?.meta, me = M?.players.find(p => p.id === g.client!.id); return { online: !!g.code || !g.isHost, code: g.code, host: g.isHost, lesson: g.lessonOn(), face: g.thumbs.look(g.save.look, 0), title: g.save.hints.includes(SNACK) ? 'yes' : '', since: g.since, caught: me?.caught ?? 0, kills: me?.kills ?? 0, best: me?.best ?? 0, downs: me?.downs ?? 0, earned: me?.earned ?? 0, coins: M?.coins ?? 0 }; }
   private pause() {
     const g = this.g, others = () => (g.client?.meta?.players.filter(p => p.on).length ?? 1) > 1, back = () => { this.back = []; g.resume(); }, to = (s: Screen) => () => this.show(s, true);
     this.lunch = new Lunch({ play: back, room: to('room'), guide: to('guide'), settings: to('settings'), fish: to('fish'), awards: to('awards'), look: to('look'), sound: (n, v, r) => g.snd.lunch(n, v, r), found: () => g.snack(), lesson: () => { if (g.lessonOn()) g.skipLesson(); else g.relearn(); back(); },
-      leave: () => { if (g.isHost && others()) this.ask('Close the room?', 'You are the host, so everyone goes home when you leave. The game is saved.', 'Close it', () => g.leave()); else g.leave(); }, quit: () => { if (g.isHost && others()) this.ask('Quit?', 'You are the host, so everyone goes home when you quit. The game is saved.', 'Quit', () => g.quit()); else g.quit(); } }, this.lunchNow()); return this.lunch.el;
+      quit: () => this.ask('Pack up?', g.isHost && others() ? 'You are the host, so everyone goes home when you leave. The game is saved.' : 'The game is saved.', 'Save and leave', () => g.leave(), { yes: 'Quit to desktop', act: () => g.quit() }) }, this.lunchNow(), g.cooler()); if (!this.laid) g.cooler().arrive(); return this.lunch.el;
   }
   private room() {
     const g = this.g, M = g.client?.meta; if (!M) return h('div'); const body: Kid[] = [];
