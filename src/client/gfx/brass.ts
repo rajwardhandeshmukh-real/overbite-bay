@@ -38,6 +38,7 @@ const R = (a: number) => (Math.random() - .5) * 2 * a;
 export class Brass {
   o: THREE.Mesh; all: Spot[] = []; onLand: (kind: CaseKind, k: number, surf: number, wet: number, x: number, y: number, z: number) => void = () => {};
   /** The colour of the plastic shells the shotgun of today is loaded with. */ shell: () => RGB = () => RED;
+  /** Where you look from. Nothing is thrown at that: a case as long as a finger, a hand's breadth from the eye, is as big as a boat. */ eye: V3 | null = null;
   private g = new THREE.BufferGeometry(); private A: { p: Float32Array; n: Float32Array; c: Float32Array; t: Float32Array; s: Float32Array }; private B: THREE.BufferAttribute[]; private shapes = new Map<CaseKind, Shape>(); private count = 0; private quiet = 0; private q = new THREE.Quaternion(); private ball = new THREE.Sphere(new THREE.Vector3(), 0);
   constructor() {
     const n = MAX * NV, A = this.A = { p: new Float32Array(n * 3), n: new Float32Array(n * 3), c: new Float32Array(n * 3), t: new Float32Array(n * 3), s: new Float32Array(n) }, ix = new Uint16Array(MAX * NI); let j = 0;
@@ -48,7 +49,7 @@ export class Brass {
   /** Out of the port at `p` of a gun that stands at `at`, `v` metres a second to its right, up, and back. Whoever holds it may be running. */
   toss(kind: CaseKind, p: { x: number; y: number; z: number }, at: THREE.Matrix4, v: readonly [number, number, number], runX: number, runZ: number) {
     const i = this.place(), c = this.all[i]!, e = at.elements, k = 1 + R(.16), a = v[0] * k + R(.22), b = v[1] * (1 + R(.2)) + R(.12), d = v[2] + R(.35), s = kind === 'brass9' ? 1 : kind === 'brass300' ? .55 : .42; const l = (n: number) => Math.hypot(e[n]!, e[n + 1]!, e[n + 2]!) || 1, X = l(0), Y = l(4), Z = l(8);
-    c.on = FLY; c.kind = kind; c.x = p.x; c.y = p.y; c.z = p.z; c.vx = e[0]! / X * a + e[4]! / Y * b + e[8]! / Z * d + runX; c.vy = e[1]! / X * a + e[5]! / Y * b + e[9]! / Z * d; c.vz = e[2]! / X * a + e[6]! / Y * b + e[10]! / Z * d + runZ;
+    c.on = FLY; c.kind = kind; c.x = p.x; c.y = p.y; c.z = p.z; c.vx = e[0]! / X * a + e[4]! / Y * b + e[8]! / Z * d; c.vy = e[1]! / X * a + e[5]! / Y * b + e[9]! / Z * d; c.vz = e[2]! / X * a + e[6]! / Y * b + e[10]! / Z * d; if (this.eye) aside(c, c, this.eye); c.vx += runX; c.vz += runZ;
     /* it lay along the barrel, base towards the shooter, and the ejector kicks one side of that base: it cartwheels, base first */ const f = Math.SQRT1_2; Q.set(-f, 0, 0, f); this.q.setFromRotationMatrix(M.extractRotation(at)).multiply(Q); c.qx = this.q.x; c.qy = this.q.y; c.qz = this.q.z; c.qw = this.q.w; const turn = (26 + Math.random() * 16) * s, nod = R(13) * s; c.wx = -e[4]! / Y * turn + e[0]! / X * nod; c.wy = -e[5]! / Y * turn + e[1]! / X * nod; c.wz = -e[6]! / Y * turn + e[2]! / X * nod;
     c.t = c.rest = 0; c.born = this.count++; c.told = c.still = c.rolls = c.going = false; c.size = 1; c.lean = 0; this.dress(i, c);
   }
@@ -103,3 +104,6 @@ export class Brass {
   clear() { for (let i = 0; i < MAX; i++) { const c = this.all[i]!; if (c.on) { c.on = FREE; c.size = 0; this.pose(i, c); this.sent(this.moves, i, i); } } this.g.setDrawRange(0, 0); this.o.visible = false; }
 }
 const Q = new THREE.Quaternion(), M = new THREE.Matrix4();
+interface V3 { x: number; y: number; z: number }
+/** What would fly at the eye goes past it instead, as fast as before: at least one metre a second of its way leads off. */
+export function aside(p: V3, v: { vx: number; vy: number; vz: number }, eye: V3, off = 1): void { const x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z, l = Math.hypot(x, y, z); if (l > 1.2 || l < 1e-3) return; const a = (v.vx * x + v.vy * y + v.vz * z) / l; if (a >= off) return; const s = Math.hypot(v.vx, v.vy, v.vz), sx = v.vx - x / l * a, sy = v.vy - y / l * a, sz = v.vz - z / l * a, q = Math.hypot(sx, sy, sz) || 1, k = Math.sqrt(Math.max(0, s * s - off * off)) / q; v.vx = sx * k + x / l * off; v.vy = sy * k + y / l * off; v.vz = sz * k + z / l * off; }
