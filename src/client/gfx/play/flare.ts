@@ -38,7 +38,7 @@ export const flare: Play = {
   },
   firing(_t, left, r) { r.hammer = left.ready ? 1 : 0; },
   /** After the blow comes the push: a slow heavy round leans on the arm long after the bang, and the arm takes its time to come back down. */
-  swing(n, o) { if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
+  swing(n, o) { o.follow = .42; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'load' ? [{ ev: 'feed', t: b.t - .11 }] : b.ev === 'close' ? [{ ev: 'shut', t: b.t - SHUT }] : []); },
   parts(b, s) { b.turn('barrel', -OPEN * s.rig.barrel); b.turn('hammer', COCK * (s.rig.hammer - 1)); const slip = s.live ? s.slip : 0; b.along('round', 'barrel', 0, 0, 0, 0, 0, s.live ? slip : FAR); b.lies('round'); b.along('shell', 'barrel', 0, 0, 0, 0, 0, s.live ? 0 : s.slip); if (s.gone || !s.live) b.hide('round'); if (s.gone || s.live) b.hide('shell'); },
 };
