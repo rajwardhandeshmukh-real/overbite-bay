@@ -1,7 +1,7 @@
 // What a friend carries lies in the friend's arms, and does not float in front of them.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { THREE } from './lib/drawn.ts'; import { look } from './rig.ts'; import { GameHost } from '../src/net/host.ts'; import { GameClient } from '../src/net/client.ts'; import { directPair } from '../src/net/transport.ts'; import { EK, PROP, SPECIES, WEAPONS } from '../src/shared/content.ts'; import { newRun } from '../src/shared/save.ts';
-const { view } = await import('./lib/stage.ts'), { J } = await import('../src/client/gfx/body.ts') as any;
+const { view } = await import('./lib/stage.ts'), { J, lookWear } = await import('../src/client/gfx/body.ts') as any, { Person } = await import('../src/client/gfx/people.ts') as any;
 /** You look on, two metres away; `act` moves the others, and `see` gets every picture. */
 function watch(fps: number, sec: number, act: (t: number, h: GameHost, ids: number[]) => void, see: (t: number, v: any, h: GameHost, ids: number[]) => void) {
   const h = new GameHost({ run: { ...newRun(), weapons: WEAPONS.map(() => true) }, seed: 9 }), all = ['Host', 'Anna', 'Bert'].map((n, i) => { const [a, b] = directPair(); h.addLink(a, !i); return new GameClient(b, look(n), `token-${n.toLowerCase()}-abcdefgh`, i ? {} : { local: true }); }), c = all[0]!; let v: any = null, ms = 0, tick = 0;
@@ -18,4 +18,9 @@ test('it goes there and away again without a jump, whether it is put down, throw
 });
 test('a heavy fish, one that two carry, and your own stay where they really are: somebody has to be able to aim at them', () => {
   const heavy = SPECIES.findIndex(s => s.mass >= 45); for (const how of ['heavy', 'two', 'mine']) { let e: any, off = 0; watch(60, .9, (t, h, ids) => { if (e) return; const p = who(h, ids[how === 'mine' ? 0 : 1]!); e = h.w.spawnFish(how === 'heavy' ? heavy : 0, p.mv.x, p.mv.y + 1, p.mv.z - 1.4); e.hp = 0; h.w.kill(e, 0); h.w.grab(p, e); if (how === 'two') h.w.grab(who(h, ids[2]!), e); }, (t, v) => { const s = v.fish.get(e.id); if (t > .7 && s) off = Math.max(off, s.b.o.position.distanceTo(new THREE.Vector3(s.x, s.y, s.z))); }); assert.ok(off < .01, `${how}: ${(off * 100).toFixed(0)} cm`); }
+});
+test('no face goes into what its owner carries, however big it is and wherever they look', () => {
+  const p = new Person(lookWear(look('x'), 1)), o = new THREE.Vector3(), q = new THREE.Vector3(), g = p.mesh.geometry.attributes, bad: string[] = []; p.st.carry = 1; for (const pitch of [-1.4, -1, -.4, 0, .4, 1.3]) for (const vz of [0, -6]) { p.st.pitch = pitch; p.st.vz = vz; for (let i = 0; i < 70; i++) p.update(1 / 60, 2); p.root.updateMatrixWorld(true);
+    for (const r of [.15, .3, .42, .5]) { p.lap(r, o); let deep = 0; for (let i = 0; i < g.position.count; i++) { const b = g.skinWeight.getY(i) >= .5 ? g.skinIndex.getY(i) : g.skinIndex.getX(i); if (b !== J.head && b !== J.jaw) continue; p.mesh.getVertexPosition(i, q); q.applyMatrix4(p.mesh.matrixWorld); deep = Math.max(deep, r - Math.hypot(q.y - o.y, q.z - o.z)); } if (deep > .03) bad.push(`${r} thick, looking ${pitch}${vz ? ' at a run' : ''}: ${(deep * 100).toFixed(0)} cm`); } }
+  assert.deepEqual(bad, []);
 });
