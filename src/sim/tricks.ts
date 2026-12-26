@@ -1,5 +1,5 @@
 // Which bonuses a kill earns. All the rules in one place.
-import { EF, STYLE, TRICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
+import { EF, pellets, STYLE, TRICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
 import { floorAt } from '../shared/move.ts';
 import type { Ent, Player, World } from './world.ts';
 
@@ -10,7 +10,7 @@ export interface Blow { shot?: Shot | null; far?: number; head?: boolean; blast?
 /** `last`: nothing left in the gun after this one. */
 export const shotOf = (w: World, p: Player, id: number, last: boolean): Shot => ({ w: id, last, air: p.mv.air > TRICK.air, spin: w.tick <= p.spunT, ads: p.aiming, quick: p.aiming && w.tick - p.aimT <= TRICK.quick * 60 });
 /** What one pull of the trigger can do, for the weapons that count as far too much. */
-const power = (w: World, id: number) => id === W.shred || id === W.harpoon || id === W.fizz ? WEAPONS[id]!.dmg * (id === W.shred ? 9 : 1) * upgDmg(w.levels[id]!) : 0;
+const power = (w: World, id: number) => id === W.shred || id === W.harpoon || id === W.fizz ? WEAPONS[id]!.dmg * pellets(id) * upgDmg(w.levels[id]!) : 0;
 
 /** `n`: how many this one blow finished. `run`: which one this is for the player, in quick succession. `full`: it had not been touched. */
 export function badges(w: World, e: Ent, p: Player, b: Blow, n: number, run: number, full: boolean): number[] {

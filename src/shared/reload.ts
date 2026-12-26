@@ -11,6 +11,12 @@ export interface Plan { kind: 'tactical' | 'dry' | 'finish'; beats: Beat[]; end:
 /** The most a gun can hold: a full magazine, and one in the chamber where there is a chamber behind it. */
 export const fullOf = (id: number) => WEAPONS[id]!.mag + (id === W.staple || id === W.harpoon ? 1 : 0);
 export const canFire = (g: Works) => g.ready && g.rounds > 0;
+/** Guns whose action is worked by hand after a shot, as long as there is another round to bring up: how many seconds after the shot it is home again. The hands do it by this number, and a reload that is asked for meanwhile waits for it. */
+export const STROKE: Readonly<Record<number, number>> = { [W.shred]: .43, [W.harpoon]: .94 };
+/** Is it still being worked, `since` seconds after a shot that left the gun `ready` or not? With the last round gone nobody works it: that reload opens it anyway. */
+export const working = (id: number, since: number, ready: boolean): boolean => ready && since < (STROKE[id] ?? -1);
+/** The same for the picture: the clack is called when the pump begins to hit its stop, and it lies still a moment later. */
+export const moving = (id: number, since: number, ready: boolean): boolean => working(id, since - .025, ready);
 const P = (kind: Plan['kind'], end: number, ...b: [BeatName, number][]): Plan => ({ kind, end, beats: b.map(([ev, t]) => ({ ev, t })) });
 
 /** What reloading would do now, or null if there is nothing to do. */
@@ -34,13 +40,16 @@ export function plan(id: number, g: Works): Plan | null {
   }
   return null;
 }
+/** Seconds from one shot to the next, for as long as there are rounds. Whoever holds a single one loads after every shot, and can fire again as soon as the gun is shut, a moment before the hands have come to rest. */
+export const pace = (id: number): number => { const g = WEAPONS[id]!; return g.rate + (g.mag === 1 ? plan(id, { rounds: 0, seated: true, ready: false })!.beats.at(-1)!.t : 0); };
 /** How far along a reload is that began with the gun in this state, `t` seconds ago. The screen works from this. */
 export interface Going { id: number; t: number; plan: Plan; /** 0 to 1. */ u: number; from: Works }
 /** The host tells how far a reload is 20 times a second. This runs on between two messages, so that hands and magazine do not stutter, and it never goes back, or steps would be heard twice. */
 export class ReloadClock {
   t = 0; private h = 0; private wait = 0;
-  step(host: number, dt: number) {
-    if (host <= 0) return this.t = this.h = this.wait = 0; const news = host !== this.h, again = host < this.h; this.wait = news ? 0 : this.wait + dt; this.h = host; if (!this.t || again) return this.t = host; /* the first message, or a new reload: within one, the host's own number only rises */
+  /** `busy`: on this screen pump or bolt is still on its way home from the last shot. The host has waited for that, but the shot and the news of the reload travel separately, and one can be a little quicker than the other. So the picture waits too, though not for long: if the shot was held up badly, the reload goes on without the rest of the stroke. */
+  step(host: number, dt: number, busy = false) {
+    if (host <= 0 || busy && !this.t && host < .2) return this.t = this.h = this.wait = 0; const news = host !== this.h, again = host < this.h; this.wait = news ? 0 : this.wait + dt; this.h = host; if (!this.t || again) return this.t = host; /* the first message, or a new reload: within one, the host's own number only rises */
     const off = host - this.t; if (news && off > .12) return this.t = host; /* far behind: catch up */ if (this.wait > .5) return this.t; /* nothing heard for a while: hold still, not run ahead of the gun */ return this.t += dt * (news ? off < -.03 ? .6 : 1 + Math.max(0, off) * 3 : 1);
   }
 }

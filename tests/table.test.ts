@@ -1,0 +1,34 @@
+// The weapon table is the only place where the numbers of a weapon are written: what the shop shows is what happens.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { aimAt, bare } from './rig.ts';
+import { BT, EK, FX, PROJ, TICK, upgDmg, UPG_MAX, W, WEAPONS } from '../src/shared/content.ts'; import { EYE } from '../src/shared/move.ts'; import { BA, BossFight } from '../src/sim/bosses.ts'; import type { Player, World } from '../src/sim/world.ts';
+const key = (w: World, p: Player, id: number, buttons = 0, yaw = 0, pitch = 0) => p.queue.push({ buttons, mx: 0, mz: 0, yaw, pitch, slot: id + 1, seq: w.tick + 1, vt: w.tick });
+const armed = (id: number, lvl = 0) => { const r = bare(0), { w, p } = r; w.owned.fill(true); w.levels.fill(lvl); Object.assign(p.mv, { x: 0, z: 34, y: 2 }); r.go(.5, () => key(w, p, id)); for (const e of [...w.ents]) w.remove(e); return r; };
+/** One pull of the trigger at a fish right in front, and everything it loses at once, without what the fire does later. */
+function onFish(id: number, lvl = 0) {
+  const { w, p } = armed(id, lvl), e = w.spawnFish(0, 0, 3, 30), hit: number[] = [], real = w.damage.bind(w); w.damage = (x, n, by, d, k, o) => { if (x === e && !o?.burn) hit.push(n); return real(x, n, by, d, k, o); }; e.hp = e.max = 1e6;
+  for (let i = 0; i < 40; i++) { for (const b of [e.body, e.tail]) if (b) { b.setTranslation({ x: p.mv.x, y: p.mv.y + EYE - .02, z: p.mv.z - (id === W.case ? 1.4 : 1.8) }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); } key(w, p, id, i === 2 ? BT.use : 0); w.step(); } return hit.reduce((a, b) => a + b, 0);
+}
+/** The same at the first giant, before the soft and hard parts of it are counted. */
+function onGiant(id: number, lvl = 0) {
+  const { w, p } = armed(id, lvl), b = w.boss = new BossFight(w, 0); b.atk = BA.tired; let sum = 0; const real = b.hit.bind(b); b.hit = (h, n, by, d) => { sum += n; real(h, n, by, d); };
+  for (let i = 0; i < 40; i++) { const f = b.fwd, n = id === W.case ? 4.6 : 6; b.t = 0; p.hp = 100; Object.assign(p.mv, { x: b.x + f.x * n, z: b.z + f.z * n, y: b.y, vx: 0, vy: 0, vz: 0 }); const a = aimAt(p.mv, { x: b.x + f.x * 2.3, y: b.y + 1.35, z: b.z + f.z * 2.3 }); key(w, p, id, i === 2 ? BT.use : 0, a.yaw, a.pitch); w.step(); } return sum;
+}
+test('one flare does what the shop says, to a fish and to a giant, at every upgrade', () => { for (let l = 0; l <= UPG_MAX; l++) { const want = WEAPONS[W.flare]!.dmg * upgDmg(l); assert.ok(Math.abs(onFish(W.flare, l) - want) < .01, `level ${l}, fish: ${onFish(W.flare, l)} for ${want}`); assert.ok(Math.abs(onGiant(W.flare, l) - want) < .01, `level ${l}, giant: ${onGiant(W.flare, l)} for ${want}`); } });
+test('no weapon has a damage of its own hidden in the rules: change the table, and every hit changes with it', () => {
+  for (const id of [W.case, W.flare, W.staple, W.shred, W.harpoon]) for (const [name, f] of [['fish', onFish], ['giant', onGiant]] as const) { const g = WEAPONS[id]! as { dmg: number }, was = g.dmg, a = f(id); try { g.dmg = was * 3; const b = f(id); assert.ok(a > 0, `${WEAPONS[id]!.name} hits the ${name}`); assert.ok(Math.abs(b / a - 3) < 1e-6, `${WEAPONS[id]!.name} on a ${name}: ${a} and with three times the damage in the table ${b}`); } finally { g.dmg = was; } }
+});
+test('a spit ball sent back with the machete is no flare from the shop: it keeps its 26', () => {
+  const { w, p } = armed(W.case, 3), f = w.spawnFish(0, 0, 3, 30), got: number[] = [], real = w.damage.bind(w); w.damage = (x, n, by, d, k, o) => { if (!o?.burn) got.push(n); return real(x, n, by, d, k, o); }; f.hp = f.max = 1e6; const e = w.mk(EK.proj, PROJ.spit, p.mv.x, p.mv.y + 1.6, p.mv.z - 1.4, .16); e.vz = 2; e.ttl = 4; e.data = 5;
+  for (let i = 0; i < 60; i++) { for (const b of [f.body, f.tail]) if (b) { b.setTranslation({ x: p.mv.x, y: p.mv.y + 1.6, z: p.mv.z - 4 }, true); b.setLinvel({ x: 0, y: 0, z: 0 }, true); } key(w, p, W.case, i < 3 ? BT.use : 0, 0, -.08); w.step(); } assert.equal(e.sub, PROJ.flare, 'it was sent back'); assert.deepEqual(got, [26]);
+});
+/** Ticks from one shot to the next when it is asked for on every single tick and there is always another round. */
+const SHOT = [FX.swing, FX.flare, FX.staple, FX.shred, FX.harpoon], between = (id: number, n = 12) => { const { w, p } = armed(id), at: number[] = []; w.fxq = []; for (let i = 0; i < 90 * n && at.length < n; i++) { p.ammo[id] = WEAPONS[id]!.mag; p.ready[id] = true; p.prev = 0; key(w, p, id, BT.use); w.step(); if (w.fxq.some(f => f[0] === SHOT[id])) at.push(w.tick); w.fxq = []; } return at.slice(1).map((v, i) => v - at[i]!); };
+test('every rate in the table is a whole number of ticks: a time in between would quietly be rounded up', () => { for (const g of WEAPONS) { const n = g.rate * TICK; assert.ok(Math.abs(n - Math.round(n)) < 1e-9, `${g.name}: ${n.toFixed(3)} ticks`); } });
+test('and that is how fast it shoots, to the tick', () => { for (const id of [W.case, W.flare, W.staple, W.shred, W.harpoon]) { const n = Math.round(WEAPONS[id]!.rate * TICK), got = between(id); assert.equal(got.length, 11); assert.ok(got.every(v => v === n), `${WEAPONS[id]!.name}: ${n} ticks in the table, really ${got}`); } const { w, p } = armed(W.fizz); p.charge = .5; p.prev = BT.use; key(w, p, W.fizz); w.step(); let n = 1; for (; p.cd > 0 && n < 99; n++) { key(w, p, W.fizz); w.step(); } assert.equal(n, Math.round(WEAPONS[W.fizz]!.rate * TICK), 'the grenade'); });
+test('the submachine gun: 720 rounds a minute, as the shop says, and 96 damage in a second of fire', () => {
+  const g = WEAPONS[W.staple]!, said = /(\d+) rounds a minute/.exec(g.blurb); assert.equal(Number(said?.[1]), 720); assert.ok(Math.abs(60 / g.rate - 720) < 1e-6); const { w, p } = armed(W.staple); let shots = 0; w.fxq = []; for (let i = 0; i < TICK; i++) { key(w, p, W.staple, BT.use); w.step(); shots += w.fxq.filter(f => f[0] === FX.staple).length; w.fxq = []; } assert.equal(shots, 12); assert.equal(shots * g.dmg, 96); assert.equal(p.ammo[W.staple], g.mag - 12);
+});
+test('a whole magazine from the submachine gun flies as straight as its first rounds, and the noise of one round is over before the next', async () => {
+  const { w, p } = armed(W.staple), H: number[] = []; let last = p.ammo[W.staple]!; for (let i = 0; i < 160 && last; i++) { key(w, p, W.staple, BT.use); w.step(); if (p.ammo[W.staple]! < last) { last = p.ammo[W.staple]!; H.push(p.heat); } } assert.equal(H.length, WEAPONS[W.staple]!.mag); assert.ok(H.at(-1)! < H[0]! + .01 && H[0]! > .1, `${H[0]} at first, ${H.at(-1)} at the end`);
+  const { renderClip } = await import('../src/client/audio/sfx.ts'), c = renderClip('staple'); /* played up to 3.5 percent slower, so that no two sound the same */ for (const x of c.data) assert.ok(x.length / c.rate / .965 <= WEAPONS[W.staple]!.rate + 1e-3, `${(x.length / c.rate).toFixed(4)} s`);
+});

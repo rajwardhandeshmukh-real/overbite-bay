@@ -1,4 +1,6 @@
 // How the pump shotgun is held, fired, pumped, loaded and shown.
+import { W } from '../../../shared/content.ts';
+import { STROKE } from '../../../shared/reload.ts';
 import { bump, clamp, HOLD, ramp, type Move, type Play, type Six } from './kind.ts';
 /** How far the pump and the bolt go, where the tube begins, where the rim of a shell is that has gone in, and how long one is: the same as on the model. */
 const TRAVEL = .07, MOUTH = .163, HOME = .1605, LONG = .065;
@@ -35,7 +37,7 @@ export const shotgun: Play = {
   /* the right side with the port, the pump drawn back until the brass shows, home again; the row of ribs and the wood in the light; the left side with the engraving; and back to the shoulder */
   show: { keys: [[0, .2, -.225, -.42, .03, .07, 0], [.5, .14, -.23, -.37, .36, .04, .5], [.98, .1, -.235, -.34, .62, .02, .96], [1.3, .09, -.225, -.315, .64, .02, 1.04], [2.1, .094, -.215, -.31, .66, .04, .98], [2.55, .1, -.2, -.35, .52, .16, .6], [3.05, .11, -.15, -.41, .32, .5, .16], [3.5, .1, -.112, -.44, .12, 1, .03], [4.15, .095, -.1, -.43, .05, 1.14, -.3], [5, .2, -.225, -.42, .03, .07, 0]],
     shift: [.8, 3.6], snd: [[.08, 'lift'], [1.34, 'draw'], [2.2, 'home'], [4.65, 'sling']], left: [HOLD], rig: { pump: [[1.28, 0], [1.62, .23], [2.06, .23], [2.2, 0]], slide: [[1.28, 0], [1.62, .23], [2.06, .23], [2.2, 0]] } },
-  out: FAR, brass: { kind: 'hull', at: ['open', 'back'], v: [2.1, 1.3, .3] }, cycle: [{ ev: 'pull', t: .165 }, { ev: 'back', t: .27 }, { ev: 'push', t: .33 }, { ev: 'home', t: .43 }],
+  out: FAR, brass: { kind: 'hull', at: ['open', 'back'], v: [2.1, 1.3, .3] }, cycle: [{ ev: 'pull', t: .165 }, { ev: 'back', t: .27 }, { ev: 'push', t: .33 }, { ev: 'home', t: STROKE[W.shred]! }],
   /* broken off half way: the pump stays back until there is something to push forward for */
   resting(w, r) { r.pump = r.slide = w.seated ? 0 : 1; r.latch = w.rounds > (w.ready ? 1 : 0) ? 1 : 0; /* the shell latch, which keeps them in the tube */ return { live: w.ready, gone: true }; },
   filling(_g, f, at) {
