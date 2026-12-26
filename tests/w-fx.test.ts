@@ -95,4 +95,7 @@ test('a case leaves through the port, when the works throw it out: at once, .27 
 test('somebody else\'s gun throws its cases out as well', () => {
   for (const g of [W.staple, W.shred, W.harpoon]) { const R = range(g, 2); let other = R.G.host.w.players[1].id; if (other === R.me) other = R.G.host.w.players[0].id; assert.ok(R.v.who(other)?.body, 'holds it'); R.shoot(other); R.step(40); const B = R.v.brass.all.filter((c: any) => c.on); assert.equal(B.length, 1, WEAPONS[g]!.name); assert.equal(B[0].kind, g === W.staple ? 'brass9' : g === W.shred ? 'hull' : 'brass300'); }
 });
+test('an empty magazine shows the ground below it, as it did in your hand a moment ago: nobody sees it go dark as it leaves', () => {
+  const R = range(W.staple); R.v.hands.onDrop('mag', new THREE.Matrix4().makeTranslation(R.v.eye.x, R.v.eye.y, R.v.eye.z), [0, -1, 0]); const low = (o: any) => o.material.u.uLow.value; assert.equal(low(R.v.litter[0].o), 1, 'the magazine'); assert.equal(low(R.v.brass.o), 1, 'the cases');
+});
 test('all of it costs one call more for the cases, and one shadow and one thing on the ground less', () => { const R = range(W.staple); for (let i = 0; i < 9; i++) R.v.hands.onDrop('mag', new THREE.Matrix4().makeTranslation(R.v.eye.x, R.v.eye.y, R.v.eye.z), [0, -1, 0]); assert.equal(R.v.litter.length, 3); assert.ok(R.v.brass.o.isMesh); });

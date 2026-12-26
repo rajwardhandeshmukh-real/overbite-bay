@@ -44,7 +44,7 @@ export class Brass {
     const n = MAX * NV, A = this.A = { p: new Float32Array(n * 3), n: new Float32Array(n * 3), c: new Float32Array(n * 3), t: new Float32Array(n * 3), s: new Float32Array(n) }, ix = new Uint16Array(MAX * NI); let j = 0;
     for (let i = 0; i < MAX; i++) { for (let b = 0; b < BANDS; b++) for (let k = 0; k < SEG; k++) { const a = i * NV + b * (SEG + 1) * 2 + k, d = a + SEG + 1; ix.set([a, d, a + 1, a + 1, d, d + 1], j); j += 6; } this.all.push({ on: FREE, kind: 'brass9', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, qx: 0, qy: 0, qz: 0, qw: 1, wx: 0, wy: 0, wz: 0, t: 0, rest: 0, born: 0, told: false, still: false, rolls: false, size: 1, going: false, dirty: false, lean: 0, sea: 0 }); }
     this.B = ([['position', A.p, 3], ['normal', A.n, 3], ['color', A.c, 3], ['aT', A.t, 3], ['aSway', A.s, 1]] as const).map(([k, a, s]) => { const b = new THREE.BufferAttribute(a, s).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, b); return b; }); this.g.setIndex(new THREE.BufferAttribute(ix, 1)); this.g.boundingSphere = this.ball; this.g.setDrawRange(0, 0);
-    const m = hard({}); m.u.uRounds.value = 0; this.o = new THREE.Mesh(this.g, m); this.o.castShadow = false; this.o.receiveShadow = true; this.o.visible = false;
+    const m = hard({}); m.u.uRounds.value = 0; m.u.uLow.value = 1; this.o = new THREE.Mesh(this.g, m); this.o.castShadow = false; this.o.receiveShadow = true; this.o.visible = false;
   }
   /** Out of the port at `p` of a gun that stands at `at`, `v` metres a second to its right, up, and back. Whoever holds it may be running. */
   toss(kind: CaseKind, p: { x: number; y: number; z: number }, at: THREE.Matrix4, v: readonly [number, number, number], runX: number, runZ: number) {
