@@ -30,9 +30,9 @@ function roll(l: THREE.Object3D, s: 1 | -1, n: THREE.Vector3, k: number) { A.set
 // Your own hands are in hands.ts, with every finger. What a friend does is made of the same numbers: the same places for the hands (grips.ts), the same steps of a reload and of the action on the same clock (play/). Only how the whole thing is carried is written down here, because a shoulder is not a camera.
 /** The middle of a hand that is on a thing, and which way its palm faces, in the thing's own frame. It is worked out from where the wrist of your own hand is. These hands are twice as thick as real ones, so they lie further out. `on`: the part it goes along with. */
 export interface Seat { c: THREE.Vector3; n: THREE.Vector3; on?: Part }
-const seats = new Map<string, Seat | null>(), OUTER = .024, FIST = .05;
+const seats = new Map<string, Seat | null>(), OUTER = .024, FIST = .042;
 export function seat(key: string): Seat | null {
-  let r = seats.get(key); if (r !== undefined) return r; const g = GRIPS[key]; if (!g) r = null; else { const q = new THREE.Quaternion(...g.q), n = new THREE.Vector3(0, -1, 0).applyQuaternion(q), c = new THREE.Vector3(0, -.012, -.065).applyQuaternion(q).add(A.set(...g.at)).addScaledVector(n, g.item === 6 && g.side > 0 ? -FIST : -OUTER); if (g.side < 0) { c.x = -c.x; n.x = -n.x; } r = { c, n, on: g.on as Part | undefined }; } seats.set(key, r); return r;
+  let r = seats.get(key); if (r !== undefined) return r; const g = GRIPS[key]; if (!g) r = null; else { const q = new THREE.Quaternion(...g.q), n = new THREE.Vector3(0, -1, 0).applyQuaternion(q), c = new THREE.Vector3(0, -.012, -.065).applyQuaternion(q).add(A.set(...g.at)).addScaledVector(n, g.item === 6 && g.side > 0 ? -FIST : -OUTER); if (g.side < 0) { c.x = -c.x; n.x = -n.x; } if (g.item === 6 && g.side > 0) { c.y -= .03; c.z += .025; } /* in the fingers, not on the wrist */ r = { c, n, on: g.on as Part | undefined }; } seats.set(key, r); return r;
 }
 const NAMED: Partial<Record<Place, string>> = { grip: 'Primary', under: 'Tap' }, socket = (w: Place, right: boolean) => `Socket_${right ? 'Right' : 'Left'}Hand_${NAMED[w] ?? w[0]!.toUpperCase() + w.slice(1)}`;
 const butts = new Map<number, THREE.Vector3>();
