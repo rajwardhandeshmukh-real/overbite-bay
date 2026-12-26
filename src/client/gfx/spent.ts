@@ -38,7 +38,25 @@ export class Spent {
     B.copy(A).applyQuaternion(this.q); T.setFromUnitVectors(B, N); const left = 2 * Math.acos(Math.min(1, Math.abs(T.w))), part = left < .02 ? 1 : Math.min(1, dt * (2 + this.lay * 40) / left); this.q.premultiply(T.slerp(I, 1 - part)).normalize(); p.y = g + this.foot(); if (part === 1) this.still = true;
   }
 }
-const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), T = new THREE.Quaternion(), I = new THREE.Quaternion();
+const A = new THREE.Vector3(), B = new THREE.Vector3(), N = new THREE.Vector3(), T = new THREE.Quaternion(), I = new THREE.Quaternion(), T2 = new THREE.Quaternion();
+interface At { x: number; y: number; z: number } interface Turn extends At { w: number }
+/** Numbers for one moment of a flight, how long it takes to be where it really is, and how long one waits for a hand that never opens. */
+const NUM = 8, JOINS = .6, PATIENCE = .32;
+/** Your own grenade is thrown twice: by the rules as soon as the button is let go, and by your hand a tenth of a second later, when the arm has come round. This remembers where the rules have it and shows nothing until the hand opens. From there it flies the same way, a little late at first and a little faster than it is, until both are in one place. */
+export class Thrown {
+  private h: number[] = []; private since = -1; private late = 0; private from: { p: THREE.Vector3; q: THREE.Quaternion } | null = null; open = false; private off = new THREE.Vector3(); private turn = new THREE.Quaternion(); /** When the news of the throw came. */ readonly told: number;
+  constructor(told: number) { this.told = told; }
+  /** This is where the rules have it at `t`. */
+  put(t: number, p: At, q: Turn) { const h = this.h; if (h.length === NUM && Math.hypot(h[1]! - p.x, h[2]! - p.y, h[3]! - p.z) < 1e-6) h.length = 0; /* it has not set off yet */ if (h.length >= NUM * 240) h.splice(0, NUM); h.push(t, p.x, p.y, p.z, q.x, q.y, q.z, q.w); }
+  /** The hand opens, here. Without a place nothing is known about a hand, and it is simply where it is. */
+  let(p?: THREE.Vector3, q?: THREE.Quaternion) { if (this.open) return; this.open = true; if (p && q) this.from = { p: p.clone(), q: q.clone() }; }
+  /** Where it is to be seen. Says how much of that is still the hand's doing, from 1 down to 0, or -1 while it is not to be seen at all. */
+  show(t: number, p: THREE.Vector3, q: THREE.Quaternion): number {
+    const h = this.h; if (t - this.told > PATIENCE) this.let(); if (!this.open || !h.length) return -1; if (this.since < 0) { this.since = t; if (this.from) { this.late = t - h[0]!; this.at(h[0]!, p, q); this.off.copy(this.from.p).sub(p); this.turn.copy(this.from.q).multiply(q.invert()); } }
+    const k = this.from ? Math.max(0, 1 - (t - this.since) / JOINS) ** 2 : 0; this.at(t - this.late * k, p, q); if (k > 0) { p.addScaledVector(this.off, k); q.premultiply(T.identity().slerp(this.turn, k)); } return k;
+  }
+  private at(t: number, p: THREE.Vector3, q: THREE.Quaternion) { const h = this.h, n = h.length / NUM; let i = n - 1; while (i > 0 && h[i * NUM]! > t) i--; const a = i * NUM, b = Math.min(n - 1, i + 1) * NUM, u = b > a ? Math.min(1, Math.max(0, (t - h[a]!) / (h[b]! - h[a]! || 1))) : 0; p.set(h[a + 1]!, h[a + 2]!, h[a + 3]!).lerp(A.set(h[b + 1]!, h[b + 2]!, h[b + 3]!), u); q.set(h[a + 4]!, h[a + 5]!, h[a + 6]!, h[a + 7]!).slerp(T2.set(h[b + 4]!, h[b + 5]!, h[b + 6]!, h[b + 7]!), u); }
+}
 /** How a line hangs between two ends: 0 at both, 1 in the middle, whatever its real sag. `ratio` is sag over span: the slacker it is, the fuller the curve. */
 export function catenary(u: number, ratio: number): number { const k = Math.min(4, Math.max(.05, ratio * 4)), c = Math.cosh(k); return (c - Math.cosh(k * (2 * u - 1))) / (c - 1); }
 /** Only the triangles of one moving part, as a thing of its own, standing around its own middle. `userData.mid` is where that was in the gun. With `front`, only what sticks out further ahead than that many metres. */
