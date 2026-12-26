@@ -1,5 +1,7 @@
 // How the hunting rifle is held, fired, its bolt worked, loaded and shown.
 // Nothing about it is quick. It weighs more than four kilograms, it kicks like a door, and everything the bolt does the right hand has to do: turn it up, draw it back until the case flies, push the next one home, turn it down. The rest of the rifle feels each of these.
+import { W } from '../../../shared/content.ts';
+import { STROKE } from '../../../shared/reload.ts';
 import { clamp, go, GRIP, HOLD, ramp, snap, type Key, type Move, type Play, type Rig, type Six, type Stop } from './kind.ts';
 /** How far the magazine comes out before it is clear, how long after it is in it is slapped, how far down it still hangs until then, and the way of the bolt. */
 const FAR = .085, SLAP = .17, LAST = .0024, WAY = .088, TURN = Math.PI / 3;
@@ -26,7 +28,7 @@ export const rifle: Play = {
     bare: 2.95, shift: [.6, 3.5], snd: [[.08, 'lift'], [1.65, 'clack'], [1.93, 'draw'], [2.79, 'home'], [3.2, 'wood']],
     left: [HOLD], right: [GRIP, [1.61, .36, 'bolt'], [3.14, .32, 'grip']], rig: { lift: [[1.63, 0], [1.8, 1], [2.66, 1], [2.81, 0]], slide: [[1.8, 0], [2.04, .53], [2.45, .53], [2.67, 0]] },
   },
-  out: FAR, drop: { part: 'mag', at: FAR, v: [-.25, -.9, .12] }, brass: { kind: 'brass300', at: ['open', 'back'], v: [1.7, 1.4, .7] }, cycle: [{ ev: 'pull', t: .34 }, { ev: 'back', t: .44 }, { ev: 'push', t: .74 }, { ev: 'home', t: .94 }],
+  out: FAR, drop: { part: 'mag', at: FAR, v: [-.25, -.9, .12] }, brass: { kind: 'brass300', at: ['open', 'back'], v: [1.7, 1.4, .7] }, cycle: [{ ev: 'pull', t: .34 }, { ev: 'back', t: .44 }, { ev: 'push', t: .74 }, { ev: 'home', t: STROKE[W.harpoon]! }],
   /* empty, it is shut on the last spent case; half loaded, the bolt stands open until there is something to push home */
   resting(w, r) { if (!w.ready && (w.rounds || !w.seated)) r.slide = r.lift = 1; lies(r, w.rounds, w.ready, w.seated); return { gone: !w.seated, live: w.ready }; },
   filling(_g, f, at) {
