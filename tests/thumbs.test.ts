@@ -27,6 +27,10 @@ test('several rounds in each picture, standing and lying, none inside another; a
     const line = (c: any) => { const b = c.geometry.boundingBox, r = (b.max.x - b.min.x) / 2; return { a: new THREE.Vector3(0, r, 0).applyMatrix4(c.matrix), b: new THREE.Vector3(0, b.max.y - r, 0).applyMatrix4(c.matrix), r }; }; for (let p = 0; p < B.length; p++) for (let q = 0; q < p; q++) { const s = line(B[p]), t = line(B[q]); let d = 9; for (let u = 0; u <= 10; u++) for (let v = 0; v <= 10; v++) d = Math.min(d, s.a.clone().lerp(s.b, u / 10).distanceTo(t.a.clone().lerp(t.b, v / 10))); assert.ok(d > (s.r + t.r) * .86, `${WEAPONS[i]!.round}: ${p} and ${q} are ${(d * 1000).toFixed(1)} mm apart`); } return grid(S); });
   for (let i = 0; i < 4; i++) for (let j = 0; j < i; j++) assert.ok(same(G[i]!, G[j]!) < .84, `${WEAPONS[GUNS[i]!]!.round} and ${WEAPONS[GUNS[j]!]!.round}: ${same(G[i]!, G[j]!).toFixed(2)}`);
 });
+test('the first look has the whole thing in it: the second one zooms in on what the first one saw, and can bring nothing back', () => {
+  const out: string[] = [], look = (n: string, f: (t: any) => void) => { let far = 0; for (const t of flat(take(f))) for (const q of t) far = Math.max(far, Math.abs(q)); if (far > .99) out.push(`${n} reaches ${far.toFixed(2)} of the way to the edge`); };
+  WEAPONS.forEach((w, i) => { look(w.name, t => t.weapon(i)); look(`${w.name}, small`, t => t.weapon(i, true)); }); for (const i of GUNS) look(WEAPONS[i]!.round!, t => t.ammo(i)); for (const i of [0, 1, 2, 3]) look(`rod ${i}`, t => t.rod(i)); assert.deepEqual(out, []);
+});
 test('a dark gun is lit until you can see it, a bright one is left alone', async () => {
   const { exposure } = await import('../src/client/thumbs.ts') as any, pic = (l: number) => { const d = new Uint8Array(400); for (let i = 0; i < 50; i++) d.set([l, l, l, 255], i * 4); return d; }; assert.ok(exposure(pic(30), 100) > 2); assert.ok(Math.abs(exposure(pic(110), 100) - 1) < .25); assert.ok(exposure(pic(1), 100) <= 5, 'but never without end'); assert.ok(exposure(pic(230), 100) >= .7); assert.equal(exposure(new Uint8Array(400), 100), 1);
 });

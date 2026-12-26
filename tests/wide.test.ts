@@ -34,4 +34,14 @@ test('no skin stays in the metal of a gun: hands close round it, let go, load an
     for (let f = 0; f < 6; f++) { const d = worst(f === 5 ? PALM : finger(f, H.pose)); if (d <= DEEP) continue; const key = `${n}: ${k ? 'right' : 'left'} ${['forefinger', 'middle finger', 'ring finger', 'little finger', 'thumb', 'palm'][f]}`, r = runs.get(key); if (r && t - r.last < .025) { r.n++; r.last = t; r.d = Math.max(r.d, d); } else { if (r) over(key, r); runs.set(key, { n: 1, last: t, from: t, d }); } } }
   }, 1, [2, 3, 4, 5].filter(i => !process.env.ITEM || i === +process.env.ITEM), true); for (const [k, r] of runs) over(k, r); assert.ok(looked > 400, `${looked}`); assert.deepEqual(bad, []);
 });
+/** An arm behind the wood may touch it where nobody sees that. What must not be seen is an arm that comes out of the middle of a stock with a ragged edge. */
+test('no forearm comes out through a gun where you can see it', () => {
+  const maps = new Map<any, [number, (x: number, y: number, z: number) => number][]>(), torn = new Map<string, [number, number]>(), v = [V(), V(), V()], m = V(), q = V(), o = V(); let looked = 0;
+  scenes((n, t, h) => { looked++; let Fs = maps.get(h.G.hi); if (!Fs) { Fs = []; for (const k of new Set<number>(Object.values(PARTS) as number[])) { const T = near(h.G.hi, [0, 0, 0], 3, false, (p: number, a: any) => p === k ? a : null); if (T.length) Fs.push([k, field(T, .004)]); } maps.set(h.G.hi, Fs); }
+    h.root.updateMatrixWorld(true); const U = h.gunM.u.uPart.value, inv = h.hold.matrix.clone().invert(), L = Fs.filter(([p]) => Math.abs(U[p].determinant()) > 1e-6).map(([p, F]) => [U[p].clone().invert().multiply(inv), F] as const), away = (p: any) => { let d = 9; for (const [M, F] of L) { o.copy(p).applyMatrix4(M); d = Math.min(d, F(o.x, o.y, o.z)); } return d; };
+    for (const a of [h.L, h.R]) { if (!a.visible) continue; const si = a.geometry.getAttribute('skinIndex'), P = a.geometry.getAttribute('position'); a.updateMatrix(); let seen = 0;
+      for (let i = 0; i < P.count; i += 3) { if (si.getX(i) < 16 && P.getZ(i) < .05) continue; /* the hand has tests of its own */ const d = v.map((p, k) => away(a.getVertexPosition(i + k, p).applyMatrix4(a.matrix))); if (Math.min(...d) > -.002 || Math.max(...d) < 0) continue; m.copy(v[0]!).add(v[1]!).add(v[2]!).divideScalar(3); if (!seenAt(m, 78, 1.6)) continue; /* and nothing of the gun in front of it */ const far = m.length(); let hid = false; for (let s = .012; s < Math.min(.45, far - .06) && !hid; s += .006) hid = away(q.copy(m).multiplyScalar(1 - s / far)) < -.0005; if (!hid) seen++; }
+      const key = `${n}: ${a === h.R ? 'right' : 'left'} arm`; if (seen > 3 && seen > (torn.get(key)?.[0] ?? 0)) torn.set(key, [seen, t]); }
+  }, 3, [2, 3, 4, 5]); assert.ok(looked > 200, `${looked}`); assert.deepEqual([...torn].map(([k, [c, t]]) => `${k}, ${c} pieces of it at ${t.toFixed(2)} s`), []);
+});
 void PARTS;

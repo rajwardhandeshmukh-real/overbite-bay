@@ -22,9 +22,9 @@ const ROCK: readonly Key[] = [[.13, 0, 0, 0, 0, 0, 0], [.32, -.012, -.008, .002,
 const lies = (r: Rig, rounds: number, ready: boolean, seated: boolean) => { r.hammer = ready ? GOOD : !rounds && seated ? SPENT : NONE; r.pin = rounds - (ready ? 1 : 0) > 0 ? 0 : 1; };
 export const rifle: Play = {
   hip: [.165, -.222, -.36, .02, .05], aim: [0, 0, -.25, 0, 0], kg: 4.3, hands: 2, reaches: .75, kick: [.17, .3, .06],
-  /* along the action with its name in the light; the bolt turned up and drawn back until the brass and the jewelling show, and home again; the wood; a glint across the front lens; and back to the shoulder */
+  /* turned no further across you, and brought home low: the stock lies between your hand and your shoulder, and the arm would come out through the wood. Along the action with its name in the light; the bolt turned up and drawn back until the brass and the jewelling show, and home again; the wood; a glint across the front lens; and back to the shoulder */
   show: {
-    keys: [[0, .165, -.222, -.36, .02, .05, 0], [.52, .09, -.13, -.36, .05, .95, -.2], [1.12, .045, -.115, -.32, .03, 1.06, -.34], [1.56, -.02, -.16, -.33, .38, .34, .2], [1.9, -.03, -.15, -.29, .6, .04, .42], [2.42, -.012, -.138, -.281, .62, 0, .46], [2.74, 0, -.16, -.33, .42, .28, .2], [3.14, .1, -.11, -.38, .1, .98, -.6], [3.46, .1, -.095, -.4, .07, 1.2, -.9], [4, .13, -.115, -.47, .08, 2.06, -.1], [4.24, .125, -.12, -.46, .1, 2.14, .02], [5, .165, -.222, -.36, .02, .05, 0]],
+    keys: [[0, .165, -.222, -.36, .02, .05, 0], [.52, .09, -.13, -.33, .05, .75, -.2], [1.12, .045, -.115, -.29, .03, .86, -.34], [1.56, -.02, -.16, -.33, .38, .34, .2], [1.9, -.03, -.15, -.29, .6, .04, .42], [2.42, -.012, -.138, -.281, .62, 0, .46], [2.74, 0, -.16, -.33, .42, .28, .2], [3.14, .1, -.11, -.35, 0, .78, -.7], [3.46, .1, -.095, -.37, -.03, 1, -1], [4, .13, -.115, -.47, .08, 2.06, -.1], [4.24, .125, -.12, -.46, .1, 2.14, .02], [4.5, .22, -.3, -.3, .05, .9, 0], [5, .165, -.222, -.36, .02, .05, 0]],
     bare: 2.95, shift: [.6, 3.5], snd: [[.08, 'lift'], [1.65, 'clack'], [1.93, 'draw'], [2.79, 'home'], [3.2, 'wood']],
     left: [HOLD], right: [GRIP, [1.61, .36, 'bolt'], [3.14, .32, 'grip']], rig: { lift: [[1.63, 0], [1.8, 1], [2.66, 1], [2.81, 0]], slide: [[1.8, 0], [2.04, .53], [2.45, .53], [2.67, 0]] },
   },
