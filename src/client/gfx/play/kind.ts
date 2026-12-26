@@ -7,7 +7,7 @@ import type { Part } from '../make/tools.ts';
 export type Place = 'support' | 'mag' | 'port' | 'rack' | 'slide' | 'crank' | 'line' | 'grip' | 'bolt' | 'under' | 'tap' | 'cock' | 'slap' | 'hammer' | 'pin' | 'free' | 'away';
 /** Arrives at this second, having taken this long, there. */
 export type Stop = readonly [at: number, takes: number, where: Place];
-export interface Go { a: Place; b: Place; u: number }
+export interface Go { a: Place; b: Place; u: number; /** The part it holds at `a` goes with it, and the fingers stay shut. */ takes?: boolean }
 /** 0 at rest, 1 all the way: slide or bolt back, bolt handle lifted, cocking handle back, and turned up into its notch, hammer cocked, barrel broken open, latch pressed, pump back, pin drawn, lever let go. `handle` counts turns of a reel, `sag` is how far the line is pulled down. */
 export interface Rig { slide: number; lift: number; cock: number; notch: number; trigger: number; hammer: number; barrel: number; latch: number; pump: number; pin: number; lever: number; handle: number; sag: number }
 export const NAMES = ['slide', 'lift', 'cock', 'notch', 'trigger', 'hammer', 'barrel', 'latch', 'pump', 'pin', 'lever', 'handle', 'sag'] as const satisfies readonly (keyof Rig)[];
@@ -30,7 +30,7 @@ export type Track = readonly (readonly [t: number, v: number])[];
 export type Foley = 'lift' | 'clack' | 'tick' | 'whoosh' | 'rattle' | 'fizz' | 'slap' | 'draw' | 'home' | 'tap' | 'line' | 'sling' | 'blade' | 'wood' | 'cloth' | 'palm' | 'thumb';
 export interface Show { keys: readonly Key[]; /** Little noises, each on the frame of what makes it. */ snd: readonly (readonly [number, Foley])[]; /** Where the two hands go meanwhile, and what moves on the thing itself. */ left?: readonly Stop[]; right?: readonly Stop[]; rig?: Partial<Record<keyof Rig, Track>>; /** The magazine comes this far out of its place. */ slip?: Track; /** The line is let go here. */ pluck?: number; /** With no magazine in it there is nothing more to see after this. */ bare?: number; /** The fingers take a slightly better hold, one after another, from here on. */ shift: readonly number[] }
 /** What is going on with it now, reloads apart. `k`: 0 a shot, 1 a swing, 2 a home run, 3 a throw, and `act` the seconds since. `nth` counts swings, so that they can come from the other side. */
-export interface Now { t: number; act: number; k: number; nth: number; charge: number; ads: number; works: Works; mv: number }
+export interface Now { t: number; act: number; k: number; nth: number; /** What came before this, and how long that had been going when this began: a second cut starts where the first one is. */ was: number; wasK: number; wasNth: number; charge: number; ads: number; works: Works; mv: number; /** 1 at a full run. */ run: number; /** Where in a throw, on the clock of `throws`: 0 when there is none. */ toss: number }
 /** Where it is held this moment, still to be added to. `hide`: it has left the hand. `follow`: how far the elbow swings out with it. */
 export interface Pose { x: number; y: number; z: number; rx: number; ry: number; rz: number; hide: boolean; follow: number }
 /** Moves the parts of the model. */
@@ -38,6 +38,7 @@ export interface Bench {
   /** Turned round its own pivot, and shifted. */ turn: (p: Part, rx: number, ry?: number, rz?: number, dx?: number, dy?: number, dz?: number) => void;
   /** Goes along with another part, turned and shifted on top of that. */ along: (p: Part, on: Part, rx?: number, ry?: number, rz?: number, dx?: number, dy?: number, dz?: number) => void;
   hide: (p: Part) => void;
+  /** It has come off: its pivot is here now, in front of the eye, and it is turned like this, whatever the hand does. */ loose: (p: Part, x: number, y: number, z: number, rx: number, ry: number, rz: number) => void;
   /** This is the part a hand takes hold of when it goes to `mag` or `port`: call it after it has been put where it would be, and before it is hidden. */ lies: (p: Part) => void;
 }
 /** What the parts of the model need to know. */
@@ -58,6 +59,9 @@ export interface Play {
   /** Seconds after a shot at which the action is worked. */ cycle?: readonly { ev: Move; t: number }[];
   /** The small steps of a reload. */ moves?: (p: Plan) => { ev: Move; t: number }[];
   /** Swings, throws, and whatever else moves the whole thing. */ swing?: (n: Now, o: Pose) => void;
+  /** For things that are thrown. The clock runs while the button is held down and waits at `ready`, when everything is prepared; let go early, it gets there `hurry` times as fast; from there it runs on to `end` by itself. Its small steps are told on the pictures that show them, each once in every throw. */
+  throws?: { ready: number; hurry: number; end: number; steps: readonly { ev: Move; t: number }[] };
+  /** There is none to hold: the hand stays down until the next one comes. */ none?: (w: Works, toss: number) => boolean;
   /** Parts that move with it. */ works?: (n: Now, rig: Rig) => void;
   /** Hands that leave their place outside a reload. */ left?: (n: Now) => Go | null; right?: (n: Now) => Go | null;
   /** Puts every part where it is now. */ parts: (b: Bench, s: State) => void;
