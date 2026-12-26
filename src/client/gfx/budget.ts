@@ -6,7 +6,7 @@ export const MAX_TRIS = 244000, MAX_CALLS = 182;
 interface Item { o: THREE.Mesh; view: number; cast: number; vc: number; d: number; n: number; lite: number }
 export interface Scenery { scene: THREE.Scene; world: THREE.Object3D; sun: THREE.DirectionalLight; cam: THREE.PerspectiveCamera; flocks: Flock[]; grass: THREE.Mesh[] }
 /** How far each kind of detail reaches when `t` runs from 0 (everything) to 1 (the least). The least noticeable things go first. `fine` is how near a fish or a person must be to get the detailed model. */
-export const reach = (t: number) => { const e = Math.max(0, t - .75) * 4; return { trees: Math.max(.3, 1 - t * 1.4), fine: 16 - Math.min(1, t * 2.5) * 13 - e * 3, litter: 1 - t * .5 - e * .15, grass: 1 - t * .36 - e * .37, shadow: t <= 0 ? 1e9 : 30 - t * 24 - e * 3.5 }; };
+export const reach = (t: number) => { const e = Math.max(0, t - .75) * 4; return { trees: Math.max(.35, 1 - t * 2), fine: 16 - Math.min(1, t * 2.5) * 13 - e * 3, litter: 1 - t * .5 - e * .15, grass: 1 - Math.max(0, t - .2) * .4 - e * .38, shadow: t <= 0 ? 1e9 : 30 - t * 24 - e * 3.5 }; };
 /** The smallest saving that fits. Goes up at once when it must, and back down slowly, so detail grows back instead of popping. */
 export function choose(now: number, dt: number, fits: (t: number, spare: number) => boolean): number { const N = 16; if (!fits(now, 0)) { for (let i = Math.floor(now * N) + 1; i < N; i++) if (fits(i / N, 0)) return i / N; return 1; } const less = Math.max(0, now - dt * .4); return less < now && fits(less, 6000) ? less : now; }
 
