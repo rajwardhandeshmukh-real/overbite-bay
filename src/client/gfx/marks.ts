@@ -5,6 +5,12 @@ export type Rect = readonly [x: number, y: number, w: number, h: number];
 export interface Engraving { at: Rect; say?: string; font?: string; /** Extra space between the letters. */ gap?: string; /** Something other than words, in white. */ draw?: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => void }
 const SERIAL = '700 31px "Courier New"';
 const stripes: Engraving['draw'] = (c, x, y, w, h) => { for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(x + i * 44, y + h); c.lineTo(x + i * 44 + 22, y + h); c.lineTo(x + i * 44 + 22 + h, y); c.lineTo(x + i * 44 + h, y); c.fill(); } };
+/** The fish on the side of the shotgun, leaping out of an oval, with the jaw that gave the bay its name. */
+const crest: Engraving['draw'] = (c, x, y, w, h) => {
+  const X = (u: number) => x + w * u, Y = (v: number) => y + h * v; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.4; c.beginPath(); c.ellipse(X(.5), Y(.5), w * .485, h * .46, 0, 0, 7); c.stroke(); c.lineWidth = 1.1; c.beginPath(); c.ellipse(X(.5), Y(.5), w * .455, h * .4, 0, 0, 7); c.stroke();
+  c.beginPath(); c.moveTo(X(.17), Y(.49)); c.bezierCurveTo(X(.27), Y(.2), X(.5), Y(.18), X(.68), Y(.44)); c.lineTo(X(.84), Y(.25)); c.lineTo(X(.8), Y(.5)); c.lineTo(X(.86), Y(.74)); c.lineTo(X(.68), Y(.56)); c.bezierCurveTo(X(.52), Y(.76), X(.34), Y(.76), X(.245), Y(.63)); c.lineTo(X(.27), Y(.56)); c.lineTo(X(.18), Y(.56)); c.closePath(); c.fill(); /* fin on the back */ c.beginPath(); c.moveTo(X(.4), Y(.27)); c.lineTo(X(.55), Y(.13)); c.lineTo(X(.58), Y(.35)); c.fill();
+  c.fillStyle = c.strokeStyle = '#000'; c.beginPath(); c.arc(X(.27), Y(.44), 2.6, 0, 7); c.fill(); c.lineWidth = 1.7; c.beginPath(); c.moveTo(X(.36), Y(.32)); c.quadraticCurveTo(X(.4), Y(.5), X(.35), Y(.68)); c.stroke(); for (const [u, v] of [[.45, .42], [.52, .5], [.45, .58], [.59, .46]] as const) { c.beginPath(); c.arc(X(u), Y(v), 3.4, -1.2, 1.2); c.stroke(); } c.fillStyle = c.strokeStyle = '#fff';
+};
 const all = <T extends Record<string, Engraving>>(o: T) => o;
 export const MARKS = all({
   // submachine gun: y 0 to 100
@@ -21,8 +27,9 @@ export const MARKS = all({
 
   // pump shotgun: y 160 to 236
   shred: { at: [0, 162, 480, 72], say: 'MOD. 12 "SHREDDER"', font: '900 44px Arial', gap: '2px' },
-  warn: { at: [486, 162, 150, 72], draw: stripes },
+  crest: { at: [486, 162, 150, 72], draw: crest },
   arrow: { at: [642, 162, 160, 34], say: '12 GA. 2¾ IN.', font: '900 28px Arial' },
+  maker: { at: [808, 162, 214, 34], say: 'OVERBITE BAY ARMS', font: '700 24px Georgia' },
   serialShred: { at: [642, 198, 380, 38], say: 'S/N 5000-03318-K', font: SERIAL },
 
   // hunting rifle: y 240 to 300
