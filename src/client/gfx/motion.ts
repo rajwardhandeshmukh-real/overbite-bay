@@ -60,7 +60,7 @@ export const DRAWN = { rx: 1.25, x: .04, y: .12, z: .12, bend: -.5 } as const;
 export const CAST = .85;
 export function cast(t: number, w: number, o = { rx: 0, x: 0, y: 0, z: 0, bend: 0 }) {
   const D = DRAWN, f = .62 + .38 * w; o.rx = flow([[0, D.rx * w], [.045, D.rx * w - .02 - .05 * w], [.165, -.62 * f], [.27, -.78 * f], [.45, -.42 * f], [CAST, 0]], t); o.x = flow([[0, D.x * w], [.165, -.03 * f], [CAST, 0]], t); o.y = flow([[0, D.y * w], [.05, D.y * w + .012], [.165, .035 * f], [.3, -.02 * f], [CAST, 0]], t); o.z = flow([[0, D.z * w], [.1, -.1 * f], [.165, -.17 * f], [.27, -.15 * f], [CAST, 0]], t);
-  o.bend = flow([[0, D.bend * w], [.07, -.62 * f - .12 * w], [.165, -.1], [.215, .55 * f], [.3, -.2 * f], [.385, .09 * f], [.47, -.04 * f], [.56, 0]], t); return o;
+  o.bend = flow([[0, D.bend * w], [.07, -.62 * f - .12 * w], [.165, -.1], [.215, .34 * f], [.3, -.13 * f], [.385, .06 * f], [.47, -.03 * f], [.56, 0]], t); return o;
 }
 /** One soft line through all of these: it slows down where it turns round, and nowhere else. */
 export function flow(K: Track, t: number): number {
