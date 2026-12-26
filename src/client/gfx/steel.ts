@@ -1,4 +1,4 @@
-// What guns, the briefcase and fishing rods are made of. Physically based, and worked out by the graphics chip from formulas instead of picture files, so it stays sharp at any distance and costs no memory.
+// What guns, blades and fishing rods are made of. Physically based, and worked out by the graphics chip from formulas instead of picture files, so it stays sharp at any distance and costs no memory.
 // Only hardware uses this. Islands, fish and people keep their soft painted look (mat.ts).
 import * as THREE from 'three';
 import { paint, type Geo } from './geo.ts';

@@ -26,7 +26,7 @@ export const rifle: Play = {
     bare: 2.95, shift: [.6, 3.5], snd: [[.08, 'lift'], [1.65, 'clack'], [1.93, 'draw'], [2.79, 'home'], [3.2, 'wood']],
     left: [HOLD], right: [GRIP, [1.61, .36, 'bolt'], [3.14, .32, 'grip']], rig: { lift: [[1.63, 0], [1.8, 1], [2.66, 1], [2.81, 0]], slide: [[1.8, 0], [2.04, .53], [2.45, .53], [2.67, 0]] },
   },
-  out: FAR, drop: { part: 'mag', at: FAR, v: [-.25, -.9, .12] }, brass: { kind: 'brass300', at: ['open', 'back'], v: [1.7, 1.4, .7] }, cycle: [{ ev: 'back', t: .44 }, { ev: 'push', t: .74 }, { ev: 'home', t: .94 }],
+  out: FAR, drop: { part: 'mag', at: FAR, v: [-.25, -.9, .12] }, brass: { kind: 'brass300', at: ['open', 'back'], v: [1.7, 1.4, .7] }, cycle: [{ ev: 'pull', t: .34 }, { ev: 'back', t: .44 }, { ev: 'push', t: .74 }, { ev: 'home', t: .94 }],
   /* empty, it is shut on the last spent case; half loaded, the bolt stands open until there is something to push home */
   resting(w, r) { if (!w.ready && (w.rounds || !w.seated)) r.slide = r.lift = 1; lies(r, w.rounds, w.ready, w.seated); return { gone: !w.seated, live: w.ready }; },
   filling(_g, f, at) {
@@ -62,7 +62,7 @@ export const rifle: Play = {
   },
   /** The right hand leaves the grip to work the bolt between two shots. */
   right(n) { return n.k === 0 && n.act < 1.2 && n.works.ready ? go(WORK, n.act) : null; },
-  moves(P) { const dry = P.kind === 'dry'; return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'in' ? [{ ev: 'lip', t: b.t - .075 }, ...(dry ? [{ ev: 'seat' as const, t: b.t + SLAP }] : [])] : b.ev === 'close' ? [{ ev: 'push', t: b.t - .17 }] : []); },
+  moves(P) { const dry = P.kind === 'dry'; return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'in' ? [{ ev: 'lip', t: b.t - .075 }, ...(dry ? [{ ev: 'seat' as const, t: b.t + SLAP }] : [])] : b.ev === 'open' ? [{ ev: 'pull', t: b.t - .1 }] : b.ev === 'close' ? [{ ev: 'push', t: b.t - .17 }] : []); },
   parts(b, s) {
     const r = s.rig, back = WAY * r.slide; b.turn('slide', 0, 0, TURN * r.lift, 0, 0, back);
     /* the magazine comes out with its front end first, and tips over once it is clear */ const out = clamp(s.slip / .01), free = clamp((s.slip - .034) / .05); b.turn('mag', -.035 * out - .3 * free * free * (3 - 2 * free), 0, 0, 0, -s.slip, 0); b.lies('mag'); if (r.pin > .5) b.along('hammer', 'mag'); else b.hide('hammer'); if (s.gone) { b.hide('mag'); b.hide('hammer'); }
