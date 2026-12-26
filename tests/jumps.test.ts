@@ -47,7 +47,7 @@ class Eye {
   /** Nothing has jumped so far. */
   still(why: string) { good(!this.bad.length, `${why} (${(1 / this.dt).toFixed(0)} pictures a second): ${this.bad.slice(0, 4).join('; ')}`); }
 }
-const each = (f: (fps: number) => void) => { for (const fps of [60, 120, 144]) f(fps); }, wind = (sec: number) => (t: number) => ({ use: true, charge: Math.min(1, t / sec) });
+const each = (f: (fps: number) => void, all = [60, 120, 144]) => { for (const fps of all) f(fps); }, wind = (sec: number) => (t: number) => ({ use: true, charge: Math.min(1, t / sec) });
 /** What you do, and the state it leaves you in. */
 const load = (id: number, w: Works) => (t: number) => ({ works: w, load: going(id, t, w) });
 
@@ -59,7 +59,7 @@ test('put away in the middle of a cut or a throw, a thing goes down out of the p
     for (const at of [.05, .1, .2, .3, .5]) { const e = new Eye(fps, { item: 6 }); e.go(.8, wind(.8)); e.h.do(3); e.go(at).go(1, to); e.still(`grenade thrown ${at} s ago, then ${JSON.stringify(to)}`); }
     for (const at of [.3, 1]) { const e = new Eye(fps, { item: 0 }); e.go(at, t => ({ fs: 1, ...wind(.95)(t) })).go(1, to); e.still(`rod drawn back ${at} s, then ${JSON.stringify(to)}`); }
   }
-}));
+}, [30, 60, 120, 144]));
 test('after a backhand cut the wrist rolls over on the way back, and every cut runs into the next one', () => each(fps => {
   for (const every of [.4333, .5, .6, .75]) { const e = new Eye(fps, { item: 1 }); let turn = 0; for (let k = 0; k < 6; k++) { e.h.do(1); let q = e.h.R.quaternion.clone(); e.go(every, () => { turn = Math.max(turn, q.angleTo(e.h.R.quaternion)); q = e.h.R.quaternion.clone(); return { use: true }; }); } e.go(1.2); good(turn < TURN * e.dt, `${fps}, every ${every}: the hand turns ${(turn * 57.3).toFixed(0)} degrees in one picture`); e.still(`six cuts, one every ${every} s`); }
   /* thrown what was carried with the button held: the machete cuts before it is there, and you see that cut */ for (const from of [{ carry: true }, { item: 3 }]) for (const early of [.02, .08, .12]) { const e = new Eye(fps, { item: 1 }); e.go(.5, from).go(early); e.h.do(1); let far = 9; e.go(.5, () => { if (e.h.item === 1) far = Math.min(far, e.h.hold.position.x); return {}; }); good(far < 0, `${fps}: a cut ${early} s after ${JSON.stringify(from)} is not to be seen, the hand stays at ${far.toFixed(2)}`); e.go(.6); e.still(`a cut ${early} s after ${JSON.stringify(from)}`); }
@@ -87,7 +87,7 @@ test('a grenade thrown while it is still being drawn: the pin that no finger had
 }));
 test('the lever of a grenade flies on, whatever the hand does that threw it: the last one there was, another weapon, a fish', () => each(fps => {
   for (const [n, s] of [['the last one', { works: { ...FULL, rounds: 0 } }], ['another weapon', { item: 3 }], ['a wave', { emote: true }], ['a fish', { carry: true }], ['the sea', { swim: true }]] as [string, object][]) { const e = new Eye(fps, { item: 6 }); e.go(.8, wind(.8)); e.h.do(3); let told = 0, last = e.last.parts.get(PARTS.lever); for (let i = 0; i < fps * .7; i++) { const k = e.said.length; e.go(e.dt, s); if (e.said.slice(k).includes('DROP lever')) told++; const now = e.last.item === 6 ? e.last.parts.get(PARTS.lever) : null; if (last && !now && e.t < .8 + .45) good(told > 0 || Math.max(...last.map(up)) < .02, `${fps}, ${n}: the lever is gone at once ${(e.t - .8).toFixed(2)} s after the throw, ${cm(Math.max(...last.map(up)))} cm up in the picture`); last = now; } good(told < 2, `${n}: one throw, one lever, and not ${told}`); }
-}));
+}, [30, 60, 120, 144]));
 test('looking a thing over once more begins once more, and nothing jumps', () => each(fps => { for (let item = 0; item < 7; item++) for (const at of [.1, 1.2, 2.1, 3]) { const e = new Eye(fps, { item }); e.h.show(); e.go(at); e.h.show(); e.go(1.2); good(e.h.look.on && e.h.look.t < 1.21 && e.h.look.t > .8, `item ${item}: it begins again, ${e.h.look.t.toFixed(2)}`); e.go(4.5); e.still(`item ${item}, looked at again after ${at} s`); } }));
 test('the cast is one movement: out of the wind-up, over the front, and back', () => each(fps => {
   for (const c of [.1, .4, .7, 1.2]) for (const lag of [0, 1, 4, /* a guest hears of his own cast before he sees that the rod is let go */ -1, -5]) { const e = new Eye(fps, { item: 0 }); e.go(c, t => ({ fs: 1, ...wind(.95)(t) })); const r0 = e.h.hold.rotation.x; for (let i = 0; i < lag; i++) e.go(e.dt, { fs: 2 }); e.h.do(3); const r: number[] = [r0]; e.go(.3, t => { r.push(e.h.hold.rotation.x); return lag < 0 && t * 60 < .1 - lag ? { fs: 1, charge: Math.min(1, c / .95) } : { fs: 2 }; }); const low = r.indexOf(Math.min(...r)); for (let i = 1; i <= low; i++) good(r[i]! < r[i - 1]! + .03, `${fps}, drawn back ${c} s, the news ${lag} pictures late: on the way forward it goes back again by ${(r[i]! - r[i - 1]!).toFixed(2)}`); good(r0 - r[low]! > .5, `${(r0 - r[low]!).toFixed(2)} radians`); good(low * e.dt > .1 && low * e.dt < .3, `at the front after ${(low * e.dt).toFixed(2)} s`); e.go(.8, { fs: 2 }).go(.5, { fs: 3 }).go(.4, { fs: 4 }).go(1, { fs: 5, tension: .8, use: true }).go(1); e.still(`cast after ${c} s`); }
