@@ -27,7 +27,14 @@ Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows ve
 - **The reflections are made live, not from photos.** You asked for no downloaded pictures at the start, and this way the gun mirrors the place you are really in.
 - **They are still built from formulas and triangles,** at most 15,000 for the one in your hands, so that the game runs on an ordinary laptop. They look like the real ones; they are not photographs.
 
-**This changes how the game plays.** The flare pistol holds one flare instead of four, but each one hurts about twice as much. The submachine gun has 30 rounds instead of 36 and shoots faster. If your bag held more than it can now, you start with a full bag. Nothing else in your save changes.
+**This changes how the game plays.** The flare pistol holds one flare instead of four, but each one hurts about twice as much. The submachine gun has 30 rounds instead of 36, fires a real 720 a minute at 8 damage each, and wanders in long bursts, so fire short ones. Bags are smaller for two guns: 24 flares (a box of 6 for $6) and 300 submachine gun rounds (a box of 60 for $12). If your bag held more, you start with a full one. Nothing else in your save changes.
+
+**Also fixed on the way:**
+- Pressing R right after a shot waits for the pump or the bolt and then reloads by itself. Before, it broke the movement off in the middle.
+- The rifle comes up to your eye before you see through its scope.
+- Hands no longer jump when you change weapon, break off a reload or drop a fish, and fingers no longer go through the metal.
+- Friends close their hands round what they hold, their feet stay where they put them, and a fish they carry lies in their arms.
+- Behind a menu the island is drawn half as often, which leaves your Mac more room.
 
 **Everyone needs 2.7.0.** Send your friend the new file. An older copy gets a "different game version" message.
 

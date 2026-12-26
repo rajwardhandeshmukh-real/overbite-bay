@@ -292,4 +292,10 @@ The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a 
 - **Your bag still fits.** A save with more rounds than a bag now holds starts with a full bag; nothing else in a save changes.
 - **"Last bullet" is not given for the flare pistol.** With one round in it, every shot would be the last.
 - **Everybody needs 2.7.0.** The guns hold different numbers of rounds, so an older copy gets the "different game version" message.
+- **The submachine gun fires at its real pace:** 720 rounds a minute at 8 damage each. A full second of fire does 96 damage. Before, the shop said one pace and the gun quietly rounded it to another. A full bag now does about a tenth less damage in all.
+- **Long bursts wander.** The shop always said that short bursts keep it steady, but the spread never grew. Now five rounds fly straight, a whole magazine ends almost twice as wide, and half a second of rest brings it back.
+- **You pull its stock out when you aim,** like the real one. Pushed in, the end plate stood right in front of your eye.
+- **R pressed right after a shot waits for the pump or the bolt,** and the reload then starts by itself.
+- **You look through the telescope when the rifle is at your eye,** about a tenth of a second after you start to aim. Before, the picture came before the rifle did.
+- **A light fish carried by one friend is drawn in that friend's arms.** In the rules it is held further out, where it looks right from their own eyes. A heavy fish stays where the rules have it, because somebody has to aim at it to help.
 - **The reflections are a small live picture of the surroundings,** one of its six sides drawn anew in every picture, instead of a finished photo of some other place. That keeps it cheap enough for a laptop, and it is what you really stand next to.
