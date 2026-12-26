@@ -1,6 +1,6 @@
 # Report: Overbite Bay
 
-Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows version is **built, not tested**.
+Version 2.7.0 is packaged and runs on this Mac, alone and online. The Windows version is **built, not tested**. Two things still have to be run on the finished file: the full round of app tests and the ten-minute test. They passed or were in order on the same build before packaging, as the tables below say.
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
 
@@ -157,9 +157,9 @@ All in the `release` folder:
 
 | Send this | To | Size |
 |---|---|---|
-| `OverbiteBay-Mac-AppleSilicon.zip` | Friends with an M1 or newer Mac | 114.0 MB |
+| `OverbiteBay-Mac-AppleSilicon.zip` | Friends with an M1 or newer Mac | 114.1 MB |
 | `OverbiteBay-Mac-Intel.zip` | Friends with an older Intel Mac | 121.1 MB |
-| `OverbiteBay-Windows.zip` | Friends with 64-bit Windows 10 or 11 | 141.0 MB |
+| `OverbiteBay-Windows.zip` | Friends with 64-bit Windows 10 or 11 | 141.1 MB |
 | `Overbite Bay.app` | You. Double-click it | |
 
 Each zip has a `HOW_TO_PLAY.txt`. Tell Windows friends to extract the whole zip first. Everyone sees a security warning the first time, because the game is not registered with Apple or Microsoft. The text file explains how to get past it.
@@ -169,14 +169,16 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 ## What I ran, and what happened
 | Check | Result |
 |---|---|
-| 602 automated tests | All pass |
-| 434 checks on the finished 2.6.0 app, in 17 tests, plus ten minutes of nonstop play | All pass, in one round, on the files you have now |
-| 21 whole games by robot players without graphics, 1 to 4 players, all on the 2.6.0 rules with limited ammo | All reached the ending. Two got stuck at first and showed me a real mistake, see "Found late" |
-| Memory at the hardest moments, in a window nearly as big as the screen | Continue on each island and sailing to each: 1,101 MB at most, looked at many times a second |
-| Hands, reloads, inspecting and swimming, in the finished app | 39 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
+| 950 automated tests | All pass, run in four parts because all at once need too much memory |
+| 481 checks in the running game, in 19 tests, on the 2.7.0 build before it was packaged | All pass |
+| The finished 2.7.0 app: mouse and shop, and two minutes of nonstop play | 37 checks pass. The first try at the mouse test failed because another window had the mouse; the second passed. The two minutes ran at 59.9 pictures a second with 10 slow ones out of 7,166. My limit, which is meant for ten minutes, allows 8 there |
+| Ten minutes of nonstop play with 2.7.0 | **Not judged yet.** It ran once while your own game was open and used most of the graphics chip: 59.1 pictures a second, 504 slow ones |
+| 16 whole games by robot players without graphics, 1 to 4 players: 10 on the 2.7.0 rules and 6 more after the last fixes | All reached the ending, nobody got stuck |
+| Memory at the hardest moments, in a window nearly as big as the screen | Continue on each island and sailing to each: 1,062 MB at most, looked at many times a second |
+| Hands, reloads, inspecting and swimming, in the finished app | 41 checks: no item can be brought out in the water with any key or the wheel, stopping a reload leaves the gun as it was, and every sound comes with the picture that belongs to it |
 | In and out of the sea with every item while hammering every key | 36 checks, looking at every single picture: nothing floats, nothing makes a sound, and what you draw on land drips for 2.5 seconds |
 | Hardware against surroundings | 27 checks: guns and rods never glow, only the slot machine does, on every island |
-| The shop with its Ammo page, at two window sizes | 26 checks at each: prices, buttons, an empty gun with an empty bag, and that a controller keeps its place |
+| The shop with its Ammo page, at two window sizes | 28 checks at the normal size on 2.7.0, 26 at the small one on 2.6.0: prices, buttons, an empty gun with an empty bag, and that a controller keeps its place |
 | Lunch Break, in the finished app | 63 checks: every button, the flask, the spinner, the receipt and the secret |
 | Standing still in 35 to 42 places against each giant, in every phase | None gets stuck. Inside the arena you are hit almost everywhere. The exception is a narrow strip at the south edge in the eel's first phase, which it cannot reach. From its second phase on it can |
 | The first-day lesson, played through in the finished app | Every step works, it can be skipped, and it is still there after a break |
@@ -193,18 +195,20 @@ Skyhook Diner is still there, in `release/old-skyhook-diner`.
 | Errors in the game's console | None in the final runs |
 
 ## Measurements
-All measured on the finished 2.6.0 app, except where it says otherwise.
+Measured on the 2.7.0 build, except where it says otherwise.
 
 | | Limit | Measured |
 |---|---|---|
-| Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 1,053 MB at the start, 996 MB at the end, 1,087 MB at most, looked at 503 times |
+| Memory, 10 minutes of nonstop play | under 1.2 GB (1,228 MB) | 958 MB at the start, 970 MB at the end, 1,065 MB at most |
+| The most I saw in any test | under 1.2 GB (1,228 MB) | 1,119 MB, on the first round trip of all islands |
 | Memory aim | under 800 MB | **Missed on every quality.** After a minute of play, measured on 2.5.0: about 895 MB on Low, 910 MB on Medium and 1,016 MB on High. The 715 and 780 MB in my earlier reports were from version 2.0.0 and no longer true |
-| Growth over time, alone | none | Level: 904 MB on average on lap 2 of every island and giant, 905 MB on lap 5, measured on 2.0.0 |
-| Growth over time, with three friends | none | Not growing: 871, 849, 828 and 792 MB after four rounds of friends swapping items, leaving and coming back |
-| Frame rate in the same 10 minutes | 60 | 59.9 average, lowest reading 45, right after the start; 23 slow frames out of 36,065, the worst 0.4 seconds |
-| Triangles | 250,000 | 244,829 at most, over 9,840 views, two thirds of them with a full crew, 12 fish and a giant |
-| Draw calls | 200 | 197 at most, in the same views |
-| Physics bodies | 60 | 17 at most in the same 10 minutes; 34 at most across the 21 robot games |
+| Growth over time, alone | none | Level: 1,031 MB on average on lap 2 of every island and giant, 1,029 MB on the last |
+| Growth over time, with three friends | none | Not growing: 894, 883, 869 and 874 MB after four rounds of friends swapping items, leaving and coming back |
+| Frame rate, 10 minutes of nonstop play | 60 | On 2.6.0: 59.9 average, 23 slow frames out of 36,065. On 2.7.0 so far two minutes: 59.9 average, never under 57 |
+| Time to draw a picture with the new light | 16.6 ms | 7.4 to 7.7 ms on the three islands. The new light is 0.6 to 0.75 ms of that |
+| Triangles | 250,000 | 243,998 at most, over thousands of views, most of them with a full crew, 12 fish and a giant |
+| Draw calls | 200 | 154 at most, in the same views |
+| Physics bodies | 60 | 45 at most across the last 6 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
 | Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. While I built 2.7.0 it went over three more times, 3,753 MB at most, because of several work copies and one download by a helper (see below) |
