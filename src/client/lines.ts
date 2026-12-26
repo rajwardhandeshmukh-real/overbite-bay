@@ -3,7 +3,7 @@ import { NPCS } from '../shared/content.ts';
 
 /** What an islander shouts, by what was done to them: a swing, a bullet, something thrown, a bang nearby, a live fish. */
 export const SHOUT: readonly (readonly string[])[] = [
-  ['I have a pension!', 'I am on lunch!', 'There are witnesses!', 'That is assault!', 'Not the good knee!', 'I know a lawyer!'],
+  ['I have a pension!', 'I am on lunch!', 'There are witnesses!', 'That is assault!', 'I already had a haircut!', 'I know a lawyer!'],
   ['Is this how I go?', 'I am not a fish!', 'I have dependants!', 'Put it in writing!', 'You missed my heart!', 'Ricochet! Everybody down!'],
   ['Who throws that?', 'I felt that!', 'That was somebody once!', 'I will be sending a bill!', 'Use your words!'],
   ['My ears!', 'Not again!', 'Somebody update my will!', 'I saw my grandmother!', 'We talked about this!'],
@@ -23,7 +23,7 @@ export const MEMOS: readonly string[] = [
   'This was on the risk assessment. You signed the risk assessment.',
   'Nobody has been told. It seemed kinder.',
   'A replacement was interviewed this morning. Nice person.',
-  'We would like the briefcase back.',
+  'We would like the machete back. Wash it first.',
   'Your life insurance is with us, so do not get your hopes up.',
   'Thoughts and prayers have been approved. Money has not.',
   'Human Resources would like to know if that was on purpose.',
@@ -47,6 +47,7 @@ export const NOTICES: readonly string[] = [
   'Notice: the company picnic will go ahead, with fewer plates.',
   'Notice: days since the last incident. We ran out of zeros.',
   'Notice: the first aid kit is a stapler and a positive attitude.',
+  'Notice: the pineapple in the fruit basket is not fruit.',
   'Notice: please label your lunch. Please label your fingers.',
   'Notice: morale will be collected at the end of the shift.',
   'Notice: the dental plan does not cover teeth that are not yours.',

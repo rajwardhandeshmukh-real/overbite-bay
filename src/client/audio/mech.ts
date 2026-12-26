@@ -26,7 +26,7 @@ const FAR: typeof OWN = {
 export const MECH = (id: number, ev: BeatName | Move, own: boolean): readonly Part[] => (own ? undefined : FAR[id]?.[ev]) ?? OWN[id]?.[ev] ?? [];
 
 /** Everything that can fall out of your hands: magazines, the case of each cartridge, the lever of a grenade, and the grenade. */
-export type Dropped = 'mag' | 'brass9' | 'brass300' | 'hull' | 'flarecase' | 'spoon' | 'grenade';
+export type { Dropped } from '../gfx/spent.ts'; import type { Dropped } from '../gfx/spent.ts';
 /** What that sounds like when it lands. surf is a MAT number: sand and grass are soft, metal counts as rock, and the sea takes everything the same way, by weight. */
 export const dropped = (what: Dropped, surf: number, wet: number): string => surf === 4 ? what === 'mag' || what === 'grenade' ? 'drop.plop' : 'drop.plip' : `drop.${what}.${surf === 2 ? 'wood' : surf === 3 || surf === 5 ? 'rock' : wet > .3 ? 'wet' : 'sand'}`;
 

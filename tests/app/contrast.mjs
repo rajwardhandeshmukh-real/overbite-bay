@@ -1,6 +1,6 @@
 // The visual contrast check: whatever you hold is lit like hardware on a grey day and never shines like a lamp. contrast.mjs [islands]
 import { start, sleep } from './drive.mjs'; import { newRun, newSave } from '../../src/shared/save.ts';
-let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n} ${x}`); }, NAMES = ['driftwood rod', 'carbon rod', 'briefcase', 'flare pistol', 'staple gun', 'shredder', 'rifle', 'fizz'];
+let bad = 0; const ok = (n, v, x = '') => { if (!v) bad++; console.log(`${v ? 'PASS' : 'FAIL'}  ${n} ${x}`); }, NAMES = ['driftwood rod', 'carbon rod', 'machete', 'flare pistol', 'submachine gun', 'shotgun', 'rifle', 'grenade'];
 for (const isle of (process.argv[2] ?? '0,1,2').split(',').map(Number)) {
   const s = newSave('test-token-0000-abcdefabcdef'); s.run = { ...newRun(), isle, open: 3, coins: 9000, weapons: [true, true, true, true, true, true], rods: [true, true, true, true] }; s.hints = ['lesson', 'style', 'kill', 'launch', 'sea', 'hurt', 'gold', 'dry', 'denture', 'look'];
   const g = await start('contrast', { size: [960, 600], save: s, settings: { quality: 1 }, nosound: true }), ev = (f, a) => g.page.evaluate(f, a); await g.click('Continue'); await sleep(3000);

@@ -3,23 +3,26 @@
 import * as THREE from 'three';
 import { U } from './mat.ts';
 /** By quality: one pixel here covers this many of the real picture; and how many places are looked at along each line of sight, near your hands, and on the way to the sun. */
-export const RAY = [{ part: 6, steps: 6, close: 0, stream: 8 }, { part: 4, steps: 11, close: 5, stream: 12 }, { part: 4, steps: 16, close: 7, stream: 16 }] as const;
+export const RAY = [{ part: 6, steps: 6, close: 0, stream: 8 }, { part: 4, steps: 9, close: 4, stream: 10 }, { part: 4, steps: 12, close: 5, stream: 12 }] as const;
 /** Holes that light falls through. `m`: turns of the pattern per metre. `lo`, `hi`: where shade ends and full light begins. `run`: how much the pattern is drawn out along one side. */
 export interface Holes { m: number; lo: number; hi: number; run: number; seed: number; drift: number }
-export const GAPS: Holes = { m: .036, lo: .465, hi: .575, run: 1, seed: .37, drift: .0045 }, BLADES: Holes = { m: 1.05, lo: .465, hi: .565, run: .24, seed: .71, drift: .011 };
+export const GAPS: Holes = { m: .022, lo: .465, hi: .595, run: 1, seed: .37, drift: .0035 }, BLADES: Holes = { m: 1.12, lo: .465, hi: .555, run: .3, seed: .71, drift: .009 };
 type V3 = { x: number; y: number; z: number };
 /** Two directions across the light, at right angles to it and to each other. */
 export function across(s: V3, x = new THREE.Vector3(), y = new THREE.Vector3()) { x.set(s.z, 0, -s.x); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); y.set(s.x, s.y, s.z).cross(x).normalize(); return { x, y }; }
+/** The fine blades are sheets of light, and they lean over by this much. Upright ones would be edge on when you look across the light, and there would be nothing to see of them. */
+export const LEAN = .62;
+export function lean(X: THREE.Vector3, Y: THREE.Vector3, x = new THREE.Vector3(), y = new THREE.Vector3()) { const c = Math.cos(LEAN), s = Math.sin(LEAN); x.copy(X).multiplyScalar(c).addScaledVector(Y, s); y.copy(Y).multiplyScalar(c).addScaledVector(X, -s); return { x, y }; }
 /** How much light falls through at a place `a`, `b` metres across it: the same sum as in the shader. */
 export function through(W: Uint8Array, H: Holes, a: number, b: number, t: number): number { const S = Math.sqrt(W.length / 4), at = (u: number, v: number) => { u = (u - Math.floor(u)) * S - .5; v = (v - Math.floor(v)) * S - .5; const x = Math.floor(u), y = Math.floor(v), f = u - x, g = v - y, q = (i: number, j: number) => W[(((j + S) % S) * S + (i + S) % S) * 4 + 3]! / 255; return (q(x, y) * (1 - f) + q(x + 1, y) * f) * (1 - g) + (q(x, y + 1) * (1 - f) + q(x + 1, y + 1) * f) * g; }, u = a * H.m + t * H.drift, v = b * H.m * H.run + t * H.drift * .5, n = at(u, v) * .64 + at(u * 2.9 + H.seed, v * 2.9 + H.seed) * .36, k = Math.min(1, Math.max(0, (n - H.lo) / (H.hi - H.lo))); return k * k * (3 - 2 * k); }
-const n = (x: number) => x.toFixed(5), holes = (name: string, H: Holes, slip = '') => `float ${name}(vec3 p){ vec2 q=(vec2(dot(p,uBeamX),dot(p,uBeamY))${slip})*vec2(${n(H.m)},${n(H.m * H.run)})+uTime*vec2(${n(H.drift)},${n(H.drift * .5)}); float a=textureLod(uWater,q,0.).a*.64+textureLod(uWater,q*2.9+${n(H.seed)},0.).a*.36; return smoothstep(${n(H.lo)},${n(H.hi)},a); }`;
+const n = (x: number) => x.toFixed(5), holes = (name: string, H: Holes, x = 'uBeam', slip = '') => `float ${name}(vec3 p){ vec2 q=(vec2(dot(p,${x}X),dot(p,${x}Y))${slip})*vec2(${n(H.m)},${n(H.m * H.run)})+uTime*vec2(${n(H.drift)},${n(H.drift * .5)}); float a=textureLod(uWater,q,0.).a*.64+textureLod(uWater,q*2.9+${n(H.seed)},0.).a*.36; return smoothstep(${n(H.lo)},${n(H.hi)},a); }`;
 /** Shared by the rays and by everything they fall on. `uHold`: 1 while a rod or a weapon is in your hands, 0 for a fish. `uGrip`: where it is. `uSlip`, `uCalm`: see Slip. */
-export const beamU = { uBeamX: { value: new THREE.Vector3(1, 0, 0) }, uBeamY: { value: new THREE.Vector3(0, 0, 1) }, uHold: { value: 0 }, uGrip: { value: new THREE.Vector3() }, uSlip: { value: new THREE.Vector2() }, uCalm: { value: 1 } };
+export const beamU = { uBeamX: { value: new THREE.Vector3(1, 0, 0) }, uBeamY: { value: new THREE.Vector3(0, 0, 1) }, uBladeX: { value: new THREE.Vector3(1, 0, 0) }, uBladeY: { value: new THREE.Vector3(0, 0, 1) }, uHold: { value: 0 }, uGrip: { value: new THREE.Vector3() }, uSlip: { value: new THREE.Vector2() }, uCalm: { value: 1 } };
 /** The share of light in the fine blades on average. What they fade to when they would pass too quickly. */
 export const MEAN = .4;
-export const GLSL_HOLES = `uniform vec3 uBeamX,uBeamY; uniform vec2 uSlip; uniform float uCalm; ${holes('gaps', GAPS)} ${holes('blade0', BLADES, '+uSlip')} float blades(vec3 p){ return mix(${n(MEAN)},blade0(p),uCalm); }`;
+export const GLSL_HOLES = `uniform vec3 uBeamX,uBeamY,uBladeX,uBladeY; uniform vec2 uSlip; uniform float uCalm; ${holes('gaps', GAPS)} ${holes('blade0', BLADES, 'uBlade', '+uSlip')} float blades(vec3 p){ return mix(${n(MEAN)},blade0(p),uCalm); }`;
 /** At most this many fine blades cross what you hold in a second, and how wide one is, dark part included, in metres. */
-export const PASS = 1.6, WIDE = .19;
+export const PASS = 1.6, WIDE = .18;
 /** The fine blades stand still in the air while you look about. But nobody may run through them at sixteen a second: that would flicker. So when you walk, they come along with you, slowly falling behind; and when the thing in your hand swings through them quickly, they fade into even light. */
 export class Slip {
   readonly o = new THREE.Vector2(); calm = 1; private a = 0; private b = 0; private c = 0; private d = 0; private on = false;
@@ -35,14 +38,18 @@ export const emphasis = (s: { item: number; carry: boolean; aim: boolean; hidden
  * The shade on them is that of the island only. In the sharp shadow map your own body stands where your eyes are, with a copy of the same gun in its hands, and everything you hold would always be in the dark. */
 export function striped(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }, declared = false): void {
   Object.assign(s.uniforms, beamU, { uWater: U.uWater, uTime: U.uTime }); s.fragmentShader = s.fragmentShader.replace('void main() {', `${declared ? '' : 'uniform sampler2D uWater;'} uniform float uHold; ${GLSL_HOLES}
-/* in a beam it is brighter than plain sun, between two it is nearly shade */ float beams( vec3 p ) { return mix( 1., .3 + 1.95 * blades( p ) * ( .5 + .5 * gaps( p ) ), uHold ); }\nvoid main() {`).replace(/\( directLight\.visible && receiveShadow \) \? cascade\( getShadow\( directionalShadowMap.*? vWP \) : 1\.0/, 'beams( vWP ) * farShade( vWP )');
+/* in a beam it is brighter than plain sun, between two it is nearly shade */ float beams( vec3 p ) { return mix( 1., .22 + 2.7 * blades( p ) * ( .65 + .35 * gaps( p ) ), uHold ); }\nvoid main() {`).replace(/\( directLight\.visible && receiveShadow \) \? cascade\( getShadow\( directionalShadowMap.*? vWP \) : 1\.0/, 'beams( vWP ) * farShade( vWP )');
   /* hardware only: `declared` is the hands. Steel is dark in itself and shows what is around it, so most of its light never comes straight from the sun */
   if (!declared) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
- if( uHold > .001 ) { /* worked metal is a mirror for the sheets of light that hang in the air beside it: bands travel along it as you turn, brighter in one, darker between two, and the same on the whole */ vec3 off=inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix )*.12; float b=blades( vWP + off )*( .5 + .5*gaps( vWP ) ); vec3 k=vec3( mix( 1., .5 + 1.7*b, uHold ) ); radiance*=k;
+ if( uHold > .001 ) { float dull=smoothstep( .1, .34, roughnessFactor );
+ /* worked metal is a mirror for the sheets of light that hang in the air beside it: bands travel along it as you turn, brighter in one, darker between two, and the same on the whole. A clear mirror shows the island instead, and only a trace of them */
+ vec3 off=inverseTransformDirection( reflect( -geometryViewDir, geometryNormal ), viewMatrix )*.12; float b=blades( vWP + off )*( .65 + .35*gaps( vWP ) ); vec3 k=vec3( mix( 1., mix( .86 + .45*b, .5 + 1.9*b, dull ), uHold ) ); radiance*=k;
  #ifdef USE_CLEARCOAT
  clearcoatRadiance*=k;
  #endif
+ /* and nothing that is carried about is ever quite clean: a film of oil and dust catches the light where a beam lies on it */
+ reflectedLight.directDiffuse+=directLight.color*max( dot( geometryNormal, directLight.direction ), 0. )*( .012 + .03*dull*( .3 + metalnessFactor ) )*uHold;
  }
 #endif`);
 }
@@ -59,7 +66,7 @@ export class Rays {
   a: THREE.WebGLRenderTarget | null = null; b: THREE.WebGLRenderTarget | null = null; mat: THREE.ShaderMaterial; soft: THREE.ShaderMaterial; private on = { x: 0, y: 0, k: 0 };
   constructor() {
     const mk = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader, uniforms, depthTest: false, depthWrite: false });
-    this.mat = mk(`varying vec2 v; precision highp sampler2DShadow; uniform sampler2D d,t,uWater; uniform sampler2DShadow uNear,uFar; uniform mat4 nearM,uFarM,cw; uniform vec4 lens; uniform vec3 eye,uSun,col,sky,sunP,uGrip,much; uniform ivec3 steps; uniform float uTime,uFarK,air,uHold,under,aspect,hasNear; ${GLSL_HOLES} ${GLSL_FAR}
+    this.mat = mk(`varying vec2 v; precision highp sampler2DShadow; uniform sampler2D d,t,uWater; uniform sampler2DShadow uNear,uFar; uniform mat4 nearM,uFarM,cw; uniform vec4 lens; uniform vec3 eye,uSun,col,sky,sunP,uGrip,much; uniform ivec3 steps; uniform float uTime,uFarK,air,uHold,under,aspect,hasNear; const float MEAN=${n(MEAN)}; ${GLSL_HOLES} ${GLSL_FAR}
 /* sixteen places in the grain, so that the softening afterwards finds each of them once and nothing is left of it */ const float B[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
 /* does the sun reach this place? The sharp shadows near you, the painted ones beyond them */
 float painted(vec3 p){ vec3 q=(uFarM*vec4(p,1.)).xyz; return uFarK<.5||q.x<.01||q.y<.01||q.x>.99||q.y>.99||q.z>1.?1.:texture(uFar,q); }
@@ -67,16 +74,16 @@ float painted(vec3 p){ vec3 q=(uFarM*vec4(p,1.)).xyz; return uFarK<.5||q.x<.01||
 float lit(vec3 p){ if(hasNear>.5&&!own(p)){ vec4 q=nearM*vec4(p,1.); if(q.x>.02&&q.y>.02&&q.x<.98&&q.y<.98&&q.z<1.) return texture(uNear,q.xyz); } return painted(p); }
 /* under water the waves gather the light in moving columns */ float column(vec3 p){ vec2 q=vec2(dot(p,uBeamX),dot(p,uBeamY))*.13; float t=uTime*.03; return pow(min(textureLod(uWater,q+t,0.).b,textureLod(uWater,q*1.21-t*.8+.4,0.).b)*2.6,1.4); }
 void main(){ float raw=textureLod(d,v,0.).r; bool mine=raw<.05; float z=lin(mine?raw*20.:raw); vec3 r=vec3((v*2.-1.)*lens.zw,-1.); float l=length(r); vec3 rd=mat3(cw)*(r/l); float L=min(z*l,under>.5?18.:52.);
- ivec2 g4=ivec2(gl_FragCoord.xy)&3; float j=(B[g4.y*4+g4.x]+.5)/16., c=dot(rd,uSun), ph=.24+.5*pow(max(c*.5+.5,0.),4.)+1.2*pow(max(c,0.),10.), s=0., f=0., g=0.;
- for(int i=0;i<steps.x;i++){ float u=(float(i)+j)/float(steps.x), k=L*u*u; vec3 p=eye+rd*k; if(under>.5) s+=column(p)*exp(min(p.y,0.)*.12-k*.09)*u; else s+=(lit(p)*gaps(p)-.27)*exp(-max(p.y,0.)*.05)*u; /* measured from ordinary haze: between two shafts the air is darker than usual, or it would all be one bright fog */ } s*=2.*L/float(steps.x);
+ ivec2 g4=ivec2(gl_FragCoord.xy)&3; float j=(B[g4.y*4+g4.x]+.5)/16., c=dot(rd,uSun), ph=.55+.6*pow(max(c*.5+.5,0.),4.)+1.2*pow(max(c,0.),10.), s=0., f=0., g=0.;
+ for(int i=0;i<steps.x;i++){ float u=(float(i)+j)/float(steps.x), k=L*u*u; vec3 p=eye+rd*k; if(under>.5) s+=column(p)*exp(min(p.y,0.)*.12-k*.09)*u; else { float h=gaps(p); s+=((h>.004?h*lit(p):0.)-(.27-.12*max(c,0.)))*exp(-max(p.y,0.)*.05)*u; } /* measured from ordinary haze: between two shafts the air is darker than usual, or it would all be one bright fog. Towards the sun less is taken away: haze throws most of the light onwards, so there it is brightest */ } s*=2.*L/float(steps.x);
  /* round what you hold: only where the line of sight comes near it */
- if(uHold>.01&&steps.y>0){ vec3 h=uGrip-eye; float m=max(dot(h,rd),.2), a=max(.13,m-.75), b=min(L,m+1.); if(b>a){ float q=(b-a)/float(steps.y); for(int i=0;i<steps.y;i++){ vec3 p=eye+rd*(a+q*(float(i)+j)), o=p-uGrip; f+=(blades(p)-.26)*exp(-dot(o,o)*3.2)*smoothstep(.02,.34,abs(dot(p-eye,uBeamX))); /* they are upright sheets: one that goes right through your eye would be seen from its edge, as a line sharp as a knife */ } f*=q*painted(uGrip+uSun*.3)*(.3+.7*gaps(eye)); } }
+ if(uHold>.01&&steps.y>0){ vec3 h=uGrip-eye; float m=max(dot(h,rd),.2), a=max(.13,m-.75), b=min(L,m+1.); if(b>a){ float q=(b-a)/float(steps.y); for(int i=0;i<steps.y;i++){ vec3 p=eye+rd*(a+q*(float(i)+j)), o=p-uGrip; f+=(blades(p)-MEAN)*exp(-dot(o,o)*4.)*smoothstep(.02,.34,abs(dot(p-eye,uBladeX))); /* they are sheets: one that goes right through your eye would be seen from its edge, as a line sharp as a knife */ } f*=q*painted(uGrip+uSun*.3)*(.5+.5*gaps(eye)); } }
  /* light that streams past things from the sun itself: how much open, bright sky lies between here and there */
  if(sunP.z>.002){ vec2 q=v, e=(sunP.xy-v)*.97/float(steps.z); float w=1., W=0.; q+=e*j; for(int i=0;i<steps.z;i++){ vec2 h=clamp(q,.002,.998); if(textureLod(d,h,0.).r>=.99999){ vec3 k=textureLod(t,h,0.).rgb; g+=smoothstep(.3,1.7,max(k.r,max(k.g,k.b)))*w; } W+=w; w*=.94; q+=e; } vec2 o=(sunP.xy-v)*vec2(aspect,1.); g*=exp(-dot(o,o)*2.4)*sunP.z/W*(1.-exp(-L*.09)); }
- gl_FragColor=vec4(col*(s*air*ph*.02*much.x+f*uHold*sqrt(air)*(.16+ph*.34)*much.y)+sky*g*air*.6*much.z,gulf(raw)); }`,
+ gl_FragColor=vec4(col*(s*air*ph*.02*much.x+f*uHold*sqrt(air)*(.75+ph*.27)*much.y)+sky*g*air*.6*much.z,gulf(raw)); }`,
       { d: { value: null }, t: { value: null }, uWater: U.uWater, uNear: { value: null }, hasNear: { value: 0 }, nearM: { value: new THREE.Matrix4() }, uFar: U.uFar, uFarM: U.uFarM, uFarK: U.uFarK, cw: { value: new THREE.Matrix4() }, lens: { value: new THREE.Vector4() }, eye: { value: new THREE.Vector3() }, uSun: U.uSun, col: { value: new THREE.Color() }, sky: { value: new THREE.Color() }, sunP: { value: new THREE.Vector3() }, uTime: U.uTime, air: { value: 1 }, under: { value: 0 }, aspect: { value: 1 }, /* how much of each kind: shafts, blades, streams */ much: { value: new THREE.Vector3(1, 1, 1) }, steps: { value: new THREE.Vector3() }, ...beamU });
     this.soft = mk(`varying vec2 v; uniform sampler2D a;
-void main(){ /* sixteen neighbours, which is one whole tile of the grain, and none from the other side of an edge */ ivec2 p=ivec2(gl_FragCoord.xy), m=textureSize(a,0)-1; float z=texelFetch(a,p,0).a, W=1e-4; vec3 s=vec3(0.); for(int y=-2;y<2;y++) for(int x=-2;x<2;x++){ vec4 q=texelFetch(a,clamp(p+ivec2(x,y),ivec2(0),m),0); float k=(q.a-z)/(z*.1+.03); k*=k; float w=1./(1.+k*k); s+=q.rgb*w; W+=w; } gl_FragColor=vec4(s/W,z); }`, { a: { value: null } });
+void main(){ /* the neighbours that make up one whole tile of the grain, and that tile smoothed once more over its next place: nothing of the grain is left, not even where the light changes quickly. And none from the other side of an edge */ const float K[5]=float[5](1.,2.,2.,2.,1.); ivec2 p=ivec2(gl_FragCoord.xy), m=textureSize(a,0)-1; float z=texelFetch(a,p,0).a, W=1e-4; vec3 s=vec3(0.); for(int y=0;y<5;y++) for(int x=0;x<5;x++){ vec4 q=texelFetch(a,clamp(p+ivec2(x,y)-2,ivec2(0),m),0); float k=(q.a-z)/(z*.1+.03); k*=k; float w=K[x]*K[y]/(1.+k*k); s+=q.rgb*w; W+=w; } gl_FragColor=vec4(s/W,z); }`, { a: { value: null } });
   }
   size(w: number, h: number, q: number) { this.a?.dispose(); this.b?.dispose(); const k = RAY[q]!, mk = () => new THREE.WebGLRenderTarget(Math.ceil(w / k.part), Math.ceil(h / k.part), { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }); this.a = mk(); this.b = mk(); (this.mat.uniforms.steps!.value as THREE.Vector3).set(k.steps, k.close, k.stream); /* a number and not a different program: changing the setting must not make the picture stick */ }
   /** `pass` draws one of the materials over the whole of a picture. `main` is the finished scene, with its depth. */

@@ -1,22 +1,23 @@
 // Rods, lures and the six weapons, near and far, and what they are dressed in. The models themselves are in make/.
 import type * as THREE from 'three';
 import { LURES, PROJ, WEAPONS } from '../../shared/content.ts';
-import { Geo, lighter, mix, rgb, type RGB } from './geo.ts';
+import { exact, Geo, lighter, mix, rgb, strip, type RGB } from './geo.ts';
 import { flare } from './make/flare.ts';
-import { grenade } from './make/grenade.ts';
+import { body, grenade } from './make/grenade.ts';
 import { machete } from './make/machete.ts';
 import { rifle } from './make/rifle.ts';
 import { rod } from './make/rod.ts';
 import { shotgun } from './make/shotgun.ts';
 import { smg } from './make/smg.ts';
-import type { Gear, Model } from './make/tools.ts';
-import { forge, hard, type Hard } from './steel.ts';
+import { kit, type Gear, type Model } from './make/tools.ts';
+import { FIN, forge, hard, type Hard } from './steel.ts';
 import { TX } from './textures.ts';
 export { ROD_L } from './make/rod.ts';
 export { PARTS, type Catch, type Gear, type Part } from './make/tools.ts';
 const M = '#c9ced6', K = '#2b2b33';
 const MAKE: (() => Model)[] = [() => rod(0), machete, flare, smg, shotgun, rifle, grenade];
-function bottle(g: Geo, y: number) { g.tex(TX.snowless).lathe([[0, -.16], [.05, -.16], [.056, -.14], [.05, -.06], [.058, .0], [.056, .05], [.024, .11], [.021, .14], [0, .14]], 12, (_x, yy) => yy > .06 ? rgb('#d9efe6') : rgb('#5a2a1c') as RGB, { y }).cyl(.059, .055, .06, 12, '#ffd84d', { y: y - .01 }, 0).cyl(.06, .06, .012, 12, '#17245a', { y: y - .008 }, 0).cyl(.027, .027, .03, 10, '#ff7f96', { y: y + .155 }); g.cyl(.03, .03, .018, 12, '#a5f0d8', { y: y + .185 }); }
+/** Its lever: a strip of tin that hugged the side of it, with the hook that held it to the fuse. */
+export const lever = () => new Geo(0).tex(FIN.brushed).plate(strip([[-.002, .052], [.012, .055], [.021, .048], [.029, .03], [.031, .008], [.028, -.018], [.024, -.03]], .0014) as [number, number][], .0125, exact('#8b8d85'), { ry: Math.PI / 2 }, .0003);
 const cg = new Map<number, Gear>();
 /** A held item, near and far. Everyone shares one of each, so swapping items builds nothing and leaves nothing behind. Never dispose them. */
 export const gear = (item: number, rodI = 0): Gear => { const k = item ? item + 10 : rodI; let r = cg.get(k); if (!r) { const f = () => item ? MAKE[item]!() : rod(rodI), m = f(), hi = forge(m.g); m.g.pack(hi); r = { ...m, hi, lo: forge(lighter(f).g) }; cg.set(k, r); } return r; };
@@ -34,7 +35,7 @@ export function bobber(lure: number): Geo { const g = new Geo(.02).tex(TX.snowle
 /** Things in flight, nose along -z. */
 export function projGeo(k: number): Geo {
   const g = new Geo(.03), hot = (c: string, m: number) => { const q = rgb(c); return (): RGB => [q[0] * m, q[1] * m, q[2] * m]; };
-  if (k === PROJ.fizz) { bottle(g, 0); return g; } if (k === PROJ.flare) return g.tex(TX.snowless).ball(.07, 1, hot('#ff6a3c', 5)).cone(.05, .16, 7, hot('#ffb04a', 3), { z: .11, rx: Math.PI / 2 });
+  if (k === PROJ.fizz) /* as light as a thing across the beach may be: six hundred triangles and not seven thousand */ return lighter(() => { const o = kit(); body(o, false); return o; }); if (k === PROJ.flare) /* only the burning star itself; its light and its sparks are in view.ts */ return g.tex(TX.snowless).ball(.036, 1, hot('#ffd9b8', 7));
   if (k === PROJ.spit) return g.tex(TX.skin, .3).ball(.17, 1, '#8fdc5a').ball(.09, 0, '#c8f59a', { x: .1, y: .09 }).ball(.07, 0, '#6fb83f', { x: -.1, y: -.08, z: .1 }); if (k === PROJ.tooth) return g.tooth(.09, .24, { rx: -Math.PI / 2, z: .1 }, undefined, true); if (k === PROJ.harpoon) return g.tex(TX.metal).cyl(.014, .014, .9, 6, '#e6edf5', { rx: Math.PI / 2 }).cone(.04, .16, 6, '#e6edf5', { z: -.5, rx: -Math.PI / 2 });
   for (let i = 0; i < 5; i++) { const a = i * 1.257, r = i ? .14 : 0; g.tex(TX.snowless).fin([[-.07, 0], [.07, 0], [.05, .14], [0, i ? .28 : .5], [-.04, .16]], .02, (_x, y) => { const t = y / .45, h = mix([3.4, 2.4, .7], [3, .5, .05], t); return h; }, { x: Math.cos(a) * r, z: Math.sin(a) * r, ry: a }); } return g;
 }

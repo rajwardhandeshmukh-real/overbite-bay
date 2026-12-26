@@ -105,7 +105,7 @@ export class World {
   vel(e: Ent, vx: number, vy: number, vz: number, set = false) { for (const b of [e.body, e.tail]) if (b) { const v = b.linvel(); b.setLinvel(set ? { x: vx, y: vy, z: vz } : { x: v.x + vx, y: v.y + vy, z: v.z + vz }, true); } if (set) { e.vx = vx; e.vy = vy; e.vz = vz; } else { e.vx += vx; e.vy += vy; e.vz += vz; } }
   spinUp(e: Ent, k: number) { const a = () => this.rng.range(-k, k); e.body?.setAngvel({ x: a(), y: a(), z: a() }, true); e.tail?.setAngvel({ x: a(), y: a(), z: a() }, true); }
   /** Knock a loose thing about; light things fly, heavy things nudge. */
-  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); const v = Math.hypot(e.vx, e.vy, e.vz), m = 40 / v; if (m < 1) this.vel(e, e.vx * m, e.vy * m, e.vz * m, true); /* several bombs at once */ if (e.fish) this.drag(e, false); this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
+  shove(e: Ent, dx: number, dy: number, dz: number, power: number) { const k = power / Math.sqrt(Math.max(.6, e.mass) / 4); this.vel(e, dx * k, dy * k, dz * k); const v = Math.hypot(e.vx, e.vy, e.vz), m = 40 / v; if (m < 1) this.vel(e, e.vx * m, e.vy * m, e.vz * m, true); /* several grenades at once */ if (e.fish) this.drag(e, false); this.spinUp(e, Math.min(14, 2 + k * 1.2)); e.quiet = .18; }
   dead(e: Ent) { return (e.flags & EF.dead) !== 0; } species(e: Ent) { return SPECIES[e.sub]!; }
   /** Resting on something. A long fish on uneven ground may touch it only with its nose or tail, so then the physics is asked. */
   onFloor(e: Ent, extra = .16) {
