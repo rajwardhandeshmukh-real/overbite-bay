@@ -92,6 +92,14 @@ test('empty hands come and go like hands: waving, swimming, carrying, throwing, 
 }));
 test('no grenade, no light for it', () => { const e = new Eye(60, { item: 6 }); good(!e.h.bare, 'there is one'); e.go(1, { works: { rounds: 0, seated: true, ready: true } }); good(e.h.bare, 'an empty hand'); const s = { item: 6, carry: false, aim: false, hidden: false, away: false }; good(emphasis({ ...s, bare: true }) === 0 && emphasis({ ...s, bare: false }) === 1, 'and the light goes by that'); e.h.dispose(); });
 
+test('a fish held up to your face goes from there to where you put it, throw it or drop it', () => {
+  const hud = new Proxy({}, { get: () => () => {} }) as any, G: any = rig(1, 3, { bots: false }); G.run(1); const c = G.clients[0], v: any = view(c.level), w = G.host.w, P = w.players[0], s = c.level.spawns[0], act: any = { slot: 1, buttons: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 }, ctl = { yaw: 0, pitch: 0, menu: false, fov: 78, sprintFov: 6 }; G.act[0] = act; G.host.d.bites = () => {}; c.onFx = (l: number[][]) => l.forEach(f => juice(f as any, c.id, v, hud, () => ''));
+  for (const end of ['put', 'throw', 'fall', 'look']) for (const at of [.25, 1]) {
+    for (const e of [...w.ents]) w.remove(e); Object.assign(P.mv, { x: s.x, z: s.z, y: groundAt(c.level, s.x, s.z), vx: 0, vz: 0 }); let id = -1, last: any = null; const go = (sec: number) => { for (let i = 0; i < sec * 60; i++) { G.run(1 / 60); v.update(c, c.view(1), 1 / 60, ctl); const o = v.fish.get(id)?.b.o, cam = v.st.cam; if (!o) { last = null; continue; } cam.updateMatrixWorld(); const now = { p: o.position.clone().applyMatrix4(cam.matrixWorldInverse), q: cam.quaternion.clone().invert().multiply(o.quaternion) }; if (last) { const d = now.p.distanceTo(last.p), a = now.q.angleTo(last.q); good(d < .32 && a < .6, `${end} after ${at} s: it moves ${cm(d)} cm and turns ${(a * 57.3).toFixed(0)} degrees in one picture`); } last = now; } };
+    go(1); const e = w.spawnFish(1, P.mv.x, P.mv.y + .6, P.mv.z - 1, 1); e.hp = 0; e.flags |= EF.dead; w.grab(P, e); go(1); id = e.id; v.hands.show(); go(at); good(v.near.w > (at > .5 ? .9 : .1), `it is held up: ${v.near.w}`);
+    if (end === 'put') { act.buttons = BT.grab; go(.05); } else if (end === 'throw') { act.buttons = BT.use; go(.4); } else if (end === 'fall') { P.hurtT = 0; w.hurt(P, 500); P.downT = .5; } else v.hands.show(); act.buttons = 0; go(.7); P.hp = 100; id = -1; go(.3);
+  }
+});
 // ---- the monkey
 interface Bad { key: string; n: number; over: number; text: string }
 /** Plays the real rules with the real picture at random. Answers with everything that jumped, worst first. */
