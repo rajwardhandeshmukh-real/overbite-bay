@@ -56,7 +56,7 @@ export class Thumbs {
     return this.get('a' + i, () => {
       const { l, d, n } = ROUNDS[i]!, g = cartridge(i), m = issued(i + 1, true), w = new THREE.Group(), step = (g.boundingBox!.max.x - g.boundingBox!.min.x) * 1.12, wide = Math.max(l, step * (n - 1)), put = (x: number, y: number, z: number) => { const o = new THREE.Mesh(g, m); o.castShadow = false; o.position.set(x, y, z); w.add(o); return o; };
       for (let k = 0; k < n - 1; k++) put((k - (n - 2) / 2) * step, 0, k % 2 ? -step * .3 : 0); const o = put(l * .5, d * .5, step * 1.35); o.rotation.set(0, .22, Math.PI / 2);
-      w.scale.setScalar(1 / wide); w.position.y = Y - l * .5 / wide; w.rotation.set(.3, -.12, 0); const u = this.shoot(w, 0, .35, 3.1, 0, 0, 0, 34, true, 0, 118); g.dispose(); return u;
+      w.scale.setScalar(1 / wide); w.position.y = Y - l * .5 / wide; w.rotation.set(.3, -.12, 0); const u = this.shoot(w, 0, .35, 3.1, 0, 0, 0, 40 /* wide enough for the thick flares: the one that lies in front was cut off below */, true, 0, 118); g.dispose(); return u;
     });
   }
   rod(i: number, small = false) { return this.get('r' + i + (small ? 's' : ''), () => { const { o } = this.things(0, i), w = new THREE.Group(); o.position.z = .42; if (small) o.scale.set(2.6, 2.6, 1); w.add(o); w.position.y = Y; w.rotation.set(0, 1.2, .55, 'ZYX'); w.scale.setScalar(.92); const u = this.shoot(w, .22, .5, 2.6, .22, .2, 0, 60, true, small ? PX : 0); return u; }); }
