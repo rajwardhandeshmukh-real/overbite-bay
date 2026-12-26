@@ -39,7 +39,7 @@ export const shotgun: Play = {
     shift: [.8, 3.6], snd: [[.08, 'lift'], [1.34, 'draw'], [2.2, 'home'], [4.65, 'sling']], left: [HOLD], rig: { pump: [[1.28, 0], [1.62, .23], [2.06, .23], [2.2, 0]], slide: [[1.28, 0], [1.62, .23], [2.06, .23], [2.2, 0]] } },
   out: FAR, brass: { kind: 'hull', at: ['open', 'back'], v: [2.1, 1.3, .3] }, cycle: [{ ev: 'pull', t: .165 }, { ev: 'back', t: .27 }, { ev: 'push', t: .33 }, { ev: 'home', t: STROKE[W.shred]! }],
   /* broken off half way: the pump stays back until there is something to push forward for */
-  resting(w, r) { r.pump = r.slide = w.seated ? 0 : 1; r.latch = w.rounds > (w.ready ? 1 : 0) ? 1 : 0; /* the shell latch, which keeps them in the tube */ return { live: w.ready, gone: true }; },
+  resting(w, r) { r.pump = r.slide = w.seated ? 0 : 1; r.latch = w.rounds > (w.ready ? 1 : 0) ? 1 : 0; /* the shell latch, which keeps them in the tube */ return { live: w.rounds > 0 /* also one that was dropped into the open port, before the pump is pushed forward */, gone: true }; },
   filling(_g, f, at) {
     const { t, L, end } = at, S = at.all('shell'), open = at.when('open'), load = at.when('load'), close = at.when('close'), r = f.rig, dry = close !== undefined, s0 = S[0] ?? end, t0 = close === undefined ? 0 : close + .02; /* t0: the left hand lets go of the pump to fetch the first one for the tube */ f.gone = true; r.latch = at.from.rounds > (at.from.ready ? 1 : 0) || S.length && t > s0 ? 1 : 0; const add = (k: number, d: Six) => { for (let i = 0; i < 6; i++) f.d[i]! += d[i]! * k; };
     /* rolled to the left, so that the open port on the right looks up; and rolled over to the right, so that the belly with the gate does */

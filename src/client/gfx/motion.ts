@@ -14,6 +14,16 @@ export class Spring {
   hit(far: number) { const w = Math.sqrt(this.k), z = Math.min(.98, this.c / 2 / w); this.v += far * w * Math.exp(z / Math.sqrt(1 - z * z) * Math.acos(z)); }
   rest() { this.x = this.v = 0; }
 }
+/** How much is left, `t` seconds after something was told to be elsewhere, of the way between the two: all of it at first, and it lets go of it as softly as it arrives. `k`: how quickly. */
+export const fade = (t: number, k: number) => (1 + k * t) * Math.exp(-k * t);
+/** Numbers that are told where to be by first one thing and then another. When that changes they do not jump: whatever lay between the old place and the new one dies away. */
+export class Rest {
+  private off: number[] = []; private last: number[] = []; private t = 9; private why: string | null = null;
+  /** `why` names what tells them. The numbers are changed in place. */
+  run(v: number[], why: string, dt: number, k = 26) { if (why !== this.why) { if (this.why !== null) { for (let i = 0; i < v.length; i++) this.off[i] = this.last[i]! - v[i]!; this.t = 0; } this.why = why; } if (this.t < 9) { this.t += dt; const f = fade(this.t, k); if (f < .001) this.t = 9; else for (let i = 0; i < v.length; i++) v[i]! += this.off[i]! * f; } for (let i = 0; i < v.length; i++) this.last[i] = v[i]!; }
+  /** Out of sight there is nothing to be soft about. */
+  clear() { this.why = null; this.t = 9; }
+}
 /** An eight lying on its side. One lap is two footsteps. */
 export const eight = (ph: number): [number, number] => [Math.sin(ph), Math.sin(ph * 2) * .5];
 /** Walking distance into steps. Pictures and footstep sounds both follow this one clock. */
@@ -44,6 +54,18 @@ export class Sway {
   }
 }
 
+/** What a drawn-back rod adds to the way it is held: turned up, over the shoulder, and its tip hanging back. */
+export const DRAWN = { rx: 1.25, x: .04, y: .12, z: .12, bend: -.5 } as const;
+/** The cast, `t` seconds after letting go of a rod drawn back by `w` (0 to 1): what it adds to the way the rod is held. One movement: the hand goes first, the wrist whips over after it, the tip comes last; it stops high, the tip shoots on over the front, and the rod sinks after the line and comes back. */
+export const CAST = .85;
+export function cast(t: number, w: number, o = { rx: 0, x: 0, y: 0, z: 0, bend: 0 }) {
+  const D = DRAWN, f = .62 + .38 * w; o.rx = flow([[0, D.rx * w], [.045, D.rx * w - .02 - .05 * w], [.165, -.62 * f], [.27, -.78 * f], [.45, -.42 * f], [CAST, 0]], t); o.x = flow([[0, D.x * w], [.165, -.03 * f], [CAST, 0]], t); o.y = flow([[0, D.y * w], [.05, D.y * w + .012], [.165, .035 * f], [.3, -.02 * f], [CAST, 0]], t); o.z = flow([[0, D.z * w], [.1, -.1 * f], [.165, -.17 * f], [.27, -.15 * f], [CAST, 0]], t);
+  o.bend = flow([[0, D.bend * w], [.07, -.62 * f - .12 * w], [.165, -.1], [.215, .34 * f], [.3, -.13 * f], [.385, .06 * f], [.47, -.03 * f], [.56, 0]], t); return o;
+}
+/** One soft line through all of these: it slows down where it turns round, and nowhere else. */
+export function flow(K: Track, t: number): number {
+  const n = K.length - 1; if (t <= K[0]![0]) return K[0]![1]; if (t >= K[n]![0]) return K[n]![1]; let i = 0; while (K[i + 1]![0] < t) i++; const d = (j: number) => (K[j + 1]![1] - K[j]![1]) / (K[j + 1]![0] - K[j]![0]), m = (j: number) => { if (!j || j === n) return 0; const p = d(j - 1), q = d(j); return p * q <= 0 ? 0 : 2 * p * q / (p + q); }, h = K[i + 1]![0] - K[i]![0], u = (t - K[i]![0]) / h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * K[i]![1] + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * K[i + 1]![1] + (u3 - u2) * h * m(i + 1);
+}
 /** The air pushes on a long thin rod, four times as hard at twice the speed; let go, it whips back and forth until it is still. `x` down, `y` to the left, in radians at the tip. */
 /** Which way a loaded rod bends: towards the fish. `h` is where the hook is as the rod sees it (x right, y up, -z along the blank), `m` how hard it is bent. Answers down and left, in radians. */
 export function towards(h: { x: number; y: number; z: number }, len: number, m: number): [number, number] { const x = h.x, y = h.y, z = h.z + len, l = Math.hypot(x, y, z) || 1, across = Math.hypot(x, y) || 1e-6, k = m * Math.min(1, across / l * 1.5); return [-y / across * k, -x / across * k]; }
@@ -66,11 +88,12 @@ export const CARRIED = 7;
 const track = (K: Track, t: number) => { let i = 0; while (i < K.length && K[i]![0] <= t) i++; if (!i) return K[0]![1]; if (i === K.length) return K[i - 1]![1]; const a = K[i - 1]!, b = K[i]!; return a[1] + (b[1] - a[1]) * smooth((t - a[0]) / (b[0] - a[0])); };
 export class Inspect {
   on = false; kind = 0; t = 0; /** How much of the hands' usual place it has taken over, 0 to 1. */ w = 0; pose = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 }; noise: (f: Foley) => void = () => {}; private u = 0; private S = Array.from({ length: 6 }, () => new Spring(210, 23));
-  private stop0 = Infinity; private open = false;
+  private stop0 = Infinity; private open = false; /** To begin as soon as the last one has gone back. */ private next: [kind: number, open: boolean, bare: boolean] | null = null;
   /** `open`: the action stands open already, so nothing is heard moving. `bare`: there is no magazine in it. */
-  start(kind: number, open = false, bare = false) { const K = INSPECT[kind]; if (!K) return; const over = this.on; this.stop(); this.on = over; this.open = open; this.stop0 = bare ? K.bare ?? Infinity : Infinity; const fresh = !this.on || this.kind !== kind; this.on = true; this.kind = kind; this.t = 0; if (fresh && this.w < .05) this.S.forEach((s, i) => { s.x = K.keys[0]![i + 1]!; s.v = 0; }); }
+  start(kind: number, open = false, bare = false) { const K = INSPECT[kind]; if (!K) return; this.stop(); if (this.w > 0) { /* hands, bolt and all are somewhere on their way: they go back first, and begin again from there */ this.next = [kind, open, bare]; return; } this.open = open; this.stop0 = bare ? K.bare ?? Infinity : Infinity; this.on = true; this.kind = kind; this.t = 0; this.u = 0; this.S.forEach((s, i) => { s.x = K.keys[0]![i + 1]!; s.v = 0; }); }
   /** At once: from this frame on the hands are on their way back, and quicker than they came. */
-  stop() { if (this.on) this.turned += this.wound(); this.on = false; }
+  stop() { this.next = null; if (this.on) this.turned += this.wound(); this.on = false; }
+  /** Not even that: somewhere else now. */ clear() { this.stop(); this.u = this.w = 0; }
   /** Turns made in earlier shows: what has been wound stays wound. */ private turned = 0;
   private wound() { const T = INSPECT[this.kind]!.rig?.handle; return T && this.on ? track(T, this.t) : 0; }
   /** A moving part, as far as the show has it now. It shuts as the hands go back. */
@@ -81,7 +104,7 @@ export class Inspect {
   get plucked(): number { const p = INSPECT[this.kind]!.pluck; return p !== undefined && this.w > 0 ? this.t - p : -1; }
   hand(right: boolean): Go | null { const S = right ? INSPECT[this.kind]!.right : INSPECT[this.kind]!.left; return S && this.w > 0 ? go(S, this.t) : null; }
   update(dt: number) {
-    const K = INSPECT[this.kind]!, k = K.keys, end = k[k.length - 1]![0], t0 = this.t; if (this.on) { this.t += dt; for (const [t, f] of K.snd) if (t > t0 && t <= this.t && !(this.open && (f === 'draw' || f === 'home' || f === 'clack'))) this.noise(f); if (this.t >= Math.min(end, this.stop0) && this.kind !== CARRIED) this.stop(); } this.u = clamp(this.u + (this.on ? dt / .28 : -dt / .2), 0, 1); this.w = this.on ? smooth(this.u) : this.u * this.u * (3 - 2 * this.u); if (this.w <= 0) return;
+    const K = INSPECT[this.kind]!, k = K.keys, end = k[k.length - 1]![0], t0 = this.t; if (this.on) { this.t += dt; for (const [t, f] of K.snd) if (t > t0 && t <= this.t && !(this.open && (f === 'draw' || f === 'home' || f === 'clack'))) this.noise(f); if (this.t >= Math.min(end, this.stop0) && this.kind !== CARRIED) this.stop(); } this.u = clamp(this.u + (this.on ? dt / .28 : -dt / .2), 0, 1); this.w = smooth(this.u); if (this.w <= 0) { if (this.next) this.start(...this.next); return; }
     let i = 1; while (i < k.length - 1 && k[i]![0] < this.t) i++; const a = k[i - 1]!, b = k[i]!, q = smooth((this.t - a[0]) / (b[0] - a[0])), at = (j: number) => a[j]! + (b[j]! - a[j]!) * q, P = this.pose, more = Math.max(0, this.t - end), idle = this.kind === CARRIED ? smooth(more) : 0;
     const to = [at(1), at(2) + Math.sin(this.t * 1.9) * .008 * idle, at(3), at(4) + Math.sin(more * .8) * .22 * idle, at(5) + Math.sin(more * .55) * .75 * idle, at(6) + Math.sin(more * .67) * .12 * idle]; (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).forEach((n, j) => { P[n] = this.S[j]!.step(to[j]!, dt); });
   }
