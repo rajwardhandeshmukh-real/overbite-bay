@@ -293,7 +293,7 @@ The ten-minute test peaked at 1,460 MB, over your limit of 1.2 GB, just after a 
 - **"Last bullet" is not given for the flare pistol.** With one round in it, every shot would be the last.
 - **Everybody needs 2.7.0.** The guns hold different numbers of rounds, so an older copy gets the "different game version" message.
 - **The submachine gun fires at its real pace:** 720 rounds a minute at 8 damage each. A full second of fire does 96 damage. Before, the shop said one pace and the gun quietly rounded it to another. A full bag now does about a tenth less damage in all.
-- **Long bursts wander.** The shop always said that short bursts keep it steady, but the spread never grew. Now five rounds fly straight, a whole magazine ends almost twice as wide, and half a second of rest brings it back.
+- **Long bursts wander.** The shop always said that short bursts keep it steady, but the spread never grew. Now five rounds fly straight, a whole magazine ends about half as wide again, and half a second of rest brings it back.
 - **You pull its stock out when you aim,** like the real one. Pushed in, the end plate stood right in front of your eye.
 - **R pressed right after a shot waits for the pump or the bolt,** and the reload then starts by itself.
 - **You look through the telescope when the rifle is at your eye,** about a tenth of a second after you start to aim. Before, the picture came before the rifle did.
