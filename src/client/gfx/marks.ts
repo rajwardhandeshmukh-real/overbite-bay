@@ -4,7 +4,6 @@
 export type Rect = readonly [x: number, y: number, w: number, h: number];
 export interface Engraving { at: Rect; say?: string; font?: string; /** Extra space between the letters. */ gap?: string; /** Something other than words, in white. */ draw?: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => void }
 const SERIAL = '700 31px "Courier New"';
-const stripes: Engraving['draw'] = (c, x, y, w, h) => { for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(x + i * 44, y + h); c.lineTo(x + i * 44 + 22, y + h); c.lineTo(x + i * 44 + 22 + h, y); c.lineTo(x + i * 44 + h, y); c.fill(); } };
 /** The fish on the side of the shotgun, leaping out of an oval, with the jaw that gave the bay its name. */
 const crest: Engraving['draw'] = (c, x, y, w, h) => {
   const X = (u: number) => x + w * u, Y = (v: number) => y + h * v; c.lineCap = c.lineJoin = 'round'; c.lineWidth = 2.4; c.beginPath(); c.ellipse(X(.5), Y(.5), w * .485, h * .46, 0, 0, 7); c.stroke(); c.lineWidth = 1.1; c.beginPath(); c.ellipse(X(.5), Y(.5), w * .455, h * .4, 0, 0, 7); c.stroke();
@@ -24,6 +23,8 @@ export const MARKS = all({
   // flare pistol: y 104 to 156
   flare: { at: [0, 106, 560, 48], say: 'SIGNAL PISTOL  26.5 mm  MK II', font: '700 38px Georgia', gap: '1px' },
   serialFlare: { at: [570, 110, 260, 40], say: 'No. 26-1174', font: SERIAL },
+  ownFlare: { at: [836, 106, 186, 22], say: 'OVERBITE BAY ARMS', font: '700 17px Georgia' },
+  proofFlare: { at: [836, 130, 186, 24], say: 'RED  26.5  THIS END UP', font: '900 17px Arial' },
 
   // pump shotgun: y 160 to 236
   shred: { at: [0, 162, 480, 72], say: 'MOD. 12 "SHREDDER"', font: '900 44px Arial', gap: '2px' },
@@ -34,7 +35,7 @@ export const MARKS = all({
 
   // hunting rifle: y 240 to 300
   harpoon: { at: [0, 242, 400, 56], say: 'The Last Word', font: 'italic 700 47px "Snell Roundhand", "Segoe Script", "Brush Script MT", Georgia' },
-  maker: { at: [410, 244, 610, 26], say: '.300 MAGNUM     OVERBITE BAY ARMS', font: '700 22px Georgia', gap: '2px' },
+  magnum: { at: [410, 244, 610, 26], say: '.300 MAGNUM     OVERBITE BAY ARMS', font: '700 22px Georgia', gap: '2px' },
   serialHarpoon: { at: [410, 274, 330, 25], say: 'SER. No. LW-000060', font: '700 23px "Courier New"' },
   three: { at: [750, 273, 270, 26], say: 'THREE SHOULD DO', font: '700 21px Georgia', gap: '3px' },
 

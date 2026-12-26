@@ -1,7 +1,7 @@
 // Made by scripts/bake-grips.ts from the models themselves. Do not edit: change the models or the script and run it again.
 // Where the wrist is on each thing, how it is turned, and how far every joint is bent when it touches. A left hand is stored as its mirror image.
 import type { P3 } from './grasp.ts';
-export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat' | 'open'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
+export interface Grip { item: number; rod?: number; side: 1 | -1; mode: 'wrap' | 'pinch' | 'flat' | 'open' | 'hook'; at: P3; q: [number, number, number, number]; pose: number[]; on?: string; alone?: boolean; over?: string }
 /** Where the trigger finger goes, and the whole hand while it lies along the frame, rests on the trigger, squeezes it, and lets the magazine or the barrel go. `meet`: how far on its way to the catch the finger (0) or the thumb (4) first touches it. */
 export interface Target { item: number; at: P3; frame: number[]; on: number[]; pull: number[]; press?: { limb: 0 | 4; meet: number; pose: number[] } }
 export const GRIPS: Record<string, Grip> = {
