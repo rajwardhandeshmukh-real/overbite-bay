@@ -41,7 +41,7 @@ class Glide { private p = new THREE.Vector3(); private q = new THREE.Quaternion(
   /** It has arrived. */ there() { this.t = 9; }
   /** Out of sight there is nothing to be soft about. */ clear() { this.on = this.known = false; this.t = 9; } }
 /** The most a hand can do in a second: metres, and how far it turns and its fingers bend, in radians. */
-const QUICK = { go: 10.8, turn: 30, bend: 29 } as const;
+const QUICK = { go: 10.5, turn: 30, bend: 29 } as const;
 /** Is any of a hand here still in the picture? */
 const inView = (p: THREE.Vector3) => p.y > p.z * .81 - .2 && Math.abs(p.x) < -p.z * 1.3 + .2;
 const /** Seconds for a press and a lever. */ REACH = [.38, .62];
@@ -88,7 +88,7 @@ export class Hands {
     if (it >= 0) {
       const Y = PLAY[it]!, a = Y.hip, b = Y.aim, k = this.ads, G = this.G!; let x = lerp(a[0], b[0], k) + bx + sh, y = lerp(a[1], it > 1 && it < 6 ? -G.sight : b[1], k) + by, z = lerp(a[2], b[2], k) + W.z, rx = lerp(a[3], b[3], k) + W.rx, ry = lerp(a[4], b[4], k) + W.ry, rz = W.rz;
       if (this.run > .01 && it !== 1) { x -= this.run * .05; y -= this.run * .04; rx -= this.run * (it ? .32 : -.25); ry += this.run * (it ? .5 : .1); }
-      const f: Frame | null = load ? filling(load) : null; for (let i = 0; i < 6; i++) this.give[i] = f ? f.d[i]! : 0; this.rest[0]!.run(this.give, loading, dt, 24); if (!f && this.fetched) { if (this.fetched === 'mag' && works.seated) this.gone[it] = (this.gone[it] ?? 0) | 2; this.fall(this.fetched); } this.fetched = null; { const g = this.give; x += g[0]!; y += g[1]!; z += g[2]!; rx += g[3]!; ry += g[4]!; rz += g[5]!; }
+      const f: Frame | null = load ? filling(load) : null; for (let i = 0; i < 6; i++) this.give[i] = f ? f.d[i]! : 0; this.rest[0]!.run(this.give, loading, dt, 24); if (!f && this.fetched) { /* one with something in it that still belongs to the gun is pushed back in */ if (this.fetched !== 'mag' || !works.seated || !works.rounds) { if (this.fetched === 'mag' && works.seated) this.gone[it] = (this.gone[it] ?? 0) | 2; this.fall(this.fetched); } } this.fetched = null; { const g = this.give; x += g[0]!; y += g[1]!; z += g[2]!; rx += g[3]!; ry += g[4]!; rz += g[5]!; }
       let cast0 = 0; if (it === 0) {
         /* drawn back and thrown: one movement, however late the news of the throw comes */
         const c = this.wind = lerp(this.wind, s.fs === 1 ? s.charge : 0, k12), K = cast(this.actK === 3 ? this.act : CAST, this.wound, this.C), Q = [K.rx + c * DRAWN.rx, K.x + c * DRAWN.x, K.y + c * DRAWN.y, K.z + c * DRAWN.z]; this.rest[2]!.run(Q, `${this.casts}`, dt); rx += cast0 = Q[0]!; x += Q[1]!; y += Q[2]!; z += Q[3]!;
@@ -129,7 +129,7 @@ export class Hands {
       if (K === 5) { const at = toLever(this.reach, this.lever); this.knob = onLever(this.reach, this.lever); to(at[0], at[1], at[2], [-.15, .2, -1], [-.3, -1, 0], BALL); hl.p.sub(V.set(0, -.045, -.055).applyQuaternion(hl.q)); }
       else { const o = smooth(Math.min(1, u * 4)) * smooth(Math.min(1, (1 - u) * 3.2)); to(lerp(-.34, -.05, o) + bx, lerp(-.55, -.09, o) + by, lerp(-.3, -.56, o), [-.12, .08, -1], [-.2, -1, .1], POSES.point); }
     }
-    this.glide[0]!.run(hl, whyL, dt, whyL.startsWith('reach') && this.reachK === 5 ? 1 - smooth(this.reach / .1) : 1, lone); /* a pin comes along as soon as the fingers are really there */ this.pinned = !!takes && (this.pinned || this.glide[0]!.late < .004); if (takes && this.pinned) this.carry(it, hl, takes); if (this.joins && (this.sw >= .4 || it < 0)) { this.joins = false; if (it >= 0) this.glide[1]!.there(); } this.glide[1]!.run(hr, whyR, dt, this.joins ? 1 - smooth(this.sw / .4) : 1, it < 0); this.L.visible = hl.on; this.R.visible = hr.on; for (const [i, arm, h] of [[0, this.L, hl], [1, this.R, hr]] as const) { const g = tight[i]!; arm.grip += (g - arm.grip) * (1 - Math.exp(-dt * (g > arm.grip ? 34 : 5.5))); if (h.on) { arm.bend(h.pose); arm.place(h.p, h.q, dt, clamp(out + this.splay * .3, 0, 1)); } }
+    this.glide[0]!.run(hl, whyL, dt, whyL.startsWith('reach') && this.reachK === 5 ? 1 - smooth(this.reach / .1) : 1, lone); /* a pin comes along as soon as the fingers are really there, and as long as the hand can be seen */ if (!takes && this.pinned && it === 6 && hl.on && this.toss > 0) takes = SOCKET.pin; this.pinned = !!takes && (this.pinned || this.glide[0]!.late < .004); if (takes && this.pinned) this.carry(it, hl, takes); if (this.joins && (this.sw >= .4 || it < 0)) { this.joins = false; if (it >= 0) this.glide[1]!.there(); } this.glide[1]!.run(hr, whyR, dt, this.joins ? 1 - smooth(this.sw / .4) : 1, it < 0); this.L.visible = hl.on; this.R.visible = hr.on; for (const [i, arm, h] of [[0, this.L, hl], [1, this.R, hr]] as const) { const g = tight[i]!; arm.grip += (g - arm.grip) * (1 - Math.exp(-dt * (g > arm.grip ? 34 : 5.5))); if (h.on) { arm.bend(h.pose); arm.place(h.p, h.q, dt, clamp(out + this.splay * .3, 0, 1)); } }
   }
   /** How hard the left and the right hand hold on: as hard as what they hold pulls. */
   private tight(s: HandState, load: Going | null, it: number): [number, number] {
