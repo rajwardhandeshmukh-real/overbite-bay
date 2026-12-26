@@ -1,10 +1,13 @@
-// Hands on the smg.
+// Hands on the submachine gun.
 import { R, L, type Seats } from './kind.ts';
 export const smg: Seats = {
-  [`3.${R}Primary`]: { item: 3, side: 1, mode: 'wrap', at: [.018, -.04, .014], f: [-.42, -.14, -.9], p: [-.9, 0, -.43], trigger: true },
-  [`3.${L}Support`]: { item: 3, side: -1, mode: 'wrap', at: [-.0135, -.066, -.172], f: [.14, .1, -.98], p: [.99, 0, .14] },
-  [`3.${L}Mag`]: { item: 3, side: -1, mode: 'wrap', at: [-.0135, -.084, -.172], f: [.14, .12, -.98], p: [.99, 0, .14], on: 'mag' },
-  [`3.${L}Rack`]: { item: 3, side: -1, mode: 'pinch', at: [-.0285, .1, -.206], f: [.5, .2, -.84], p: [.55, -.8, .1], on: 'slide', thick: .0125 },
-  [`3.${L}Tap`]: { item: 3, side: -1, mode: 'open', at: [0, -.1345, -.172], f: [.62, .1, -.78], p: [0, 1, 0], on: 'mag' },
-  [`3.${L}Slide`]: { item: 3, side: -1, mode: 'wrap', at: [0, .119, -.046], f: [.97, -.12, -.2], p: [-.1, -1, 0], on: 'slide' },
+  [`3.${R}Primary`]: { item: 3, side: 1, mode: 'wrap', at: [.0165, -.052, .018], f: [-.55, -.26, -.8], p: [-.9, 0, .43], trigger: true },
+  // under the handguard and a little to its left, so that the fingers close round the right side; the thumb along the left
+  [`3.${L}Support`]: { item: 3, side: -1, mode: 'wrap', at: [-.014, .026, -.258], f: [.78, -.3, -.5], p: [.5, .85, 0] },
+  // round the magazine from the left and behind: its front edge lies in the fingers, and the thumb reaches up to the paddle
+  [`3.${L}Mag`]: { item: 3, side: -1, mode: 'wrap', at: [-.0125, -.074, -.127], f: [.05, .4, -.92], p: [.99, 0, .35], on: 'mag' },
+  // over the handle like over the grip of a bicycle: three fingers hook round the front of it, the little one hangs off its end, the forearm lies behind it
+  [`3.${L}Cock`]: { item: 3, side: -1, mode: 'wrap', at: [-.041, .092, -.301], f: [.25, .62, -.78], p: [.1, -.75, -.62], on: 'cock' },
+  // the flat of the hand on top of the tube, where the handle was a moment ago; it rides on a part that nobody sees (see play/smg.ts)
+  [`3.${L}Slap`]: { item: 3, side: -1, mode: 'open', at: [-.016, .099, -.2], f: [.5, -.04, -.86], p: [.07, -1, .06], on: 'hammer' },
 };

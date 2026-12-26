@@ -5,15 +5,15 @@ export type Rect = readonly [x: number, y: number, w: number, h: number];
 export interface Engraving { at: Rect; say?: string; font?: string; /** Extra space between the letters. */ gap?: string; /** Something other than words, in white. */ draw?: (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number) => void }
 const SERIAL = '700 31px "Courier New"';
 const stripes: Engraving['draw'] = (c, x, y, w, h) => { for (let i = -2; i < 12; i++) { c.beginPath(); c.moveTo(x + i * 44, y + h); c.lineTo(x + i * 44 + 22, y + h); c.lineTo(x + i * 44 + 22 + h, y); c.lineTo(x + i * 44 + h, y); c.fill(); } };
-const dots: Engraving['draw'] = (c, x, y, _w, h) => { for (const i of [0, 1, 2]) { c.beginPath(); c.arc(x + 20 + i * 34, y + h / 2, 11, 0, 7); c.fill(); } };
 const all = <T extends Record<string, Engraving>>(o: T) => o;
 export const MARKS = all({
   // submachine gun: y 0 to 100
   staple: { at: [0, 0, 640, 52], say: 'OVERBITE BAY ARMS   MOD. 9  "STAPLER"', font: '900 35px Arial', gap: '2px' },
   serial: { at: [0, 56, 420, 40], say: 'SER. No. 0041-877-B', font: SERIAL },
   cal: { at: [430, 56, 260, 40], say: 'CAL. 9 mm', font: '900 30px Arial', gap: '2px' },
-  safe: { at: [700, 0, 110, 60], say: 'S 1 30', font: '900 40px Arial' },
-  dots: { at: [830, 0, 110, 60], draw: dots },
+  safe: { at: [700, 0, 50, 56], say: 'S', font: '900 50px Arial' },
+  one: { at: [756, 0, 40, 56], say: '1', font: '900 50px Arial' },
+  many: { at: [802, 0, 72, 56], say: '30', font: '900 50px Arial' },
 
   // flare pistol: y 104 to 156
   flare: { at: [0, 106, 560, 48], say: 'SIGNAL PISTOL  26.5 mm  MK II', font: '700 38px Georgia', gap: '1px' },
