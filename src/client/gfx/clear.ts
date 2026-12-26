@@ -2,7 +2,8 @@
 // Each thing is kept as a coarse map: for every square centimetre seen from the side, how far it reaches to the left and to the right.
 import * as THREE from 'three';
 import { gear, PARTS, type Part } from './gear.ts';
-import { finger, PALM, type Pose } from './grasp.ts';
+import { finger, PALM, POSES, type Pose } from './grasp.ts';
+import { GRIPS } from './grips.ts';
 import type { Place } from './play/kind.ts';
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const D = .01, Y0 = -.16, NY = 40, F0 = -.42, NF = 146, AIR = .011, STEP = .004, FAR = .15;
@@ -32,11 +33,19 @@ const THUMB: readonly Place[] = ['grip', 'bolt', 'hammer'], /** And the hand tha
 export function between01(a: Place, b: Place, u: number, item: number): number { if (item === 2 && [THUMB, PUSH].some(l => l.includes(a) && l.includes(b))) return 0; if (a === b) return FREE(a) ? 1 : 0; const near = (k: number) => 1 - ss(0, .11, k); return 1 - Math.max(FREE(a) ? 0 : item === 2 && a === 'mag' ? near(u * 3.5) /* it lets go of a shell in an open barrel, and that shuts at once */ : near(a === 'support' ? u * (item === 5 ? 2.4 : 1.6) : u), FREE(b) ? 0 : near(1 - u)); }
 /** Which way out: from under a gun downwards, otherwise to the hand's own side. The magazine of the rifle is flush with its belly, and the fingers lie round it as they do round the fore-end: that hand comes and goes straight from below. */
 export function wayOut(a: Place, b: Place, u: number, left: boolean, o: THREE.Vector3, item = 0): THREE.Vector3 { const low = (p: Place) => p === 'support' || p === 'under' || p === 'tap' || p === 'mag' && item === 5 ? 1 : 0, k = low(a) * (1 - u) + low(b) * u; return o.set(left ? item === 5 ? .85 * k - 1 : -1 : 1, left ? -1.6 * k * k : .35, 0).normalize(); }
+/** The thumb that lies over the stock of the rifle: up in the air above it, and then down along the right side, where the bolt can pass on its way back. */
+const UP = [1.28, -.63, .13, .34, .6], ASIDE = [.6, -.2, 1.2, .5, .4], BACK = .03, STAY = .3;
+/** A hand round the stock of the rifle comes off with thumb and fingers first and with the palm last, and closes in the other order. As long as the bolt stands open the thumb stays on the right. `v`: how far it is from the grip, `bolt`: how far that is drawn, in metres. */
+export function loosen(pose: number[], v: number, bolt: number): void {
+  const off = ss(0, .12, v), k = Math.max(off, ss(0, BACK, bolt)), back = ss(.2, .5, v), o = off * (1 - back) * .8; if (o > 0) for (let i = 0; i < 16; i++) pose[i]! += ((i ? POSES.open[i]! : .12) - pose[i]!) * o;
+  if (k > 0 && back < 1) for (let i = 0; i < 5; i++) { const n = pose[16 + i]!, t = k < .5 ? n + (UP[i]! - n) * k * 2 : UP[i]! + (ASIDE[i]! - UP[i]!) * (k * 2 - 1); pose[16 + i] = t + (n - t) * back; }
+}
 /** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */
 export class Dodge {
   private at = new THREE.Vector3(); private want = new THREE.Vector3(); private dir = new THREE.Vector3(); private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion();
   /** `hold`: where the thing is. Moves `h` out of it. `w` is how much this matters now. */
   run(dt: number, item: number, parts: readonly THREE.Matrix4[], hold: THREE.Matrix4, h: { p: THREE.Vector3; q: THREE.Quaternion; pose: Pose }, a: Place, b: Place, u: number, left: boolean, w: number, held = false): void {
+    if (item === 5 && !left && (a === 'grip' || b === 'grip')) { const v = a === b ? 0 : a === 'grip' ? u : 1 - u; loosen(h.pose as number[], v, parts[PARTS.slide]!.elements[14]!); if (v > 0 && v < STAY) { /* the palm waits for them */ const m = ss(0, STAY, v), G = GRIPS['5.Socket_RightHand_Primary']!; this.r.setFromRotationMatrix(hold); h.p.lerp(this.p.set(G.at[0]!, G.at[1]!, G.at[2]!).applyMatrix4(hold), 1 - m); h.q.slerp(this.q.set(G.q[0]!, G.q[1]!, G.q[2]!, G.q[3]!).premultiply(this.r), 1 - m); } }
     const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir, item); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
     const more = this.want.lengthSq() > this.at.lengthSq(); this.at.lerp(this.want, dt > 0 ? 1 - Math.exp(-dt * (more ? 140 : 16)) : 1); if (k < 1e-3 || this.at.lengthSq() < 1e-7) return; /* exactly there on arrival, however late the rest is */ h.p.add(this.p.copy(this.at).multiplyScalar(1 - (1 - k) ** 2).applyQuaternion(this.r.setFromRotationMatrix(hold)));
   }
