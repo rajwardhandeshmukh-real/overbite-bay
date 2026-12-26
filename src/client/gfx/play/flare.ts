@@ -5,6 +5,13 @@ import { bump, clamp, FREE, GRIP, ramp, type Move, type Play, type Six } from '.
 const OPEN = .715, COCK = .76;
 /** How far a spent case is out when it leaves for good, and how long that takes; how far off a fresh one is when it is lined up, when its nose just finds the chamber, and when the fingers have to let go of its rim. */
 const HOP = .1, OUT = .06, FAR = .104, NOSE = .076, LAST = .026;
+/** How far the left hand is from the chamber, along its own road, when it is in the pocket; and from the hinge to the middle of the breech, up and back, as on the model. */
+const POCKET = .56, ROOT = [.043, .042] as const;
+/** The road of a fresh cartridge from the pocket, as the open barrel sees it: x, y, z, nose up, and leaning over. It comes up from below on the left, swings round behind the breech, and goes in along the bore. Below 0 it is in, and only the hand goes on: back a little, so that the thumb is clear, and down to the pocket. */
+function way(s: number): [x: number, y: number, z: number, rx: number, rz: number] {
+  if (s >= 0 && s <= FAR) return [0, 0, s, 0, 0]; const v = Math.min(1, s < 0 ? -s / POCKET : (s - FAR) / (POCKET - FAR)), w = 1 - v, q = (a: number, b: number, c: number) => a * w * w + b * 2 * v * w + c * v * v;
+  return s < 0 ? [q(0, -.05, -.24), q(0, .02, -.50), q(0, .12, -.03), .5 * v * v, .25 * v * v] : [q(0, 0, -.17), q(0, -.02, -.615), q(FAR, FAR + .1, .03), .55 * v, .3 * v];
+}
 /** The barrel falls this long, and is snapped shut this long before the hammer is cocked. */
 const FALL = .098, SHUT = .26;
 type Row = readonly [t: number, ...Six];
@@ -27,11 +34,12 @@ export const flare: Play = {
     const { t, end, L, R } = at, open = at.when('open'), eject = at.when('eject'), load = at.when('load'), close = at.when('close')!, shut = close - SHUT, r = f.rig, K: Row[] = [[0, 0, 0, 0, 0, 0, 0]]; L[0] = FREE; R[0] = GRIP;
     if (open !== undefined) { /* up and inwards, so that the thumb reaches the latch */ K.push([open - .17, -.03, -.004, .012, .02, .08, -.1], [open - .03, -.085, .05, .06, .3, .25, -.3]);
       r.latch = ramp(t, open - .15, open - .012) * (1 - ramp(t, open + .07, open + .24)); r.barrel = falls(t - open); /* a kilo of barrel hits its stop: the muzzle is pulled down */ K.push([open + FALL + .035, -.1, .036, .066, .2, .19, -.2]); }
-    if (eject !== undefined) { /* the wrist winds up, and throws */ K.push([eject - .055, -.102, .034, .058, .17, .13, -.12], [eject + .02, -.095, .078, .1, .56, .07, .02], [eject + .12, -.098, .062, .078, .42, .05, -.02]); if (t > eject) { const u = clamp((t - eject) / OUT); f.slip = u * u * HOP; f.gone = f.loose = u >= 1; } }
-    if (load !== undefined) { const reach = load - .18, off = Math.max(reach - .24, (eject ?? 0) + OUT + .055), thumb = load - .03;
+    if (eject !== undefined) { /* the wrist winds up, and throws */ K.push([eject - .055, -.102, .034, .058, .17, .13, -.12], [eject + .02, -.095, .078, .1, .56, .07, .02], [eject + .12, -.098, .062, .078, .42, .05, -.02]); if (t > eject) { const u = clamp((t - eject) / OUT); f.slip = u < 1 ? u * u * HOP : POCKET; f.gone = f.loose = u >= 1; } }
+    if (load !== undefined) { const reach = load - .19, got = Math.max(reach - .285, (eject ?? 0) + OUT + .005), thumb = load - .03, away = load + .022;
       K.push([reach, -.106, .052, .076, .38, .06, -.06], [load - .11, -.108, .054, .08, .37, .06, -.07], [load + .005, -.104, .042, .056, .31, .055, -.05]); /* the push goes through the whole gun */
-      L.push([reach, reach - off + .015, 'mag'], [thumb, .055, 'port'], [load + .025, .02, 'port'], [load + .26, .235, 'away']);
-      if (t > off) { f.full = f.live = f.loose = true; f.gone = false; f.held = t < reach; const find = ramp(t, reach, load - .11); /* lined up, a moment of looking for the edge, in as far as the fingers go, and the rest with the thumb */ f.slip = t < load - .11 ? FAR + (NOSE - FAR) * find + .0012 * Math.sin(find * 9.4) : t < thumb ? NOSE + (LAST - NOSE) * ramp(t, load - .11, thumb - .032) : LAST * (1 - ramp(t, thumb - .004, load - .002)); } }
+      L.push([got, .1, 'mag'], [thumb, .055, 'port'], [load + .37, .08, 'away']);
+      if (t > got) { f.loose = true; f.full = f.live = t > got + .045; f.gone = !f.live; f.held = f.live && t < thumb - .055; const find = ramp(t, reach, load - .11); /* fetched; lined up, a moment of looking for the edge; in as far as the fingers go, and the rest with the thumb; and the empty hand goes back down */
+        f.slip = t < reach ? FAR + (POCKET - FAR) * (1 - ramp(t, got, reach)) : t < load - .11 ? FAR + (NOSE - FAR) * find + .0012 * Math.sin(find * 9.4) : t < thumb ? NOSE + (LAST - NOSE) * ramp(t, load - .11, thumb - .032) : t < away ? LAST * (1 - ramp(t, thumb - .004, load - .002)) : -POCKET * ramp(t, away, load + .3); } }
     /* a dip, and up with it: when the gun stops, the barrel does not */ K.push([shut - .105, -.095, .03, .06, .2, .07, -.04], [shut - .01, -.085, .082, .072, .5, .09, .02], [shut + .055, -.082, .068, .06, .37, .1, -.03]); if (t > shut - .1) { const u = clamp((t - shut + .1) / .1); r.barrel = Math.min(r.barrel, 1 - u * u); }
     /* the thumb leaves the side of the frame, takes the spur, and draws it back until it clicks */ R.push([close - .155, .12, 'bolt'], [close, .15, 'hammer'], [end - .05, .17, 'grip']); r.hammer = at.from.ready ? 1 : ramp(t, close - .15, close); K.push([close - .13, -.078, .06, .056, .33, .11, -.06], [close - .01, -.07, .05, .066, .4, .1, -.09], [close + .05, -.062, .044, .052, .31, .09, -.07], [end, 0, 0, 0, 0, 0, 0]);
     f.d = road(K, t);
@@ -40,5 +48,9 @@ export const flare: Play = {
   /** After the blow comes the push: a slow heavy round leans on the arm long after the bang, and the arm takes its time to come back down. */
   swing(n, o) { o.follow = .42; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'load' ? [{ ev: 'feed', t: b.t - .11 }] : b.ev === 'close' ? [{ ev: 'shut', t: b.t - SHUT }] : []); },
-  parts(b, s) { b.turn('barrel', -OPEN * s.rig.barrel); b.turn('hammer', COCK * (s.rig.hammer - 1)); const slip = s.live ? s.slip : 0; b.along('round', 'barrel', 0, 0, 0, 0, 0, s.live ? slip : FAR); b.lies('round'); b.along('shell', 'barrel', 0, 0, 0, 0, 0, s.live ? 0 : s.slip); if (s.gone || !s.live) b.hide('round'); if (s.gone || s.live) b.hide('shell'); },
+  parts(b, s) {
+    b.turn('barrel', -OPEN * s.rig.barrel); b.turn('hammer', COCK * (s.rig.hammer - 1));
+    /* where the left hand is, or would be: on its road to the open barrel, whatever the barrel does by then */ const [x, y, z, rx, rz] = way(s.live || s.gone ? s.slip : POCKET), c = Math.cos(OPEN), n = -Math.sin(OPEN), Y = ROOT[0] + y, Z = ROOT[1] + z; b.turn('round', rx - OPEN, 0, rz, x, Y * c - Z * n - ROOT[0], Y * n + Z * c - ROOT[1]); b.lies('round');
+    if (!s.live || s.slip <= 0) b.along('round', 'barrel'); b.along('shell', 'barrel', 0, 0, 0, 0, 0, s.live ? 0 : s.slip); if (s.gone || !s.live) b.hide('round'); if (s.gone || s.live) b.hide('shell');
+  },
 };
