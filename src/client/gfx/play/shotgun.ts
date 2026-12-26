@@ -25,12 +25,12 @@ function way(s: number): [x: number, y: number, z: number, tip: number] {
 }
 /** The tip of the thumb of a hand that holds a shell, seen from the middle of its rim (from scripts/seats): it says where the rest of the hand has to be when the thumb pushes. */
 const THUMB = [.021, .001, -.0115] as const;
-/** The way back is the same way, but nobody turns a wrist back in a hurry: that takes until it is far below. */
-const leave = (s: number) => push(s, 1 - ramp(s, 0, .26));
+/** The way back is the same way, but nobody turns a wrist back in a hurry: that takes until it is far below. And the thumb goes down out of the gate before it goes back, or it would go through the plate behind it. */
+const leave = (s: number) => { const p = push(s, 1 - ramp(s, 0, .26)); p[1] -= .04 * ramp(s, 0, .04) * (1 - ramp(s, .1, .26)); return p; };
 /** Where the hand is that brings it. As the nose goes in at the gate the fingers let go and slide along the outside of the receiver, the thumb slips behind the brass, pushes, and follows it all the way into the gate; `e` says how far it has got with that. Answers like `way`, and how far the hand has turned over. */
 function push(s: number, e = ramp(GATE - s, 0, .11)): [x: number, y: number, z: number, tip: number, over: number] {
   const [x, y, z, tip] = way(s); if (e <= 0) return [x, y, z, tip, 0]; const rz = -.42 * e, rx = TIP * (1 - .45 * e), c = Math.cos(rz), n = Math.sin(rz), X = THUMB[0] * c - THUMB[1] * n, Y = THUMB[0] * n + THUMB[1] * c, Z = THUMB[2], C = Math.cos(rx), N = Math.sin(rx);
-  /* the thumb goes from beside the brass to just behind the middle of the rim */ const ty = THUMB[1] * (1 - e), tz = Z + (.0098 - Z) * e; return [x + THUMB[0] * (1 - e) - X, y + ty * Math.cos(tip) - tz * Math.sin(tip) - (Y * C - Z * N), z + ty * Math.sin(tip) + tz * Math.cos(tip) - (Y * N + Z * C), rx, rz];
+  /* the thumb goes from beside the brass to just behind the middle of the rim: round below it, not through it and the plate */ const ty = THUMB[1] * (1 - e), tz = Z + (.0098 - Z) * e, dip = .045 * bump(e, 0, 1); return [x + THUMB[0] * (1 - e) - X, y - dip + ty * Math.cos(tip) - tz * Math.sin(tip) - (Y * C - Z * N), z + ty * Math.sin(tip) + tz * Math.cos(tip) - (Y * N + Z * C), rx, rz];
 }
 export const shotgun: Play = {
   hip: [.2, -.225, -.42, .03, .07], aim: [0, 0, -.33, 0, 0], kg: 3.4, hands: 2, reaches: .6, kick: [.15, .36, .07],
