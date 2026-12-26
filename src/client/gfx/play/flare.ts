@@ -24,7 +24,7 @@ function road(K: readonly Row[], t: number): Six {
 /** The barrel, `t` seconds after the latch let go: it falls by its own weight, quicker and quicker, hits its stop, comes back a little, twice, and hangs. */
 const falls = (t: number) => t <= 0 ? 0 : t < FALL ? (t / FALL) ** 2 : 1 - .13 * bump(t, FALL, FALL + .085) - .035 * bump(t, FALL + .085, FALL + .14);
 export const flare: Play = {
-  hip: [.18, -.185, -.44, .13, .05], aim: [0, 0, -.43, 0, 0], kg: 1.2, hands: 1, reaches: .25, kick: [.1, .52, .09],
+  hip: [.18, -.185, -.44, .13, .05], aim: [0, 0, -.45, 0, 0], kg: 1.2, hands: 1, reaches: .25, kick: [.1, .52, .09],
   /* the engraving on the left, the thumb on the hammer; broken open a little: there is brass in it; shut; and a look down the barrel, which is what the label says not to do */
   show: { keys: [[0, .18, -.185, -.44, .13, .05, 0], [.3, .142, -.14, -.4, .47, .24, -.05], [.68, .085, -.076, -.322, .17, 1.08, -.17], [1.1, .052, -.058, -.28, .05, 1.34, .13], [1.62, .056, -.064, -.28, .15, 1.16, -.1], [2.02, .078, -.095, -.315, .47, .84, .02], [2.36, .078, -.118, -.322, .62, .55, .08], [2.82, .068, -.112, -.305, .67, .42, .2], [3.03, .078, -.1, -.325, .72, .5, .1], [3.42, .12, -.078, -.38, .2, 1.7, .08], [3.84, .1, -.075, -.36, .09, 2.62, .05], [4.2, .092, -.068, -.35, .03, 2.8, -.06], [4.62, .15, -.138, -.402, .54, .5, -.04], [5, .18, -.185, -.44, .13, .05, 0]],
     shift: [.75, 3.9], snd: [[.06, 'lift'], [.5, 'cloth'], [1.42, 'thumb'], [2.2, 'clack'], [2.99, 'home'], [3.3, 'cloth']], right: [GRIP, [1.12, .32, 'hammer'], [1.92, .28, 'grip']], rig: { latch: [[2.1, 0], [2.22, 1], [2.36, 1], [2.55, 0]], barrel: [[2.21, 0], [2.36, .52], [2.44, .45], [2.86, .47], [2.99, 0]] } },
@@ -46,7 +46,7 @@ export const flare: Play = {
   },
   firing(_t, left, r) { r.hammer = left.ready ? 1 : 0; },
   /** After the blow comes the push: a slow heavy round leans on the arm long after the bang, and the arm takes its time to come back down. */
-  swing(n, o) { o.follow = .3 + .14 * n.ads; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach */ o.rx += .56 * n.run; o.y -= .035 * n.run; o.z += .03 * n.run; /* and on the run it is carried across the chest with its nose up, not pointing at a foot */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
+  swing(n, o) { o.follow = .3 - .12 * n.ads; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach; up at the eye it may come in a little, and the wrist is straighter for it */ o.rx += .56 * n.run; o.y -= .035 * n.run; o.z += .03 * n.run; /* and on the run it is carried across the chest with its nose up, not pointing at a foot */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'load' ? [{ ev: 'feed', t: b.t - .11 }] : b.ev === 'close' ? [{ ev: 'shut', t: b.t - SHUT }] : []); },
   parts(b, s) {
     b.turn('barrel', -OPEN * s.rig.barrel); b.turn('hammer', COCK * (s.rig.hammer - 1));
