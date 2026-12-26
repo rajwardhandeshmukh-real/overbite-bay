@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { W, WEAPONS } from '../../shared/content.ts';
 import { clamp, lerp, smooth } from '../../shared/math.ts';
-import { canFire, fullOf, inMag, plan, turn, type Plan, type Works } from '../../shared/reload.ts';
+import { canFire, inMag, plan, turn, type Plan, type Works } from '../../shared/reload.ts';
 import { atRest, cycling, filling, firing, resting, type Go, type Place, type Rig } from './choreo.ts';
 import { towards } from './motion.ts';
 import { FO, HIP, J, NECK, personGeo, REST, RIBS, SH, SN, spot, TH, UP, type Pose, type Wear } from './body.ts';
@@ -91,13 +91,13 @@ export class Person {
   /** Where the left hand has got to, in the world. */ palm(o: THREE.Vector3) { return o.copy(this.lh).applyMatrix4(this.mesh.matrixWorld); } private lh = new THREE.Vector3();
   /** 0 shot, 1 swing, 2 home run, 3 throw or cast, 4 hurt, 5 pull a lever. */
   do(k: number) {
-    this.act = 0; this.actK = k; if (k === 0 && this.st.reload) this.step = true; /* a step of it, unless `fired` says otherwise */ if (this.item === 1 && (k === 1 || k === 2)) { this.nth = k === 1 && !this.bat && this.cutT < .62 ? this.nth + 1 : 0; this.bat = k === 2; this.cutT = 0; this.sudden(); }
+    this.act = 0; this.actK = k; if (k === 0 && this.st.reload) this.step = true; /* a step of it, unless `fired` says otherwise */ if (this.item === 1 && (k === 1 || k === 2) && (this.cutT > .1 || this.bat !== (k === 2))) { this.nth = k === 1 && !this.bat && this.cutT < .62 ? this.nth + 1 : 0; this.bat = k === 2; this.cutT = 0; this.sudden(); }
     if (this.item === 6 && k === 3) { this.sudden(); this.toss = READY; this.flown = true; if (this.bag === 3) this.more = 0; this.bag = Math.max(0, this.bag - 1); if (this.body) this.body.visible = false; }
   }
   private setItem(i: number, rod: number) { if (this.item === i && (i || this.rodI === rod)) return; this.item = i; this.rodI = rod; this.hold.clear(); this.body = null; this.steel?.dispose(); this.steel = null; this.fill = null; this.k.put = 0; this.since = this.cutT = 9; this.toss = 0; this.flown = false; this.lastU = 0; this.lag.set(0, 0, 0); this.give.fill(0); this.rodM?.dispose(); this.rodM = null; if (i < 0) return; const g = this.G = gear(i, rod); let m: Hard; if (i) m = issued(i); else { m = this.rodM = dress(hard({ bend: true }), g, 0); m.u.uBend.value.z = g.len; } this.body = mesh(g.hi, m); this.body.userData = { hi: g.hi, lo: g.lo }; this.hold.add(this.body); if (this.own) this.hold.visible = false; }
   // ---- what they do with the thing in their hands
   /** What is in each gun, as far as one can tell from outside: counted from the shots and from the steps of every reload. Nobody is told, and nobody has to be. */
-  guns: Works[] = WEAPONS.map((w, id) => ({ rounds: w.mag ? fullOf(id) : 0, seated: true, ready: true }));
+  guns: Works[] = WEAPONS.map(w => ({ rounds: w.mag, seated: true, ready: true }));
   /** The last case came out: its action has just been opened for a reload. */ opened = false;
   /** How far they are from resting towards each of the others, 0 to 1. `put`: how far it has been drawn, `wind`: over the shoulder, `reel`: a hand on the crank. */ private k = { aim: 0, run: 0, load: 0, fire: 0, put: 1, wind: 0, reel: 0 };
   /** Seconds since the last shot and the last cut, and which side that came from. */ private since = 9; private cutT = 9; private nth = 0; private bat = false;
