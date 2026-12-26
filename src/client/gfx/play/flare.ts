@@ -24,15 +24,15 @@ function road(K: readonly Row[], t: number): Six {
 /** The barrel, `t` seconds after the latch let go: it falls by its own weight, quicker and quicker, hits its stop, comes back a little, twice, and hangs. */
 const falls = (t: number) => t <= 0 ? 0 : t < FALL ? (t / FALL) ** 2 : 1 - .13 * bump(t, FALL, FALL + .085) - .035 * bump(t, FALL + .085, FALL + .14);
 export const flare: Play = {
-  hip: [.18, -.185, -.44, .03, .08], aim: [0, 0, -.43, 0, 0], kg: 1.2, hands: 1, reaches: .25, kick: [.1, .52, .09],
+  hip: [.18, -.185, -.44, .13, .05], aim: [0, 0, -.43, 0, 0], kg: 1.2, hands: 1, reaches: .25, kick: [.1, .52, .09],
   /* the engraving on the left, the thumb on the hammer; broken open a little: there is brass in it; shut; and a look down the barrel, which is what the label says not to do */
-  show: { keys: [[0, .18, -.185, -.44, .03, .08, 0], [.5, .1, -.1, -.4, .12, 1.05, -.16], [1.05, .07, -.085, -.375, .06, 1.3, .1], [1.6, .075, -.09, -.37, .16, 1.12, -.1], [2.05, .085, -.105, -.37, .3, .72, .02], [2.35, .08, -.12, -.36, .46, .42, .08], [2.8, .075, -.115, -.35, .5, .34, .2], [3.02, .085, -.105, -.37, .62, .4, .1], [3.45, .14, -.085, -.43, .1, 1.9, .08], [3.85, .13, -.085, -.42, .1, 2.62, .05], [4.2, .125, -.08, -.42, .04, 2.78, -.06], [4.9, .18, -.185, -.44, .03, .08, 0]],
-    shift: [.75, 3.9], snd: [[.06, 'lift'], [.5, 'cloth'], [1.42, 'thumb'], [2.2, 'clack'], [2.99, 'home'], [3.3, 'cloth']], right: [GRIP, [1.42, .34, 'hammer'], [2.0, .3, 'grip']], rig: { latch: [[2.1, 0], [2.22, 1], [2.36, 1], [2.55, 0]], barrel: [[2.21, 0], [2.36, .52], [2.44, .45], [2.86, .47], [2.99, 0]] } },
+  show: { keys: [[0, .18, -.185, -.44, .13, .05, 0], [.3, .142, -.14, -.4, .47, .24, -.05], [.68, .085, -.076, -.322, .17, 1.08, -.17], [1.1, .052, -.058, -.28, .05, 1.34, .13], [1.62, .056, -.064, -.28, .15, 1.16, -.1], [2.02, .078, -.095, -.315, .47, .84, .02], [2.36, .078, -.118, -.322, .62, .55, .08], [2.82, .068, -.112, -.305, .67, .42, .2], [3.03, .078, -.1, -.325, .72, .5, .1], [3.42, .12, -.078, -.38, .2, 1.7, .08], [3.84, .1, -.075, -.36, .09, 2.62, .05], [4.2, .092, -.068, -.35, .03, 2.8, -.06], [4.62, .15, -.138, -.402, .54, .5, -.04], [5, .18, -.185, -.44, .13, .05, 0]],
+    shift: [.75, 3.9], snd: [[.06, 'lift'], [.5, 'cloth'], [1.42, 'thumb'], [2.2, 'clack'], [2.99, 'home'], [3.3, 'cloth']], right: [GRIP, [1.12, .32, 'hammer'], [1.92, .28, 'grip']], rig: { latch: [[2.1, 0], [2.22, 1], [2.36, 1], [2.55, 0]], barrel: [[2.21, 0], [2.36, .52], [2.44, .45], [2.86, .47], [2.99, 0]] } },
   out: FAR, drop: { part: 'shell', at: HOP, v: [1, 1.7, 2.7] },
   resting(w, r) { r.hammer = w.ready ? 1 : 0; r.barrel = !w.ready && w.rounds ? 1 : 0; return { live: w.rounds > 0 }; },
   filling(_g, f, at) {
     const { t, end, L, R } = at, open = at.when('open'), eject = at.when('eject'), load = at.when('load'), close = at.when('close')!, shut = close - SHUT, r = f.rig, K: Row[] = [[0, 0, 0, 0, 0, 0, 0]]; L[0] = FREE; R[0] = GRIP;
-    if (open !== undefined) { /* up and inwards, so that the thumb reaches the latch */ K.push([open - .17, -.03, -.004, .012, .02, .08, -.1], [open - .03, -.085, .05, .06, .3, .25, -.3]);
+    if (open !== undefined) { /* up and inwards, so that the thumb reaches the latch */ K.push([open - .17, -.03, .002, .012, .16, .06, -.1], [open - .03, -.085, .05, .06, .26, .25, -.3]);
       r.latch = ramp(t, open - .15, open - .012) * (1 - ramp(t, open + .07, open + .24)); r.barrel = falls(t - open); /* a kilo of barrel hits its stop: the muzzle is pulled down */ K.push([open + FALL + .035, -.1, .036, .066, .2, .19, -.2]); }
     if (eject !== undefined) { /* the wrist winds up, and throws */ K.push([eject - .055, -.102, .034, .058, .17, .13, -.12], [eject + .02, -.095, .078, .1, .56, .07, .02], [eject + .12, -.098, .062, .078, .42, .05, -.02]); if (t > eject) { const u = clamp((t - eject) / OUT); f.slip = u < 1 ? u * u * HOP : POCKET; f.gone = f.loose = u >= 1; } }
     if (load !== undefined) { const reach = load - .19, got = Math.max(reach - .285, (eject ?? 0) + OUT + .005), thumb = load - .03, away = load + .022;
@@ -46,7 +46,7 @@ export const flare: Play = {
   },
   firing(_t, left, r) { r.hammer = left.ready ? 1 : 0; },
   /** After the blow comes the push: a slow heavy round leans on the arm long after the bang, and the arm takes its time to come back down. */
-  swing(n, o) { o.follow = .42; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
+  swing(n, o) { o.follow = .3 + .14 * n.ads; /* the wrist is bent round the back of the handle, which would pull the elbow in front of the stomach */ o.rx += .56 * n.run; o.y -= .035 * n.run; o.z += .03 * n.run; /* and on the run it is carried across the chest with its nose up, not pointing at a foot */ if (n.k || n.act > 1.2) return; const u = n.act / .1, a = u * Math.exp(1 - u) * (1 - .4 * n.ads); o.rx += .15 * a; o.z += .035 * a; o.y += .022 * a; o.x -= .006 * a; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'load' ? [{ ev: 'feed', t: b.t - .11 }] : b.ev === 'close' ? [{ ev: 'shut', t: b.t - SHUT }] : []); },
   parts(b, s) {
     b.turn('barrel', -OPEN * s.rig.barrel); b.turn('hammer', COCK * (s.rig.hammer - 1));
