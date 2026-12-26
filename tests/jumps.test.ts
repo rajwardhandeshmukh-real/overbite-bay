@@ -27,7 +27,7 @@ interface Jump { what: string; far: number; most: number }
 function jumps(a: Pic, b: Pic, dt: number, leaves: ReadonlySet<number> = new Set()): Jump[] {
   const o: Jump[] = [], say = (what: string, far: number, most: number) => { if (far > most) o.push({ what, far, most }); };
   for (const i of [0, 1]) { const A = a.hands[i], B = b.hands[i], n = i ? 'right hand' : 'left hand'; if (A && B) { if (![...A.p, ...B.p].some(seen)) continue; say(`${n} moves`, A.p[0]!.distanceTo(B.p[0]!), FAST * dt + SLACK); say(`${n} turns`, A.q.angleTo(B.q), TURN * dt + .03); say(`fingers of the ${n}`, Math.max(...A.f.map((v, k) => Math.abs(v - B.f[k]!))), BEND * dt + .05); } else if (A || B) say(`${n} is ${A ? 'gone' : 'there'} at once`, Math.max(...(A ?? B)!.p.map(up)), .02); }
-  if (a.item !== b.item || !a.parts.size !== !b.parts.size) { for (const [q, w] of [[a, 'left'], [b, 'there']] as const) for (const [n, l] of q.parts) if (l) say(`item ${q.item} is ${w} at once (part ${n})`, Math.max(...l.map(up)), .02); return o; }
+  if (a.item !== b.item || !a.parts.size !== !b.parts.size) { for (const [q, w] of [[a, 'left'], [b, 'there']] as const) for (const [n, l] of q.parts) if (l && !leaves.has(n)) say(`item ${q.item} is ${w} at once (part ${n})`, Math.max(...l.map(up)), .02); return o; }
   for (const [n, B] of b.parts) { const A = a.parts.get(n); if (leaves.has(n)) continue; if (A && B) { let far = 0, most = 1; A.forEach((p, k) => { const q = B[k]!; if (!seen(p) && !seen(q)) return; const d = p.distanceTo(q), m = (FAST + TURN * Math.max(0, q.distanceTo(b.at) - .1) * .8) * dt + SLACK; if (d / m > far / most) { far = d; most = m; } }); say(`part ${n} of item ${b.item} moves`, far, most); } }
   return o;
 }

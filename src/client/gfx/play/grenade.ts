@@ -4,7 +4,7 @@ import { clamp, FREE, go, GRIP, ramp, type Now, type Play, type Pose, type Six, 
 /** Seconds on the clock of a throw: the ring is taken, the pin is out, the hand with it is gone, the arm is back, it leaves the hand, and the arm is down again. */
 export const TAKE = .165, OUT = .27, GONE = .48, READY = .72, OFF = .825, END = 1.16;
 /** The next one comes up between these, in seconds after the button was let go. */
-const NEXT = [.36, .76] as const;
+const NEXT = [.43, .8] as const;
 const HIP: Six = [.2, -.17, -.43, .3, -.25, 0], LOW = -.5;
 /** One moment: when, where it is, and how it is turned: up, left, over. The first is wherever it is held, the last is out of the picture below. */
 type At = readonly [t: number, ...Six];
@@ -35,8 +35,9 @@ export const grenade: Play = {
   throws: { ready: READY, hurry: 7, end: END, steps: [{ ev: 'pin', t: OUT }, { ev: 'spoon', t: OFF }] },
   none: (w, t) => !w.rounds && (!t || t > OFF + .1),
   swing(n: Now, o: Pose) {
+    const pose = (): Six => [o.x, o.y, o.z, o.rx, o.ry, o.rz]; let from = pose();
     if (n.k === 3 && n.act < 1) { const k = 1 - ramp(n.act, NEXT[0], NEXT[1]); o.y += LOW * k + Math.sin(ramp(n.act, NEXT[1] - .12, 1) * Math.PI) * .008; o.rx -= .5 * k; }
-    const T = n.toss; if (T <= 0) return; const back = ramp(T, 1.06, END), s = through(T < .15 ? [[0, o.x, o.y, o.z, o.rx, o.ry, o.rz], ...THROW.slice(1)] : THROW, T), K = o as unknown as Record<string, number>; (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).forEach((a, i) => { K[a] = s[i]! + (K[a]! - s[i]!) * back; });
+    const T = n.toss; if (T <= 0) return; /* let go after a short tap, it is still where it was held; only the next one comes from below */ if (T < n.act) from = pose(); const back = ramp(T, 1.06, END), s = through(T < .15 ? [[0, ...from], ...THROW.slice(1)] : THROW, T), K = o as unknown as Record<string, number>; (['x', 'y', 'z', 'rx', 'ry', 'rz'] as const).forEach((a, i) => { K[a] = s[i]! + (K[a]! - s[i]!) * back; });
     /* all the way back, the arm begins to tremble, and leans back a little more the longer it is held */ const w = ramp(T, .6, READY) * (1 - ramp(T, READY, READY + .04)); o.x += Math.sin(n.t * 37) * .0016 * w * n.charge; o.y += Math.sin(n.t * 43) * .0018 * w * n.charge; o.z += .02 * w * n.charge; o.rx += .1 * w * n.charge; o.follow = ramp(T, .3, .6) * (1 - ramp(T, .9, 1.05));
   },
   works(n, r) { const T = n.toss; r.pin = T > 1.07 ? 0 : T >= GONE ? 2 : T <= 0 ? 0 : .06 * ramp(T, TAKE, .2) + .94 * clamp((T - .205) / (OUT - .205)) ** 2; r.lever = T > OFF ? clamp((T - OFF) / FLY) : 0; },
