@@ -4,6 +4,35 @@ Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows ve
 
 **It is not an exact copy of *How to Fish*.** That game's name, characters, art and maps belong to the people who made it. This is an original game of the same kind: gloomy islands, first-person physics fishing, weapons, trick shots, selling your catch, jobs and giants, for one to four players. You are insurance adjusters recovering 40,000 sunken dentures, and the fish found them first.
 
+## New in version 2.7.0
+| You said | Now |
+|---|---|
+| Use image-based lighting | The game keeps a small live picture of what is around you, and everything shiny is lit by it and mirrors it: sky, sea, sand and palms. The blade of the machete shows the beach you stand on |
+| Use crepuscular rays | Rays of sunlight fall through the clouds, between the palms and past the houses, and get weaker when something stands in the way |
+| Emphasise both on things in the hand, except the fish | Weapons and rods get the strongest reflections, a rim of sunlight, and rays and floating dust around them. A fish in your hands gets none of that |
+| Redesign everything about the weapons after real ones | All six are new, from the shape to the smallest screw (table below) |
+| And their animations | Every reload, shot, inspection, swing and throw is new and follows how the real thing is handled. Your friends' reloads and swings can be read from outside, too |
+
+| Weapon | Made after | How it works now |
+|---|---|---|
+| Machete | The 18-inch military machete | Cuts from the right and the left in turn. The home run is a blow with the flat of the blade |
+| Flare Pistol | A 26.5 mm signal pistol that breaks open | One flare. It opens, the empty case falls, and your left hand pushes in the next one by itself |
+| Submachine Gun (the Stapler) | A 9 mm gun with a curved 30-round magazine | From empty: handle back, magazine out, magazine in, then a slap that sends the bolt home |
+| Pump Shotgun (the Shredder) | A 12-gauge pump gun | Nine pellets. You pump after every shot. From empty, the first shell goes in at the side, the others from below, one at a time |
+| Hunting Rifle (The Last Word) | A .300 magnum bolt-action rifle with a scope | You lift, pull, push and close the bolt after every shot, and the case flies out |
+| Grenade | The ribbed "pineapple" grenade | The left hand pulls the pin, the lever flies off when you let go |
+
+**Where I did it differently, and why.**
+- **No makers' names or logos.** Those belong to the makers. Sizes, working parts and handling are after the real ones; the engravings are this game's own. The nicknames from the office stay.
+- **The reflections are made live, not from photos.** You asked for no downloaded pictures at the start, and this way the gun mirrors the place you are really in.
+- **They are still built from formulas and triangles,** at most 15,000 for the one in your hands, so that the game runs on an ordinary laptop. They look like the real ones; they are not photographs.
+
+**This changes how the game plays.** The flare pistol holds one flare instead of four, but each one hurts about twice as much. The submachine gun has 30 rounds instead of 36 and shoots faster. If your bag held more than it can now, you start with a full bag. Nothing else in your save changes.
+
+**Everyone needs 2.7.0.** Send your friend the new file. An older copy gets a "different game version" message.
+
+**Where the facts come from:** [MP5](https://en.wikipedia.org/wiki/Heckler_%26_Koch_MP5) and [the slap on its handle](https://www.americanrifleman.org/content/to-slap-or-not-to-slap-heckler-koch-s-mp5), [Remington 870](https://en.wikipedia.org/wiki/Remington_Model_870), [signal pistol](https://pdf.nauticexpo.com/pdf/painswessex/signal-pistol-calibre-4-26-5-mm/32190-45751.html), [bolt-action rifle](https://www.browning.com/products/firearms/rifles/discontinued/x-bolt-hunter.html), [Mk 2 grenade](https://en.wikipedia.org/wiki/Mk_2_grenade), [18-inch military machete](https://militaria.co.uk/product/us-18-machete-in-scabbard-by-ontario-knife-co-dated-1943/), and for the sun rays [GPU Gems 3, chapter 13](https://developer.nvidia.com/gpugems/gpugems3/part-ii-light-and-shadows/chapter-13-volumetric-light-scattering-post-process).
+
 ## New in version 2.6.0
 | You said | Now |
 |---|---|
