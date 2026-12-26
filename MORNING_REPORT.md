@@ -207,7 +207,10 @@ All measured on the finished 2.6.0 app, except where it says otherwise.
 | Physics bodies | 60 | 17 at most in the same 10 minutes; 34 at most across the 21 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. It is about 2,660 MB now |
+| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. While I built 2.7.0 it went over three more times, 3,753 MB at most, because of several work copies and one download by a helper (see below) |
+
+## A mistake of mine
+One of my helpers started Electron, the engine the game runs on, in a way that downloads it again. That put 259 MB into the project folder, which I removed, and 116 MB outside it, in `Library/Caches/electron` in your home folder. You had asked me to work only inside the project folder. It is an ordinary copy of the engine and does nothing by itself.
 
 ## Not tested
 - **Memory in real full screen.** The biggest window I measured was 1495 by 1008, a bit smaller than your screen. The picture itself stops growing there, only the text on it gets a little bigger.
@@ -219,6 +222,17 @@ All measured on the finished 2.6.0 app, except where it says otherwise.
 - **People.** Every player in my tests was a robot. They cannot judge if it is fun, if the prices are right, or how the music sounds.
 
 ## Found late, and fixed
+**2.7.0:** a round of helpers looking at each other's work, then four reviews with fresh eyes on the joined game. Of their 23 findings 21 were real. The ones you would have noticed:
+- A fish vanished in the middle of the first lesson. It had been hit at 600 km/h by a player who was only being helped up. That fault was in every earlier version as well.
+- Crates, the ball and the gold tooth got none of the light you asked for, although only the fish was to go without.
+- Pressing R at the right moment made the flare pistol shoot every 1.6 seconds instead of every 2.
+- The hand jumped 15 cm when you reloaded an empty rifle while you were looking it over.
+- The tip about R came when your bag was empty and R could not help.
+- Looking over the shotgun showed 13 damage, less than the machete. It is nine pellets of 13.
+- The engraving on the shotgun had the model number of a famous real gun.
+
+All are fixed, and each has its own test now. Two things I know of and left: something squeezed against a low edge can still be flung, and a heavy fish that two people carry floats in front of them, because the second one has to be able to aim at it.
+
 **2.6.0:** one review with fresh eyes, and 21 games by robots with limited ammo.
 - Two robot games got stuck, both with a gun whose reload had been cut short (see above).
 - With an empty gun and an empty bag, holding the trigger clicked 60 times a second. It clicks once now.
