@@ -2,7 +2,7 @@
 // About 235 mm long and 1.2 kg of blued steel. Everything is measured from the hand: `f` metres forwards, `y` up, the grip at the origin.
 import { exact, mix, plain, rounded, strip, type Paint, type RGB } from '../geo.ts';
 import { ETCH, FIN, type Mark } from '../steel.ts';
-import { DARK, RX, RY, STEEL, both, bar, block, kit, label, model, part, pin, screw, wrapped, type Model, type Out } from './tools.ts';
+import { DARK, RX, RY, STEEL, both, bar, block, kit, label, model, part, pin, wrapped, type Model, type Out } from './tools.ts';
 type Geo = ReturnType<typeof kit>;
 /** The middle of the bore, the breech, the line of sight, the hinge, the axle of the hammer and the pivot of the latch. */
 const A = .073, B = .05, SIGHT = .0995, HINGE = [.092, .030] as const, HAMMER = [.014, .038] as const, LATCH = [.0495, .0300] as const;
@@ -25,7 +25,7 @@ export function flare(): Model {
   side(g, [[-.0175, -.012], [-.0200, .0060, .008], [-.0262, .0185, .007], [-.0215, .0300, .008], [-.0080, .0405, .006], [-.0025, .0400, .002], [.0040, .0310, .004], [.0240, .0310, .004], [.0318, .0455, .003], [.0382, .0512, .002], [.0382, .0880], [.0490, .0880], [.0490, .0190, .003], [.0800, .0165], [.0800, .0135, .003], [.0300, .0090, .008], [.0165, .0030, .006], [.0155, -.012]], .0092, BLUED, .0006);
   /* the standing breech, as round as the barrel it closes, with a face of bare steel and the little hole the firing pin comes through */
   bar(g, [[0, 0], [.0128, 0], [.0172, .0018], [.0187, .0046], [.0187, .0101], [0, .0101]], 32, BLUED, .0389, A, 0, .0007); g.tex(FIN.lathed); bar(g, [[0, 0], [.0152, 0], [.0152, .0004], [0, .0004]], 30, STEEL, .0490, A, 0, .0002); if (!far) { g.tex(FIN.brushed); bar(g, [[0, 0], [.0042, 0], [.0042, .0002], [0, .0002]], 16, OLD, .0494, A, 0, .0001); g.tex(FIN.bore); bar(g, [[0, 0], [.0013, 0], [.0013, .0001], [0, .0001]], 8, DARK, .0496, A, 0, 0); g.tex(FIN.blued); /* what the hammer strikes: the pin goes up from here to the middle */ bar(g, [[0, 0], [.0030, 0], [.0034, .0012], [0, .0012]], 12, OLD, .0378, .0578, 0, .0003); }
-  /* the hinge: one big screw through both arms, held by a grub screw */ slotted(g, .0068, .0115, HINGE[1], HINGE[0], 1, .5, WORN, .0030); slotted(g, .0068, -.0115, HINGE[1], HINGE[0], -1, -.4, WORN, .0030); screw(g, .0016, .0111, .0205, .0880, 1, OLD);
+  /* the hinge: one big screw through both arms, held by a grub screw */ slotted(g, .0068, .0115, HINGE[1], HINGE[0], 1, .5, WORN, .0030); slotted(g, .0068, -.0115, HINGE[1], HINGE[0], -1, -.4, WORN, .0030); slotted(g, .0017, .0113, .0205, .0880, 1, .6, OLD, .0012);
   slotted(g, .0036, .0113, HAMMER[1] - .002, HAMMER[0], 1, .9); slotted(g, .0036, -.0113, HAMMER[1] - .002, HAMMER[0], -1, 1.3); slotted(g, .0026, .0113, .0172, .0515, 1, -.3); slotted(g, .0026, -.0113, .0172, .0515, -1, .2); if (!far) both(s => { g.tex(FIN.lathed); pin(g, .0015, .0004, OLD, .0385, .0480, s * .0113, 10); pin(g, .0015, .0004, OLD, .0700, .0290, s * .0113, 10); });
   /* ---- the round trigger guard, bent out of one strip */
   g.tex(FIN.blued); side(g, strip(curve([[.0822, .0170], [.0838, .0050], [.0802, -.0095], [.0690, -.0192], [.0540, -.0218], [.0395, -.0178], [.0290, -.0085], [.0225, .0060]], 3), .0036) as Out, .0112, BLUED, .0009);
