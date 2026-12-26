@@ -164,7 +164,7 @@ All in the `release` folder:
 
 Each zip has a `HOW_TO_PLAY.txt`. Tell Windows friends to extract the whole zip first. Everyone sees a security warning the first time, because the game is not registered with Apple or Microsoft. The text file explains how to get past it.
 
-Skyhook Diner is still there, in `release/old-skyhook-diner`.
+The finished files of Skyhook Diner were deleted on 26 December, with your OK. Its source is still in git under the tag `skyhook-diner`, so it can be built again.
 
 ## What I ran, and what happened
 | Check | Result |
@@ -211,10 +211,10 @@ Measured on the 2.7.0 build, except where it says otherwise.
 | Physics bodies | 60 | 45 at most across the last 6 robot games |
 | Peak memory of everything I ran | 3 GB, and my own cap of 1.5 GB | 1,848 MB, once: I ran six robot games at the same time, which was my mistake. The guard stopped them. Three at a time since then |
 | Peak memory of the whole Mac | 7 GB | 6,840 MB |
-| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. While I built 2.7.0 it went over three more times, 3,753 MB at most, because of several work copies and one download by a helper (see below) |
+| Project folder | 3 GB (3,072 MB) | **Went over for a short while in earlier versions:** 3,116 MB, 3,207 MB and 3,372 MB, while I unpacked all three finished files to check them. In 2.5.0 once more, 3,125 MB, and once exactly at the limit. Each time I cleared my own leftovers. While I built 2.7.0 it went over three more times, 3,753 MB at most, because of several work copies and one download by a helper (see below). After the clean-up on 26 December: 1,500 MB |
 
 ## A mistake of mine
-One of my helpers started Electron, the engine the game runs on, in a way that downloads it again. That put 259 MB into the project folder, which I removed, and 116 MB outside it, in `Library/Caches/electron` in your home folder. You had asked me to work only inside the project folder. It is an ordinary copy of the engine and does nothing by itself.
+One of my helpers started Electron, the engine the game runs on, in a way that downloads it again. That put 259 MB into the project folder, which I removed, and 116 MB outside it, in `Library/Caches/electron` in your home folder. You had asked me to work only inside the project folder. It was an ordinary copy of the engine and did nothing by itself. With your OK I deleted that copy too, on 26 December.
 
 ## Not tested
 - **Memory in real full screen.** The biggest window I measured was 1495 by 1008, a bit smaller than your screen. The picture itself stops growing there, only the text on it gets a little bigger.

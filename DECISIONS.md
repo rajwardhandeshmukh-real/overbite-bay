@@ -7,7 +7,7 @@ Made without asking, as requested. Newest game first; the notes for the first ga
 ## What to make
 - The request was to copy the Steam game *How to Fish* exactly. That game's name, characters, art, islands, writing and music belong to its makers, so this is an original game of the same kind instead: first-person physics fishing with weapons, trick shots, jobs and giants, for one to four players.
 - Nothing was taken from that game. Things specific to it were avoided on purpose, such as its characters, its giant pufferfish and its island layouts.
-- Skyhook Diner was not thrown away. It is in git under the tag `skyhook-diner`, and its zips are in `release/old-skyhook-diner`.
+- Skyhook Diner was not thrown away. It is in git under the tag `skyhook-diner`. Its finished app and zips were deleted on 26 December 2026, with the player's OK.
 
 ## W and S
 - They really were reversed in Skyhook Diner. One rule for "forward" is now written down in `src/shared/move.ts`, and a test presses the real keys in the real app and checks which way you go, in two directions, with the camera, and with a controller.
