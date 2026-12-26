@@ -9,7 +9,7 @@ import { rifle } from './make/rifle.ts';
 import { rod } from './make/rod.ts';
 import { shotgun } from './make/shotgun.ts';
 import { smg } from './make/smg.ts';
-import { kit, type Gear, type Model } from './make/tools.ts';
+import { kit, type Gear, type Model, PARTS } from './make/tools.ts';
 import { FIN, forge, hard, type Hard } from './steel.ts';
 import { TX } from './textures.ts';
 export { ROD_L } from './make/rod.ts';
@@ -20,7 +20,7 @@ const MAKE: (() => Model)[] = [() => rod(0), machete, flare, smg, shotgun, rifle
 export const lever = () => new Geo(0).tex(FIN.brushed).plate(strip([[-.002, .052], [.012, .055], [.021, .048], [.029, .03], [.031, .008], [.028, -.018], [.024, -.03]], .0014) as [number, number][], .0125, exact('#8b8d85'), { ry: Math.PI / 2 }, .0003);
 const cg = new Map<number, Gear>();
 /** A held item, near and far. Everyone shares one of each, so swapping items builds nothing and leaves nothing behind. Never dispose them. */
-export const gear = (item: number, rodI = 0): Gear => { const k = item ? item + 10 : rodI; let r = cg.get(k); if (!r) { const f = () => item ? MAKE[item]!() : rod(rodI), m = f(), hi = forge(m.g); m.g.pack(hi); r = { ...m, hi, lo: forge(lighter(f).g) }; cg.set(k, r); } return r; };
+export const gear = (item: number, rodI = 0): Gear => { const k = item ? item + 10 : rodI; let r = cg.get(k); if (!r) { const f = () => item ? MAKE[item]!() : rod(rodI), m = f(), hi = forge(m.g, undefined, PARTS.stock); m.g.pack(hi); r = { ...m, hi, lo: forge(lighter(f).g, undefined, PARTS.stock) }; cg.set(k, r); } return r; };
 /** How many rounds the clear side of a magazine shows. More go in than there is room for, so that the picture counts in shares of a full one. */
 export const stacked = (G: Pick<Gear, 'mag'>, n: number, most: number) => { if (!G.mag || n <= 0) return 0; const fits = Math.min(most, Math.floor(G.mag[2] * 2 / G.mag[3])); return Math.max(1, Math.round(n / most * fits)); };
 /** Tells a material whose thumbs have been on this one, where the powder went, and what is in its magazine. `fresh`: straight from the shop. */

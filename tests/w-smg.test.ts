@@ -40,6 +40,9 @@ test('aimed, the stock is pulled out to the shoulder, and nothing of it stands i
   assert.ok(only('stock').n > 100, 'it is a part of its own'); const inn = at(0), out = at(1), eye = PLAY[item].aim[2]; about('pulled out by', inn[0] - out[0], .15, .005); assert.ok(out[1] > -.1178, `the rails still sit in the receiver: ${mm(out[1])}`);
   /* the pad behind it, seen from the eye: everything of it that is higher than half a hand under the line of sight has gone past the face */ const T = tris(n => n === PARTS.stock, bench({}, { aim: 1 })); let high = -9; for (let i = 0; i < T.length; i += 3) if (-T[i + 2]! > eye + .06) high = Math.max(high, (T[i + 1]! - G.sight) / (-T[i + 2]! - eye)); assert.ok(high < Math.tan(-26 * Math.PI / 180), `it starts ${(Math.atan(-high) * 180 / Math.PI).toFixed(0)} degrees under the line of sight`);
 });
+test('the stock casts no shade on what it leaves behind', () => {
+  const p = G.hi.getAttribute('position'), s = G.hi.getAttribute('aSway'), n = G.hi.getAttribute('normal'); let dark = 0, all = 0; for (let i = 0; i < p.count; i++) if (Math.floor(s.getX(i) + .001) === 0 && n.getZ(i) > .95 && p.getZ(i) > .115 && p.getY(i) > .05 && p.getY(i) < .09) { all++; dark += (s.getX(i) + .001) % 1; } assert.ok(all > 20 && dark / all < .25, `${all} corners, ${(dark / all).toFixed(2)} in the dark`);
+});
 test('somebody who aims sees the back of the receiver, and never into it', () => {
   const eye = [0, G.sight, -PLAY[item].aim[2]] as const, holes: string[] = []; for (const [hi, geo] of [[true, G.hi], [false, G.lo]] as const) { const T = near(geo, [0, 0, -.1], 1, false, (n: number, v: any) => n === PARTS.stock ? null : v); for (let a = -36; a <= -18; a += 3) for (const s of [-5, -2, .3, 2, 5]) {
     const d = [Math.tan(s * Math.PI / 180), Math.tan(a * Math.PI / 180), -1], y = eye[1] + d[1]! * (eye[2] - .1178), x = d[0]! * (eye[2] - .1178); if (y < .042 || y > .08 || Math.abs(x) > .012) continue; let best = 9, front = false;
