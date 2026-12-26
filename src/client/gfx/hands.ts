@@ -129,7 +129,7 @@ export class Hands {
   /** Move every part to where it is now. */
   private parts(it: number, r: Rig, gone: boolean, live: boolean, slip: number, port = false) {
     this.on2 = it; const b = this.bench; if (it > 1 && it < 6) b.turn('trigger', SQUEEZE * r.trigger); const C = this.G!.press; if (C) { /* it only moves once the finger is there */ const m = TARGETS[`${it}.Socket_TriggerFinger_Target`]?.press?.meet ?? 0, k = clamp((r.latch - m) / (1 - m), 0, 1), [x, y, z] = C.push ?? [0, 0, 0]; b.turn('latch', (C.turn ?? 0) * k, 0, 0, x * k, y * k, z * k); }
-    PLAY[it]!.parts(b, { rig: r, slip, gone, live, port, since: this.actK === 0 ? this.act : 9 });
+    PLAY[it]!.parts(b, { rig: r, slip, gone, live, port, since: this.actK === 0 ? this.act : 9, aim: this.ads });
   }
   private on2 = 0; private get slots() { return (this.on2 ? this.gunM : this.rodM).u.uPart.value; }
   private bench: Bench = {

@@ -3,6 +3,8 @@
 import { bump, clamp, HOLD, ramp, snap, type Move, type Play, type Six } from './kind.ts';
 /** How far the handle and the bolt go, and how far the handle turns up into its notch. */
 const PULL = .1, UP = 50 * Math.PI / 180;
+/** And how far the stock comes out for the shoulder. Pushed in, its plate would stand right in front of the face of somebody who aims. */
+const OUT = .15;
 /** The magazine: this far down it is clear of the well; this far it hangs in the hand; an empty one is flicked out and is on its own from here on, at this speed. */
 const CLEAR = .0405, FAR = .15, FLICK = .085, FLUNG = .055, FAST = 2 * FLUNG / FLICK, LIP = .0475;
 const FREE_T = (Math.sqrt(FAST * FAST + 2 * 9.8 * (FAR - FLUNG)) - FAST) / 9.8, FALL_V = FAST + 9.8 * FREE_T;
@@ -17,7 +19,7 @@ const lean = (s: number) => { const u = clamp((s - CLEAR) / .06); return .52 * (
 /** How it is held meanwhile, added to the hip: to get at the handle, at the magazine, and for the slap. */
 const COCKING: Six = [-.075, .05, .035, .1, .16, -.2], LOADING: Six = [-.085, .075, .03, .3, .34, -.46], SLAPPING: Six = [-.08, .035, .02, .1, .2, -.1];
 export const smg: Play = {
-  hip: [.17, -.195, -.42, .02, .06], aim: [0, 0, -.31, 0, 0], kg: 2.9, hands: 2, reaches: .4, kick: [.017, .029, .02],
+  hip: [.17, -.195, -.42, .02, .06], aim: [0, 0, -.225, 0, 0], kg: 2.9, hands: 2, reaches: .4, kick: [.017, .029, .02],
   /* the engraving with the light running along it, then closer, for the lever; rolled over on its left side with the handle drawn back a third, to see the brass; let home by hand; the cartridges in the magazine and its foot; and back */
   show: { keys: [[0, .17, -.195, -.42, .02, .06, 0], [.55, .1, -.1, -.4, .08, 1.02, -.2], [1.05, .07, -.1, -.37, .05, 1.2, -.06], [1.46, .045, -.085, -.33, .1, 1.08, .08], [2.06, .035, -.155, -.385, .72, .36, 1.2], [2.4, .025, -.15, -.355, .82, .24, 1.3], [2.68, .02, -.148, -.35, .84, .21, 1.32], [2.92, .04, -.14, -.38, .66, .38, 1.1], [3.44, .09, -.02, -.39, .06, 1.16, -.52], [3.96, .08, -.02, -.36, .12, 1.4, -1.02], [4.36, .15, -.13, -.42, .12, .5, -.22], [5, .17, -.195, -.42, .02, .06, 0]],
     bare: 2.95, shift: [.6, 3.6], snd: [[.08, 'lift'], [2, 'draw'], [2.86, 'home'], [3.22, 'palm']], left: [HOLD, [1.96, .4, 'cock'], [2.92, .1, 'cock'], [3.24, .3, 'support']], rig: { cock: [[1.98, 0], [2.24, .33], [2.66, .33], [2.88, 0]], slide: [[1.98, 0], [2.24, .33], [2.66, .33], [2.88, 0]] } },
@@ -52,7 +54,7 @@ export const smg: Play = {
   firing(t, left, r) { r.slide = Math.max(r.slide, t < .026 ? t / .026 : t < .031 ? 1 : 1 - clamp((t - .031) / .039) ** 1.3); void left; },
   moves(P) { return P.beats.flatMap((b): { ev: Move; t: number }[] => b.ev === 'in' ? [{ ev: 'lip', t: b.t - .075 }] : b.ev === 'open' ? [{ ev: 'pull', t: b.t - .14 }] : []); },
   parts(b, s) {
-    const r = s.rig, u = clamp((s.slip - CLEAR) / (FAR - CLEAR)); b.turn('latch', .13 * clamp((r.latch - .4) / .6)); /* the paddle waits until the thumb lies on it */ b.turn('slide', 0, 0, 0, 0, 0, PULL * r.slide); b.turn('cock', 0, 0, -UP * r.notch, 0, 0, PULL * r.cock); /* the claw holds the cartridge against the bolt until the case is thrown out */ if (s.live && s.since > .03) b.along('round', 'slide'); else b.hide('round');
+    const r = s.rig, u = clamp((s.slip - CLEAR) / (FAR - CLEAR)); b.turn('latch', .13 * clamp((r.latch - .4) / .6)); /* the paddle waits until the thumb lies on it */ b.turn('slide', 0, 0, 0, 0, 0, PULL * r.slide); b.turn('cock', 0, 0, -UP * r.notch, 0, 0, PULL * r.cock); b.turn('stock', 0, 0, 0, 0, 0, OUT * ramp(s.aim, .05, .8)); /* the claw holds the cartridge against the bolt until the case is thrown out */ if (s.live && s.since > .03) b.along('round', 'slide'); else b.hide('round');
     const v = Math.max(0, s.slip - FAR) / WAY, d = Math.min(FAR, s.slip), bow = Math.sin(Math.min(1, v) * Math.PI); b.turn('mag', lean(d) + .3 * v, 0, .25 * bow, TO[0] * v - .035 * bow, TO[1] * v - d, TO[2] * v - .05 * bow - .02 * u * u); b.lies('mag'); if (s.gone) b.hide('mag'); { const h = Math.max(0, r.hammer), q = Math.max(0, -r.hammer); b.turn('hammer', .55 * h - .15 * q, 0, .12 * h + .55 * q, -.02 * h - .085 * q, HIGH * h - .075 * q * q, .02 * h - .01 * q); }
   },
 };

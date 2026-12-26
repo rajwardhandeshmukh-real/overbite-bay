@@ -42,7 +42,7 @@ export interface Bench {
   /** This is the part a hand takes hold of when it goes to `mag` or `port`: call it after it has been put where it would be, and before it is hidden. */ lies: (p: Part) => void;
 }
 /** What the parts of the model need to know. */
-export interface State { rig: Rig; slip: number; gone: boolean; live: boolean; port: boolean; /** Seconds since the last shot, or 9. */ since: number }
+export interface State { rig: Rig; slip: number; gone: boolean; live: boolean; port: boolean; /** Seconds since the last shot, or 9. */ since: number; /** 1 when it is held up to the eye. */ aim: number }
 /** What flies out of it: which kind, at which steps (or with every shot), and how fast, seen from the gun. */
 export interface Case { kind: 'brass9' | 'brass300' | 'hull'; shot?: boolean; at?: readonly (BeatName | Move)[]; v: readonly [number, number, number] }
 export interface Play {

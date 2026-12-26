@@ -6,7 +6,7 @@ import { exact, Geo, plain, rounded, strip, type Paint, type RGB } from '../geo.
 import { ETCH, FIN, mark, type Mark } from '../steel.ts';
 export type P3 = [number, number, number];
 /** Which number each moving part goes by. Two things that are never on the same model may share one. */
-export const PARTS = { body: 0, trigger: 1, hammer: 2, slide: 3, mag: 4, cover: 5, cock: 5, shell: 4, pin: 2, lever: 5, round: 6, barrel: 7, pump: 8, handle: 1, spool: 2, bail: 3, line: 4, latch: 8 } as const;
+export const PARTS = { body: 0, trigger: 1, hammer: 2, slide: 3, mag: 4, cover: 5, cock: 5, shell: 4, pin: 2, lever: 5, round: 6, barrel: 7, pump: 8, stock: 9, handle: 1, spool: 2, bail: 3, line: 4, latch: 8 } as const;
 export type Part = keyof typeof PARTS;
 /** `pivot`: the point each part turns about. `sight`: how high the sights are. `port`: where spent brass comes out. `soot`: where powder blackens it (x, y, z, how far). `oil`: where thumbs have been, or a palm (x, y, z, how wide). `mag`: the stack inside a see-through magazine (y, z, half its height, spacing). `finger`: where the forefinger lies along the frame, and where it rests on the trigger. */
 export interface Gear { g: Geo; hi: THREE.BufferGeometry; lo: THREE.BufferGeometry; pivot: Partial<Record<Part, P3>>; muzzle: P3; left: P3 | null; len: number; sight: number; port: P3 | null; soot: [number, number, number, number][]; oil: [number, number, number, number][]; mag: [number, number, number, number] | null; finger: { frame: P3; on: P3 } | null; press: Catch | null }
