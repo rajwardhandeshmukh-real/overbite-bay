@@ -1,0 +1,112 @@
+// Nothing in your own hands jumps. Whatever moves far from one picture to the next was not moved by a hand but by a mistake: this looks for such places, first in the spots where there used to be some, then by playing like a monkey.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { THREE } from './lib/drawn.ts'; import { rig } from './rig.ts'; import { BT, EF, EK, FX, PROP } from '../src/shared/content.ts'; import { going, plan, type Works } from '../src/shared/reload.ts'; import { groundAt } from '../src/shared/terrain.ts';
+const { view } = await import('./lib/stage.ts'), { juice } = await import('../src/client/juice.ts'), { Hands } = await import('../src/client/gfx/hands.ts') as any, { lookWear } = await import('../src/client/gfx/people.ts'), { gear, PARTS } = await import('../src/client/gfx/gear.ts') as any, { emphasis } = await import('../src/client/gfx/rays.ts');
+{ /* always the same luck */ let r = 20261226; Math.random = () => (r = r * 48271 % 2147483647) / 2147483647; }
+type V3 = InstanceType<typeof THREE.Vector3>; const V = (x = 0, y = 0, z = 0): V3 => new THREE.Vector3(x, y, z);
+
+// ---- what is to be seen in one picture
+/** In the picture, with the widest view there is from the hip. */
+const TY = Math.tan(39 * Math.PI / 180), TX = TY * 1.6, seen = (p: V3) => p.z < -.05 && Math.abs(p.x) < -p.z * TX + .01 && Math.abs(p.y) < -p.z * TY + .01;
+/** How far something stands up out of the lower edge of the picture, in metres there. */
+const up = (p: V3) => seen(p) ? p.y - p.z * TY : 0;
+/** Corners of every part of a thing. */
+const boxes = new Map<string, Map<number, V3[]>>(), corners = (item: number, rod: number) => { const k = `${item}.${item ? 0 : rod}`; let m = boxes.get(k); if (m) return m; m = new Map(); const g = gear(item, rod).hi, p = g.getAttribute('position'), a = g.getAttribute('aSway'), box = new Map<number, InstanceType<typeof THREE.Box3>>(); for (let i = 0; i < p.count; i++) { const n = Math.floor(a.getX(i) + .001); let b = box.get(n); if (!b) box.set(n, b = new THREE.Box3()); b.expandByPoint(V().fromBufferAttribute(p, i)); } for (const [n, b] of box) m.set(n, [b.getCenter(V()), b.min.clone(), b.max.clone()]); boxes.set(k, m); return m; };
+interface Hand { q: InstanceType<typeof THREE.Quaternion>; p: V3[]; f: number[] }
+interface Pic { item: number; hands: (Hand | null)[]; parts: Map<number, V3[] | null>; at: V3 }
+const look = (h: any): Pic => {
+  const on = h.root.visible; h.hold.updateMatrix(); const parts = new Map<number, V3[] | null>(); if (on && h.hold.visible && h.item >= 0) { const M = (h.item ? h.gunM : h.rodM).u.uPart.value; for (const [n, l] of corners(h.item, h.rodI)) { const m = n ? M[n] : null; parts.set(n, m && Math.abs(m.determinant()) < 1e-6 ? null : l.map(p => { const q = p.clone(); if (m) q.applyMatrix4(m); return q.applyMatrix4(h.hold.matrix); })); } }
+  return { item: h.item, at: h.hold.position.clone(), parts, hands: [h.L, h.R].map(a => on && a.visible ? { q: a.quaternion.clone(), p: [V(), V(.04 * a.s, 0, -.03), V(0, -.02, -.14)].map(p => p.applyQuaternion(a.quaternion).add(a.position)), f: a.last.slice() } : null) };
+};
+/** As fast as a hand can be: how far it goes in a second, how far it turns, and how far its fingers bend, in radians. */
+const FAST = 11, TURN = 30, BEND = 32, /** And a little for the shaking of somebody who has been hit. */ SLACK = .006;
+interface Jump { what: string; far: number; most: number }
+/** What moved further than a hand could have moved it. `leaves`: parts that go their own way from this picture on, because they fall, fly or are used up. */
+function jumps(a: Pic, b: Pic, dt: number, leaves: ReadonlySet<number> = new Set()): Jump[] {
+  const o: Jump[] = [], say = (what: string, far: number, most: number) => { if (far > most) o.push({ what, far, most }); };
+  for (const i of [0, 1]) { const A = a.hands[i], B = b.hands[i], n = i ? 'right hand' : 'left hand'; if (A && B) { if (![...A.p, ...B.p].some(seen)) continue; say(`${n} moves`, A.p[0]!.distanceTo(B.p[0]!), FAST * dt + SLACK); say(`${n} turns`, A.q.angleTo(B.q), TURN * dt + .03); say(`fingers of the ${n}`, Math.max(...A.f.map((v, k) => Math.abs(v - B.f[k]!))), BEND * dt + .05); } else if (A || B) say(`${n} is ${A ? 'gone' : 'there'} at once`, Math.max(...(A ?? B)!.p.map(up)), .02); }
+  if (a.item !== b.item || !a.parts.size !== !b.parts.size) { for (const [q, w] of [[a, 'left'], [b, 'there']] as const) for (const [n, l] of q.parts) if (l) say(`item ${q.item} is ${w} at once (part ${n})`, Math.max(...l.map(up)), .02); return o; }
+  for (const [n, B] of b.parts) { const A = a.parts.get(n); if (leaves.has(n)) continue; if (A && B) { let far = 0, most = 1; A.forEach((p, k) => { const q = B[k]!; if (!seen(p) && !seen(q)) return; const d = p.distanceTo(q), m = (FAST + TURN * Math.max(0, q.distanceTo(b.at) - .1) * .8) * dt + SLACK; if (d / m > far / most) { far = d; most = m; } }); say(`part ${n} of item ${b.item} moves`, far, most); } }
+  return o;
+}
+const cm = (x: number) => (x * 100).toFixed(1), tell = (l: Jump[]) => l.map(j => /turns|fingers/.test(j.what) ? `${j.what} ${(j.far * 57.3).toFixed(0)} degrees` : `${j.what} ${cm(j.far)} cm`).join(', ');
+
+// ---- the hands by themselves
+const FULL: Works = { rounds: 3, seated: true, ready: true }, HS = { item: 0, rod: 0, aim: false, charge: 0, fs: 0, tension: 0, speed: 0, ground: true, vy: 0, load: null, works: FULL, stroke: 0, swim: false, carry: false, wide: .3, down: false, emote: false, dyaw: 0, dpitch: 0, ph: 0, side: 0, sprint: false, use: false, shocked: false, hidden: false };
+/** Hands with an eye on them. Every picture is compared with the one before it. */
+class Eye {
+  h: any; dt: number; t = 0; last: Pic; bad: string[] = []; said: string[] = []; left = new Set<number>(); s: object;
+  constructor(fps: number, s: object) { this.h = new Hands(lookWear({ name: '', skin: 0, shirt: 0, tie: 0, hat: 0 }, 0)); this.dt = 1 / fps; this.s = s; for (let i = 0; i < fps * 1.4; i++) this.h.update(this.dt, { ...HS, ...s }); this.last = look(this.h); this.h.onBeat = (e: string) => this.said.push(e); this.h.onCase = (k: string) => this.said.push('CASE'); this.h.onDrop = (p: string) => { this.said.push('DROP ' + p); this.left.add(PARTS[p]); }; }
+  /** Some time in this state. */
+  go(sec: number, s: object | ((t: number) => object) = {}) { const t0 = this.t; while (this.t < t0 + sec - 1e-6) { this.t += this.dt; const x = typeof s === 'function' ? s(this.t - t0) : s; this.left.clear(); this.h.update(this.dt, { ...HS, ...this.s, ...x }); const now = look(this.h); if (this.h.item === 6 && this.h.toss > .8) this.left.add(0).add(PARTS.pin).add(PARTS.lever); const l = jumps(this.last, now, this.dt, this.left); if (l.length) this.bad.push(`${this.t.toFixed(3)} s: ${tell(l)}`); this.last = now; } return this; }
+  /** Nothing has jumped so far. */
+  still(why: string) { const b = this.bad; this.h.dispose(); assert.deepEqual(b.slice(0, 4), [], `${why} (${(1 / this.dt).toFixed(0)} pictures a second)`); }
+}
+const each = (f: (fps: number) => void) => { for (const fps of [60, 120, 144]) f(fps); }, wind = (sec: number) => (t: number) => ({ use: true, charge: Math.min(1, t / sec) });
+/** What you do, and the state it leaves you in. */
+const load = (id: number, w: Works) => (t: number) => ({ works: w, load: going(id, t, w) });
+
+test('put away in the middle of a cut or a throw, a thing goes down out of the picture first', () => each(fps => {
+  for (const to of [{ item: 3 }, { item: 0 }, { emote: true }, { carry: true }, { swim: true }, { down: true }]) {
+    for (const cuts of [1, 2]) for (const at of [.03, .08, .15, .22, .3, .42, .6]) { const e = new Eye(fps, { item: 1 }); for (let i = 0; i < cuts; i++) { if (i) e.go(.4333); e.h.do(1); } e.go(at).go(1, to); e.still(`machete, ${at} s into cut ${cuts}, then ${JSON.stringify(to)}`); }
+    { const e = new Eye(fps, { item: 1 }); e.go(1, t => ({ aim: true, ...wind(.75)(t) })); e.h.do(2); e.go(.12).go(1, to); e.still(`machete, home run, then ${JSON.stringify(to)}`); }
+    for (const at of [.15, .3, .5, 1.2]) { const e = new Eye(fps, { item: 6 }); e.go(at, wind(.8)).go(1, to); e.still(`grenade held back ${at} s, then ${JSON.stringify(to)}`); }
+    for (const at of [.05, .1, .2, .3, .5]) { const e = new Eye(fps, { item: 6 }); e.go(.8, wind(.8)); e.h.do(3); e.go(at).go(1, to); e.still(`grenade thrown ${at} s ago, then ${JSON.stringify(to)}`); }
+    for (const at of [.3, 1]) { const e = new Eye(fps, { item: 0 }); e.go(at, t => ({ fs: 1, ...wind(.95)(t) })).go(1, to); e.still(`rod drawn back ${at} s, then ${JSON.stringify(to)}`); }
+  }
+}));
+test('after a backhand cut the wrist rolls over on the way back, and every cut runs into the next one', () => each(fps => {
+  for (const every of [.4333, .5, .6, .75]) { const e = new Eye(fps, { item: 1 }); let turn = 0; for (let k = 0; k < 6; k++) { e.h.do(1); let q = e.h.R.quaternion.clone(); e.go(every, () => { turn = Math.max(turn, q.angleTo(e.h.R.quaternion)); q = e.h.R.quaternion.clone(); return { use: true }; }); } e.go(1.2); assert.ok(turn < TURN * e.dt, `${fps}, every ${every}: the hand turns ${(turn * 57.3).toFixed(0)} degrees in one picture`); e.still(`six cuts, one every ${every} s`); }
+  for (const c of [1, .5]) { const e = new Eye(fps, { item: 1 }); e.go(c, t => ({ aim: true, ...wind(.75)(t) })); e.h.do(2); e.go(.7); e.h.do(1); e.go(1.2); e.still(`home run after ${c} s, and a cut after it`); }
+}));
+test('a pump or a bolt that has been started is worked to the end, whatever you press, and one shot throws one case', () => each(fps => {
+  for (const [item, cuts] of [[4, [.02, .1, .2, .28, .35, .42]], [5, [.02, .2, .4, .46, .6, .75, .9]]] as const) for (const at of cuts) {
+    const w = { rounds: 2, seated: true, ready: true }, e = new Eye(fps, { item, works: w }); e.h.do(0); e.go(at); const P = plan(item - 1, w)!; let far = 0; e.go(P.end + .5, t => { far = Math.max(far, e.h.rig.slide); return t < P.end ? load(item - 1, w)(t) : {}; }); assert.ok(far > .97, `item ${item}, R after ${at} s: drawn back ${far.toFixed(2)} of the way`); assert.deepEqual(e.said.filter(x => ['CASE', 'back', 'home'].includes(x)), ['back', 'CASE', 'home'], `item ${item}, R after ${at} s: ${e.said}`); e.still(`item ${item}, R ${at} s after a shot`);
+  }
+}));
+test('a reload that is cut short leaves everything where it is, and nothing comes out of the gun twice', () => each(fps => {
+  for (const [item, dry] of [[2, 1], [3, 1], [3, 0], [4, 1], [4, 0], [5, 1], [5, 0]] as const) { const w = dry ? { rounds: 0, seated: true, ready: false } : { rounds: 2, seated: true, ready: true }, id = item - 1, P = plan(id, w)!, out = P.beats.find(b => b.ev === 'out' || b.ev === 'load' || b.ev === 'shell')!.t; for (const at of [.12, .24, .36, .5, .62, .75, .88, 1.1, 1.4, 1.8]) for (const to of [{ item: 0 }, { carry: true }, { swim: true }, { down: true }]) { if (at > P.end || fps !== 60 && to.item !== 0) continue; const e = new Eye(fps, { item, works: w }); e.go(at, load(id, w)); if (at < out) { e.go(.6, { ...to, works: FULL }).go(.5, { works: w }).go(P.end, load(id, w)); const n = (x: string) => e.said.filter(y => y === x).length; assert.ok(n('CASE') <= 1 && n('DROP shell') <= 1 && n('DROP mag') <= 1, `item ${item} cut at ${at}: ${e.said}`); if (dry) assert.equal(n('CASE') + n('DROP shell') + n('DROP mag'), item === 5 ? 2 : 1, `item ${item} cut at ${at}: ${e.said}`); } else e.go(.6, { ...to, works: FULL }); e.still(`item ${item}, ${JSON.stringify(w)}, reload cut at ${at} s by ${JSON.stringify(to)}`); } }
+  /* a shot between two shells */ for (const at of [.3, .5, .62, .7, .8]) { const w = { rounds: 2, seated: true, ready: true }, e = new Eye(fps, { item: 4, works: w }); e.go(at, load(3, w)); e.h.do(0); e.go(1); e.still(`shotgun, a shot ${at} s into a reload`); }
+}));
+test('a gun that goes down is still the gun it was', () => each(fps => {
+  const open: Works = { rounds: 0, seated: false, ready: false }; for (const [item, own, to, other] of [[3, open, 2, FULL], [3, FULL, 5, open], [5, FULL, 3, open], [4, FULL, 5, open], [5, open, 4, FULL], [2, { rounds: 1, seated: true, ready: false }, 3, FULL]] as const) { const e = new Eye(fps, { item, works: own }); e.go(.1); const hid = [...e.last.parts].filter(p => !p[1]).map(p => p[0]).join(); let ok = true; e.go(.1, () => { ok &&= e.h.item !== item || [...e.last.parts].filter(p => !p[1]).map(p => p[0]).join() === hid; return { item: to, works: other }; }); assert.ok(ok, `item ${item}: parts come or go as soon as item ${to} is wanted`); e.go(.6, { item: to, works: other }); e.still(`item ${item} to ${to}`); }
+}));
+test('a quick tap with the grenade goes straight back and over', () => { for (const fps of [60, 120, 144, 240]) for (const tap of [.02, .05, .08, .12, .2]) { const e = new Eye(fps, { item: 6 }); e.go(tap, wind(.8)); const y0 = e.h.hold.position.y; e.h.do(3); let low = 9; e.go(.12, () => { low = Math.min(low, e.h.hold.position.y); return {}; }); assert.ok(low > y0 - .02, `${fps}, tap of ${tap} s: it dips ${cm(y0 - low)} cm`); e.go(1.2); e.still(`tap of ${tap} s`); } });
+test('looking a thing over once more begins once more, and nothing jumps', () => each(fps => { for (let item = 0; item < 7; item++) for (const at of [.1, .6, 1.2, 1.8, 2.1, 2.4, 3, 3.6]) { const e = new Eye(fps, { item }); e.h.show(); e.go(at); e.h.show(); e.go(1.2); assert.ok(e.h.look.on && e.h.look.t < 1.21 && e.h.look.t > .8, `item ${item}: it begins again, ${e.h.look.t.toFixed(2)}`); e.go(4.5); e.still(`item ${item}, looked at again after ${at} s`); } }));
+test('the cast is one movement: out of the wind-up, over the front, and back', () => each(fps => {
+  for (const c of [.1, .4, .7, 1.2]) for (const lag of [0, 1, 4]) { const e = new Eye(fps, { item: 0 }); e.go(c, t => ({ fs: 1, ...wind(.95)(t) })); const r0 = e.h.hold.rotation.x; for (let i = 0; i < lag; i++) e.go(e.dt, { fs: 2 }); e.h.do(3); const r: number[] = [r0]; e.go(.3, () => { r.push(e.h.hold.rotation.x); return { fs: 2 }; }); const low = r.indexOf(Math.min(...r)); for (let i = 1; i <= low; i++) assert.ok(r[i]! < r[i - 1]! + .03, `${fps}, drawn back ${c} s: on the way forward it goes back again`); assert.ok(r0 - r[low]! > .5, `${(r0 - r[low]!).toFixed(2)} radians`); assert.ok(low * e.dt > .1 && low * e.dt < .3, `at the front after ${(low * e.dt).toFixed(2)} s`); e.go(.8, { fs: 2 }).go(.5, { fs: 3 }).go(.4, { fs: 4 }).go(1, { fs: 5, tension: .8, use: true }).go(1); e.still(`cast after ${c} s`); }
+  /* and if nothing comes of it */ const e = new Eye(fps, { item: 0 }); e.go(1, t => ({ fs: 1, ...wind(.95)(t) })).go(1); e.still('drawn back, and never thrown');
+}));
+test('empty hands come and go like hands: waving, swimming, carrying, throwing, falling over, a new lure', () => each(fps => {
+  const S = { swim: true, speed: 2, stroke: .3 }, A: [string, object][] = [['wave', { emote: true }], ['swim', S], ['carry', { carry: true }], ['wide', { carry: true, wide: .14 }], ['fall', { down: true }], ['stand', {}]];
+  for (const item of [0, 1, 4, 6]) for (const [n, a] of A) for (const [m, b] of A) for (const sec of [.06, .5]) { const e = new Eye(fps, { item }); e.go(.7, a).go(sec, b).go(.7); e.still(`item ${item}: ${n}, ${m} for ${sec} s, stand`); }
+  for (const c of [.2, 1]) { const e = new Eye(fps, { item: 1 }); e.go(.7, { carry: true }).go(c, t => ({ carry: true, ...wind(.7)(t) })); e.h.do(3); e.go(1); e.still(`thrown after ${c} s`); }
+  { const e = new Eye(fps, { item: 0 }); e.h.lure = 2; e.go(1); e.still('a new lure'); }
+  for (const item of [0, 3]) { const e = new Eye(fps, { item }); e.h.do(4); e.go(.2); e.h.do(4); e.go(.35); e.h.do(4); e.go(1); e.still(`item ${item}: pressing things in a hurry`); }
+}));
+test('no grenade, no light for it', () => { const e = new Eye(60, { item: 6 }); assert.ok(!e.h.bare); e.go(1, { works: { rounds: 0, seated: true, ready: true } }); assert.ok(e.h.bare, 'an empty hand'); const s = { item: 6, carry: false, aim: false, hidden: false, away: false }; assert.equal(emphasis({ ...s, bare: true }), 0); assert.equal(emphasis({ ...s, bare: false }), 1); e.h.dispose(); });
+
+// ---- the monkey
+interface Bad { key: string; n: number; over: number; text: string }
+/** Plays the real rules with the real picture at random. Answers with everything that jumped, worst first. */
+function monkey(seed: number, sec: number, fps: number): { bad: Bad[]; done: Map<string, number>; pics: number } {
+  let r0 = seed * 7919 + 13; const R = () => (r0 = r0 * 48271 % 2147483647) / 2147483647, pick = <T,>(a: readonly T[]): T => a[Math.floor(R() * a.length)]!, hud = new Proxy({}, { get: () => () => {} }) as any;
+  const G: any = rig(1, 3, { bots: false, run: { isle: 0, open: 3, quest: 14, step: 1, weapons: [true, true, true, true, true, true] } }); G.run(1); const c = G.clients[0], v = view(c.level), L = c.level, w = G.host.w, P = w.players[0], H = v.hands, spot = L.spawns[0], put = (x: number, z: number, y = Math.max(groundAt(L, x, z), 0)) => Object.assign(P.mv, { x, z, y, vx: 0, vy: 0, vz: 0 }); put(spot.x, spot.z); let deep = { x: 0, z: 0 }; for (let z = 0; z < 90; z++) if (groundAt(L, 0, z) < -2.5) { deep = { x: 0, z }; break; }
+  G.host.d.bites = () => {}; for (const e of [...w.ents]) if (e.kind === EK.fish) w.remove(e);
+  const done = new Map<string, number>(), log: string[] = [], bad = new Map<string, Bad>(), left = new Set<number>(); let T = 0, next = 0, wet = false, menu = 0, pics = 0; const say = (x: string) => { done.set(x.split(' ')[0]!, (done.get(x.split(' ')[0]!) ?? 0) + 1); log.push(`${T.toFixed(2)} ${x}`); if (log.length > 9) log.shift(); };
+  c.onFx = (l: number[][]) => { for (const f of l) { const n = Object.keys(FX).find(k => (FX as any)[k] === f[0]); if (['staple', 'flare', 'shred', 'harpoon', 'swing', 'toss', 'cast'].includes(n!)) say(n!); juice(f as any, c.id, v, hud, () => ''); } }; const oc = H.onCase, od = H.onDrop; H.onCase = (...a: any[]) => { say('case'); oc(...a); }; H.onDrop = (...a: any[]) => { say('drop'); left.add(PARTS[a[0]]); od(...a); };
+  const act: any = { slot: 1, buttons: 0, mx: 0, mz: 0, yaw: 0, pitch: 0 }; G.act[0] = act;
+  const decide = () => {
+    if (T < next) return; next = T + pick([.05, .1, .2, .35, .6, 1, 1.6]); act.buttons &= ~(BT.reload | BT.emote | BT.jump | BT.grab); const k = R();
+    if (k < .17) say(`slot ${act.slot = Math.floor(R() * 7)}`); else if (k < .43) { act.buttons ^= BT.use; say(`use ${act.buttons & BT.use ? 'down' : 'up'}`); } else if (k < .55) { act.buttons |= BT.reload; say('reload'); } else if (k < .65) { act.buttons ^= BT.aim; say('aim'); } else if (k < .75) { H.show(); say('look'); } else if (k < .79) { act.buttons |= BT.jump; say('jump'); } else if (k < .83) { act.buttons ^= BT.sprint; act.mz = R() < .5 ? -1 : 0; act.mx = pick([0, 0, 1, -1]); say('run'); } else if (k < .85) { act.buttons |= BT.emote; say('wave'); } else if (k < .88) { wet = !wet; if (wet) put(deep.x, deep.z, -.8); else put(spot.x, spot.z); say(wet ? 'swim' : 'ashore'); } else if (k < .9) { act.yaw += (R() - .5) * 2; act.pitch = (R() - .5) * .8; } else if (k < .955) { if (P.carry) { act.buttons |= BT.grab; say('down'); } else if (!P.mv.wet && P.downT <= 0) { const fish = R() < .6, y = P.mv.y + .6, x = P.mv.x - Math.sin(act.yaw), z = P.mv.z - Math.cos(act.yaw), e = fish ? w.spawnFish(pick([0, 1, 3, 4]), x, y, z, pick([.8, 1, 1.5])) : w.mk(EK.prop, pick([PROP.crate, PROP.barrel]), x, y, z, .3); if (fish && R() < .7) { e.hp = 0; e.flags |= EF.dead; } if (e?.body) { w.grab(P, e); say(fish ? 'fish' : 'crate'); } } } else if (k < .97) { H.do(4); say('press'); } else if (k < .985) { menu = T + pick([.3, .8]); say('menu'); } else { P.hurtT = 0; w.hurt(P, 500); P.downT = Math.min(P.downT, 1.2); say('fall'); }
+  };
+  const ctl = { yaw: 0, pitch: 0, menu: false, fov: 78, sprintFov: 6 }, dt = 1 / fps, TI = 1 / 60; let acc = 0, last: Pic | null = null;
+  while (T < sec) {
+    T += dt; acc += dt; decide(); while (acc >= TI - 1e-9) { acc -= TI; if (act.buttons & (BT.use | BT.aim | BT.reload)) H.look.stop(); const keep = act.buttons; if (T < menu) act.buttons = 0; if (R() < .02) for (let i = 0; i < 6; i++) if (P.spare[i] < 6) P.spare[i] = 60; if (P.downT <= 0) P.hp = 100; const k = c, a = { mx: 0, mz: 0, ...act }; G.ms += 1000 / 60; k.update(1 / 60, G.ms); k.input(a); G.host.tick(); act.buttons = keep; if (!wet && Math.hypot(P.mv.x - spot.x, P.mv.z - spot.z) > 6) put(spot.x, spot.z); for (const e of [...w.ents]) if (e.kind !== EK.proj && e.id !== P.carry && w.ents.length > 12) w.remove(e); }
+    const S = c.view(Math.min(1, acc / TI)); if (!S) continue; ctl.yaw = act.yaw; ctl.pitch = act.pitch; ctl.menu = T < menu; left.clear(); v.update(c, S, dt, ctl); pics++; const now = look(H); if (H.item === 6 && H.toss > .8) left.add(0).add(PARTS.pin).add(PARTS.lever); if (last) for (const j of jumps(last, now, dt, left)) { const key = `${j.what.replace(/ at once.*/, '')}`, over = j.far / j.most, o = bad.get(key); if (o) o.n++; if (!o || o.over < over) bad.set(key, { key, n: o?.n ?? 1, over, text: `seed ${seed}, ${fps} pictures a second, ${T.toFixed(3)} s, item ${last.item} to ${now.item}: ${tell([j])}, at most ${cm(j.most)}\n      ${log.join(' | ')}` }); } last = now;
+  } return { bad: [...bad.values()].sort((a, b) => b.over - a.over), done, pics };
+}
+test('played at random, with everything in the game, nothing in your hands ever jumps', () => {
+  const all: string[] = [], done = new Map<string, number>(), RUNS = process.env.MONKEY ? process.env.MONKEY.split(' ').map(x => x.split(',').map(Number)) : [[3, 60, 60], [31, 60, 60], [32, 30, 144], [7, 25, 480]]; let pics = 0; for (const [s, sec, fps] of RUNS) { const t0 = Date.now(), m = monkey(s!, sec!, fps!); pics += m.pics; for (const [k, n] of m.done) done.set(k, (done.get(k) ?? 0) + n); for (const b of m.bad) all.push(`${b.n} times: ${b.text}`); if (process.env.MONKEY) console.log(`seed ${s} at ${fps}: ${m.bad.length} kinds of jumps in ${m.pics} pictures, ${((Date.now() - t0) / 1000).toFixed(1)} s\n` + m.bad.map(b => `  ${b.over.toFixed(1)} x too far, ${b.n} times: ${b.text}`).join('\n')); }
+  if (process.env.MONKEY) console.log([...done].map(([k, n]) => `${k} ${n}`).join(', ')); assert.deepEqual(all.slice(0, 5), [], `${all.length} kinds of jumps in ${pics} pictures`); for (const k of ['slot', 'use', 'reload', 'look', 'fish', 'swim', 'fall', 'menu', 'cast', 'swing', 'toss', 'case']) assert.ok(done.get(k)! > 0, `the monkey never did: ${k}`);
+});
