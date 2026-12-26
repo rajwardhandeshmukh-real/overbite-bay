@@ -14,7 +14,7 @@ export const canFire = (g: Works) => g.ready && g.rounds > 0;
 /** Guns whose action is worked by hand after a shot, as long as there is another round to bring up: how many seconds after the shot it is home again. The hands do it by this number, and a reload that is asked for meanwhile waits for it. */
 export const STROKE: Readonly<Record<number, number>> = { [W.shred]: .43, [W.harpoon]: .94 };
 /** Is it still being worked, `since` seconds after a shot that left the gun `ready` or not? With the last round gone nobody works it: that reload opens it anyway. */
-export const working = (id: number, since: number, ready: boolean): boolean => ready && since < (STROKE[id] ?? 0);
+export const working = (id: number, since: number, ready: boolean): boolean => ready && since < (STROKE[id] ?? -1);
 /** The same for the picture: the clack is called when the pump begins to hit its stop, and it lies still a moment later. */
 export const moving = (id: number, since: number, ready: boolean): boolean => working(id, since - .025, ready);
 const P = (kind: Plan['kind'], end: number, ...b: [BeatName, number][]): Plan => ({ kind, end, beats: b.map(([ev, t]) => ({ ev, t })) });

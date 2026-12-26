@@ -65,7 +65,7 @@ export class World {
   /** What stops it: everything, only walls and the ground (while carried), or nothing. */
   solid(e: Ent, to: 'all' | 'walls' | 'none') { const g = to === 'all' ? GR_DYN : to === 'walls' ? GR_HELD : GR_FREE; for (const b of [e.body, e.tail]) if (b) for (let i = 0; i < b.numColliders(); i++) b.collider(i).setCollisionGroups(g); }
   heavy(e: Ent) { e.body?.setGravityScale(1, true); e.tail?.setGravityScale(1, true); }
-  setOnline(p: Player, on: boolean) { p.online = on; p.queue = []; if (!on) { this.drop(p); resetFishing(p); p.downT = p.reviveT = 0; } p.body.setEnabled(on); if (on) this.place(p); }
+  setOnline(p: Player, on: boolean) { p.online = on; p.queue = []; if (!on) { this.drop(p); resetFishing(p); stopReload(p); p.downT = p.reviveT = 0; } p.body.setEnabled(on); if (on) this.place(p); }
   place(p: Player) { this.drop(p); resetFishing(p); const s = this.level.spawns[p.id % 4]!; Object.assign(p.mv, newMove(s.x, s.y + .05, s.z), { held: p.mv.held, t: this.time }); p.hp = 100; p.downT = 0; p.burn = p.shock = 0; p.body.setTranslation({ x: s.x, y: s.y + P_HEIGHT / 2, z: s.z }, true); }
   get active() { return this.players.filter(p => p.online); } get up() { return this.players.filter(p => p.online && p.downT <= 0); }
   eye(p: Player): V3 { return { x: p.mv.x, y: p.mv.y + EYE, z: p.mv.z }; }
