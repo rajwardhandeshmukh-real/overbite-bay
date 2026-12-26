@@ -2,13 +2,13 @@
 // The right hand never lets go of the handle. Its thumb works the latch and the hammer, its wrist throws the old case out and the barrel shut. The left hand only brings the next cartridge.
 import { bump, clamp, FREE, GRIP, ramp, type Move, type Play, type Six } from './kind.ts';
 /** How far the barrel drops and the hammer goes back, in radians. */
-const OPEN = .715, COCK = .76;
+export const OPEN = .715; const COCK = .76;
 /** How far a spent case is out when it leaves for good, and how long that takes; how far off a fresh one is when it is lined up, when its nose just finds the chamber, and when the fingers have to let go of its rim. */
 const HOP = .1, OUT = .06, FAR = .104, NOSE = .076, LAST = .026;
 /** How far the left hand is from the chamber, along its own road, when it is in the pocket; and from the hinge to the middle of the breech, up and back, as on the model. */
 const POCKET = .56, ROOT = [.043, .042] as const;
 /** The road of a fresh cartridge from the pocket, as the open barrel sees it: x, y, z, nose up, and leaning over. It comes up from below on the left, swings round behind the breech, and goes in along the bore. Below 0 it is in, and only the hand goes on: back a little, so that the thumb is clear, and down to the pocket. */
-function way(s: number): [x: number, y: number, z: number, rx: number, rz: number] {
+export function way(s: number): [x: number, y: number, z: number, rx: number, rz: number] {
   if (s >= 0 && s <= FAR) return [0, 0, s, 0, 0]; const v = Math.min(1, s < 0 ? -s / POCKET : (s - FAR) / (POCKET - FAR)), w = 1 - v, q = (a: number, b: number, c: number) => a * w * w + b * 2 * v * w + c * v * v;
   return s < 0 ? [q(0, -.05, -.24), q(0, .02, -.50), q(0, .12, -.03), .5 * v * v, .25 * v * v] : [q(0, 0, -.17), q(0, -.02, -.615), q(FAR, FAR + .1, .03), .55 * v, .3 * v];
 }

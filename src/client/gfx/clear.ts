@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { gear, PARTS, type Part } from './gear.ts';
 import { finger, PALM, POSES, type Pose } from './grasp.ts';
-import { GRIPS } from './grips.ts';
+import { GRIPS, OPENS } from './grips.ts';
 import type { Place } from './play/kind.ts';
 const ss = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const D = .01, Y0 = -.16, NY = 40, F0 = -.42, NF = 146, AIR = .011, STEP = .004, FAR = .15;
@@ -40,13 +40,20 @@ export function loosen(pose: number[], v: number, bolt: number): void {
   const off = ss(0, .12, v), k = Math.max(off, ss(0, BACK, bolt)), back = ss(.2, .5, v), o = off * (1 - back) * .8; if (o > 0) for (let i = 0; i < 16; i++) pose[i]! += ((i ? POSES.open[i]! : .12) - pose[i]!) * o;
   if (k > 0 && back < 1) for (let i = 0; i < 5; i++) { const n = pose[16 + i]!, t = k < .5 ? n + (UP[i]! - n) * k * 2 : UP[i]! + (ASIDE[i]! - UP[i]!) * (k * 2 - 1); pose[16 + i] = t + (n - t) * back; }
 }
+/** Where fingers go that have to let something past: straight. And the thumb: far out, up over the top, back beside the hand, or out sideways and round. */
+const STRAIGHT = [0, .1, .06] as const; export const THUMBS: readonly (readonly number[])[] = [[1.25, .1, 1, .05, .05], [.95, -.5, 1, .1, .1], [.35, -.35, .9, .1, .1], [1.4, .6, .2, 0, .6]];
+export const wayKey = (item: number, left: boolean, a: Place, b: Place) => `${item}.${left ? 'L' : 'R'}.${a}>${b}`;
+/** Opens one finger this far. */
+export function open(pose: number[], f: number, k: number, thumb = 0): void { if (k <= 0) return; if (f < 4) for (let i = 0; i < 3; i++) { const j = f * 4 + 1 + i; pose[j]! += (STRAIGHT[i]! - pose[j]!) * k; } else for (let i = 0; i < 5; i++) pose[16 + i]! += (THUMBS[thumb]![i]! - pose[16 + i]!) * k; }
+/** Fingers that close or let go do it round the thing and not through it. OPENS says how far each one opens on the way, from 0 to 9: first which way the thumb goes, then a row of seventeen for each finger. scripts/bake-grips.ts works it out picture by picture with the real shapes: the least that lets everything past. */
+function past(pose: number[], item: number, left: boolean, a: Place, b: Place, u: number, w: number): void { if (a === b || u <= 0 || u >= 1) return; const S = OPENS[wayKey(item, left, a, b)]; if (!S) return; const x = u * 16, i = Math.floor(x), r = x - i; for (let f = 0; f < 5; f++) { const o = 1 + f * 17 + i; open(pose, f, (+S[o]! * (1 - r) + +S[o + 1]! * r) / 9 * w, +S[0]!); } }
 /** Keeps one hand clear, and does it smoothly: out of the way at once, back at leisure. */
 export class Dodge {
   private at = new THREE.Vector3(); private want = new THREE.Vector3(); private dir = new THREE.Vector3(); private p = new THREE.Vector3(); private q = new THREE.Quaternion(); private r = new THREE.Quaternion();
   /** `hold`: where the thing is. Moves `h` out of it. `w` is how much this matters now. */
   run(dt: number, item: number, parts: readonly THREE.Matrix4[], hold: THREE.Matrix4, h: { p: THREE.Vector3; q: THREE.Quaternion; pose: Pose }, a: Place, b: Place, u: number, left: boolean, w: number, held = false): void {
     if (item === 5 && !left && (a === 'grip' || b === 'grip')) { const v = a === b ? 0 : a === 'grip' ? u : 1 - u; loosen(h.pose as number[], v, parts[PARTS.slide]!.elements[14]!); if (v > 0 && v < STAY) { /* the palm waits for them */ const m = ss(0, STAY, v), G = GRIPS['5.Socket_RightHand_Primary']!; this.r.setFromRotationMatrix(hold); h.p.lerp(this.p.set(G.at[0]!, G.at[1]!, G.at[2]!).applyMatrix4(hold), 1 - m); h.q.slerp(this.q.set(G.q[0]!, G.q[1]!, G.q[2]!, G.q[3]!).premultiply(this.r), 1 - m); } }
-    const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir, item); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
+    past(h.pose as number[], item, left, a, b, u, w); const k = w * between01(a, b, u, item); this.want.set(0, 0, 0); if (k > .01) { M.copy(hold).invert(); this.p.copy(h.p).applyMatrix4(M); this.r.setFromRotationMatrix(M); this.q.copy(h.q).premultiply(this.r); wayOut(a, b, u, left, this.dir, item); this.want.copy(this.dir).multiplyScalar(escape(item, parts, this.p, this.q, h.pose, left, this.dir, held)); }
     const more = this.want.lengthSq() > this.at.lengthSq(); this.at.lerp(this.want, dt > 0 ? 1 - Math.exp(-dt * (more ? 140 : 16)) : 1); if (k < 1e-3 || this.at.lengthSq() < 1e-7) return; /* exactly there on arrival, however late the rest is */ h.p.add(this.p.copy(this.at).multiplyScalar(1 - (1 - k) ** 2).applyQuaternion(this.r.setFromRotationMatrix(hold)));
   }
 }
