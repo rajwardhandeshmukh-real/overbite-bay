@@ -1,7 +1,8 @@
 // Hands on the submachine gun.
 import { R, L, type Seats } from './kind.ts';
 export const smg: Seats = {
-  [`3.${R}Primary`]: { item: 3, side: 1, mode: 'wrap', at: [.0165, -.052, .018], f: [-.55, -.26, -.8], p: [-.9, 0, .43], trigger: true },
+  // from behind: the web between thumb and forefinger high under the end of the housing, the palm round the right of the back, the thumb along the left below the lever
+  [`3.${R}Primary`]: { item: 3, side: 1, mode: 'wrap', at: [.0135, -.042, .028], f: [.32, .05, -1], p: [-1, 0, -.32], trigger: true, thumb: [-.0170, .002, -.010] },
   // under the handguard and a little to its left, so that the fingers close round the right side; the thumb along the left
   [`3.${L}Support`]: { item: 3, side: -1, mode: 'wrap', at: [-.014, .026, -.258], f: [.78, -.3, -.5], p: [.5, .85, 0] },
   // round the magazine from the left and behind: its front edge lies in the fingers, and the thumb reaches up to the paddle
