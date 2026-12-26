@@ -43,3 +43,5 @@ export class Flock {
   /** Every copy at once, as it looks from far away, for whoever wants a picture of the whole island. The next `settle` puts it right again. */
   whole() { for (const s of this.sets) this.fill(s, () => !s.dark && s.far === !!this.k.far ? 1 : 0); }
 }
+/** Draw now, or leave the last picture where it is? While nothing in it moves quickly, every second one will do. */
+export class Lull { private left = 0; /** Draw the next one whatever happens: there is nothing on the screen. */ wake() { this.left = 0; } due(quick: boolean): boolean { if (quick || !this.left) { this.left = 1; return true; } this.left = 0; return false; } }

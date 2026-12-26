@@ -1,6 +1,6 @@
 // What is left out of the picture is only what nobody could have seen.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { THREE } from './lib/drawn.ts'; import { fakeStage } from './lib/stage.ts'; import { buildLevel, groundAt } from '../src/shared/terrain.ts';
-const { Flock, lee, SHADE } = await import('../src/client/gfx/thrift.ts'), { aimSea, makeSea } = await import('../src/client/gfx/sea.ts'), { Budget, reach } = await import('../src/client/gfx/budget.ts'), { U } = await import('../src/client/gfx/mat.ts');
+const { Flock, lee, Lull, SHADE } = await import('../src/client/gfx/thrift.ts'), { aimSea, makeSea } = await import('../src/client/gfx/sea.ts'), { Budget, reach } = await import('../src/client/gfx/budget.ts'), { U } = await import('../src/client/gfx/mat.ts');
 const eyes = (x: number, y: number, z: number, yaw: number, pitch = 0, fov = 86, aspect = 1.6) => { const c = new THREE.PerspectiveCamera(fov, aspect, .06, 1400); c.rotation.order = 'YXZ'; c.rotation.set(pitch, yaw, 0); c.position.set(x, y, z); c.updateMatrixWorld(true); return c; };
 let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647, dirs = Array.from({ length: 60 }, () => [rnd() * 90 - 45, rnd() * 9 + .4, rnd() * 90 - 45, rnd() * 6.3, rnd() * 1.8 - 1.1, 40 + rnd() * 71, 1.3 + rnd() * .6] as const);
 test('the sun only gets the half of a building that faces away from it, and that half is whole', () => {
@@ -30,3 +30,9 @@ test('a flower grows out of the ground as you come nearer, a tree changes once a
   t.whole(); assert.equal(n.visible, false); assert.equal((t.root.children[1] as any).count, 1); t.settle(q); assert.equal(n.visible, true, 'and back again'); assert.ok(reach(1).trees * 28 > 8, 'however much must be saved, a tree beside you is a whole one');
 });
 test('your own body is not sent to the picture, only to the shadows', () => { const st = fakeStage(); st.setQuality(2, 1); st.setLevel(buildLevel(0)); const o = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ colorWrite: false })); o.castShadow = true; o.frustumCulled = false; st.scene.add(o); st.budget.plan(st, 0, 28, 1); const a = st.budget.count.tris; assert.equal(o.layers.mask, 1 << SHADE); o.castShadow = false; st.budget.plan(st, 0, 28, 1); assert.equal(a - st.budget.count.tris, 12, 'once, not twice'); });
+test('a picture that hardly changes is drawn half as often, and at once when something moves', () => {
+  const l = new Lull(), go = (...q: boolean[]) => q.map(k => l.due(k) ? 1 : 0).join(''); assert.equal(go(false, false, false, false, false, false), '101010'); assert.equal(go(true, true, true, false, false), '11101', 'nothing is left out while it moves'); l.wake(); assert.equal(go(false), '1', 'after the window has changed its size there is nothing on the screen'); assert.equal(go(false, true, false, true), '0101');
+});
+test('lunch: the camera drifting by itself is slow, a nudge of the mouse is not', () => {
+  const st = fakeStage(), at = (x: number, f = 1, o = {}) => ({ stirred: false, busy: false, bits: 0, focus: f, cam: { position: new THREE.Vector3(x, 0, 0) }, ...o }) as any; st.quick(at(0)); assert.equal(st.quick(at(.00002)), false); assert.equal(st.quick(at(.0002)), true); assert.equal(st.quick(at(.0002)), false); assert.equal(st.quick(at(.0002, 1.01)), true); for (const o of [{ stirred: true }, { busy: true }, { bits: 3 }]) assert.equal(st.quick(at(.0002, 1.01, o)), true);
+});
