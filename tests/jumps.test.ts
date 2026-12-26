@@ -140,3 +140,6 @@ test('the hand on the grip goes along with the gun when a reload begins or ends 
     e.go(.8); rest = hand(e.h); slip(.12, load(id, w)); const begun = worst, at = when; good(begun < .01, `item ${item}, ${fps} pictures a second: the hand slides ${cm(begun)} cm off the grip when the reload begins (${at.toFixed(2)} s)`);
     const f = new Eye(fps, { item, aim: true, works: w }); f.go(.8); f.go(len - .02, load(id, w)); const D = f; worst = 0; for (let n = Math.round(.25 * fps); n-- > 0;) { D.go(D.dt * .999, { works: FULL }); worst = Math.max(worst, hand(D.h).distanceTo(rest!)); } good(worst < .01, `item ${item}, ${fps} pictures a second: the hand slides ${cm(worst)} cm off the grip when the reload ends`); }
 }));
+test('an empty rifle that is reloaded out of a look: the hand that is at the bolt already stays there', () => each(fps => {
+  const w: Works = { rounds: 0, seated: true, ready: false }; for (const at of [.6, 1.4, 2.1, 3, 3.6]) { const e = new Eye(fps, { item: 5, works: w }); e.h.show(); e.go(at); e.go(1.4, load(4, w)); e.still(`reloaded ${at} s into the look`); }
+}));

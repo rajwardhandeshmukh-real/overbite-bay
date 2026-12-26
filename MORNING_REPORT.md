@@ -9,7 +9,7 @@ Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows ve
 |---|---|
 | Use image-based lighting | The game keeps a small live picture of what is around you, and everything shiny is lit by it and mirrors it: sky, sea, sand and palms. The blade of the machete shows the beach you stand on |
 | Use crepuscular rays | Rays of sunlight fall through the clouds, between the palms and past the houses, and get weaker when something stands in the way |
-| Emphasise both on things in the hand, except the fish | Weapons and rods get the strongest reflections, a rim of sunlight, and rays and floating dust around them. A fish in your hands gets none of that |
+| Emphasise both on things in the hand, except the fish | Weapons, rods and whatever else you carry (crates, the ball, a gold tooth) get the strongest reflections, stripes of sunlight that slide over them, and rays and floating dust around them. A fish in your hands gets none of that. On Low quality the rays and the dust in the air around them are off |
 | Redesign everything about the weapons after real ones | All six are new, from the shape to the smallest screw (table below) |
 | And their animations | Every reload, shot, inspection, swing and throw is new and follows how the real thing is handled. Your friends' reloads and swings can be read from outside, too |
 
@@ -33,8 +33,11 @@ Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows ve
 - Pressing R right after a shot waits for the pump or the bolt and then reloads by itself. Before, it broke the movement off in the middle.
 - The rifle comes up to your eye before you see through its scope.
 - Hands no longer jump when you change weapon, break off a reload or drop a fish, and fingers no longer go through the metal.
-- Friends close their hands round what they hold, their feet stay where they put them, and a fish they carry lies in their arms.
+- Friends close their hands round what they hold, their feet stay where they put them, and a light fish they carry alone lies in their arms.
 - Behind a menu the island is drawn half as often, which leaves your Mac more room.
+- **Fish no longer fly off the island by themselves.** When somebody was knocked out, helped up or put somewhere else, whatever touched them could be hit at more than 600 km/h. In my test 18 of 48 things were flung away before the fix, and none after it. A friend on a bad connection could do the same on a smaller scale by walking into things. That is fixed too.
+- The thumb used to end like a sawn-off pipe where it met the hand. It now grows out of the wrist.
+- The smoke of a flare that bounces off somebody ends softly instead of folding over, and friends' heads no longer snap up when they lift something.
 
 **Everyone needs 2.7.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
@@ -49,8 +52,6 @@ Version 2.6.0 is finished and runs on this Mac, alone and online. The Windows ve
 **This changes how the game plays.** Reloading used to be free for ever, so there was nothing to buy. Now every gun has a bag of spare rounds (48 flares, 360 staples, 50 shells, 24 harpoons), and reloading takes from it. New guns, your existing save and friends who join start with a full bag. The briefcase never runs out and Fizz Bombs still refill by themselves, so you can never be left with nothing. By your belt, the big number is what is in the gun and the small one what is in your bag. The crew shares the money, but everybody has their own bag.
 
 **Also fixed:** a reload that was cut short just before the slide went home left the gun dead for as long as you held the trigger. Holding it now finishes the reload and goes on firing. That could have happened to you in 2.5.0 too.
-
-**Everyone needs 2.6.0.** Send your friend the new file. An older copy gets a "different game version" message.
 
 ## New in version 2.5.0
 | Your brief | Now |

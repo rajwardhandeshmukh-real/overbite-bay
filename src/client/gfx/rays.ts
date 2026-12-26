@@ -32,8 +32,8 @@ export class Slip {
   }
   clear() { this.on = false; this.calm = 1; }
 }
-/** How much of the light belongs to what you hold. Nothing for a fish, for empty hands, for the place where the next grenade will be, and through a scope; little while you aim, so that you can see. */
-export const emphasis = (s: { item: number; carry: boolean; aim: boolean; hidden: boolean; away: boolean; /** Nothing of it is drawn. */ bare?: boolean }): number => s.item < 0 || s.carry || s.hidden || s.away || s.bare ? 0 : s.aim ? .35 : 1;
+/** How much of the light belongs to what you hold: a rod, a weapon, or a thing you carry. Nothing for a fish, for empty hands, for the place where the next grenade will be, and through a scope; little while you aim, so that you can see. */
+export const emphasis = (s: { item: number; carry: boolean; /** What you carry is a fish. */ fish: boolean; aim: boolean; hidden: boolean; away: boolean; /** Nothing of it is drawn. */ bare?: boolean }): number => s.hidden || s.away ? 0 : s.carry ? s.fish ? 0 : 1 : s.item < 0 || s.bare ? 0 : s.aim ? .35 : 1;
 /** Let the beams fall on a lit shader, for things in your hands. Call after `air`. `declared`: it already knows the water picture.
  * The shade on them is that of the island only. In the sharp shadow map your own body stands where your eyes are, with a copy of the same gun in its hands, and everything you hold would always be in the dark. */
 export function striped(s: { fragmentShader: string; uniforms: Record<string, THREE.IUniform> }, declared = false): void {

@@ -1,4 +1,7 @@
 // Said once, the first time something comes up. `later` ones wait until the first-day lesson is over, because the lesson already covers them.
+import { W } from '../shared/content.ts';
+/** Is there anything R can do for a gun that just clicked? With an empty bag the counter by your belt says where to get more, and the tip waits for a gun that has some. */
+export const rHelps = (id: number, bag: readonly number[] | undefined): boolean => id !== W.fizz && (bag?.[id] ?? 0) > 0;
 export interface Tip { title: string; text: string; later?: boolean; drop?: boolean }
 export const TIPS = {
   launch: { title: 'It is coming for you', text: 'A landed fish fights until one of you is a statistic. Press {slot2} for your machete, or use anything else you own.', drop: true },

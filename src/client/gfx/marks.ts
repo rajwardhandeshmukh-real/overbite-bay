@@ -27,7 +27,7 @@ export const MARKS = all({
   proofFlare: { at: [836, 130, 186, 24], say: 'RED  26.5  THIS END UP', font: '900 17px Arial' },
 
   // pump shotgun: y 160 to 236
-  shred: { at: [0, 162, 480, 72], say: 'MOD. 12 "SHREDDER"', font: '900 44px Arial', gap: '2px' },
+  shred: { at: [0, 162, 480, 72], say: 'MOD. 5000 "SHREDDER"', font: '900 44px Arial', gap: '2px' },
   crest: { at: [486, 162, 150, 72], draw: crest },
   arrow: { at: [642, 162, 160, 34], say: '12 GA. 2¾ IN.', font: '900 28px Arial' },
   maker: { at: [808, 162, 214, 34], say: 'OVERBITE BAY ARMS', font: '700 24px Georgia' },

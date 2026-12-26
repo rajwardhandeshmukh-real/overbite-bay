@@ -1,7 +1,8 @@
 // Ties everything together: the game loop, hosting and joining, saving, and the title screen.
 import { Pace, tooSlow } from './pace.ts';
 import * as THREE from 'three';
-import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES, W } from '../shared/content.ts';
+import { BT, DEFAULT_NAMES, DT, EK, FS, FX, GAME_VERSION, HATS, NPCS, PF, PROJ, QUESTS, SPECIES } from '../shared/content.ts';
+import { rHelps } from './tips.ts';
 import { clamp, yawTo, type V3 } from '../shared/math.ts';
 import { buildLevel, groundAt } from '../shared/terrain.ts';
 import { Lesson } from './lesson.ts';
@@ -138,7 +139,7 @@ class App implements Game {
   }
   private tell(f: number[]) {
     const [code, x, y, z, a = 0, b = 0, d = 0] = f as [number, number, number, number, number?, number?, number?], c = this.client!, id = c.id, H = this.hud; this.snd.fx(code, x, y, z, a, b, id, d); if (code === FX.cast && a === id) this.wv.gild = this.save.hints.includes(SNACK); juice(f, id, this.wv, H, i => c.meta?.players.find(p => p.id === i)?.name ?? 'Someone'); if (code === FX.kill && d === id) this.freeze = SPECIES[a]!.big ? .09 : .045; if (code === FX.bonk && a === id && b === 2) this.freeze = .07;
-    if (code === FX.tricks && b === id) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && this.ctl.slot !== W.fizz + 1) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
+    if (code === FX.tricks && b === id) H.once('style'); if (code === FX.launch) H.once(d ? 'gold' : 'launch'); if (code === FX.kill && d === id) H.once('kill'); if (code === FX.down && a === id) H.once('down'); if (code === FX.bossTell && a >= 0) H.once('tell'); if (code === FX.dry && a === id && rHelps(b, c.own?.spare)) H.once('dry'); if (code === FX.denture) H.once('denture'); if (code === FX.scare && d === id) H.once('scare'); if (code === FX.steal && a > 0) H.once('thief');
     if (c.level && this.awards.fx(f, id, groundAt(c.level, x, z))) void this.store();
   }
 

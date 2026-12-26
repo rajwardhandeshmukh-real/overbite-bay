@@ -4,7 +4,8 @@ import { NPCS, PROP } from '../../shared/content.ts';
 import { lerp } from '../../shared/math.ts';
 import { groundAt, type Level, type Struct } from '../../shared/terrain.ts';
 import { blend, Geo, mix, paint, reseed, rgb, rnd, shade, sheet, type RGB } from './geo.ts';
-import { goldMat, mesh, surf } from './mat.ts';
+import { base, GOLD, goldMat, mesh, surf, type Mat, type MatOpt } from './mat.ts';
+import { lookAround } from './probe.ts';
 import { TX } from './textures.ts';
 import { Molar } from './molar.ts';
 import { pierPosts } from '../../shared/shapes.ts';
@@ -116,4 +117,6 @@ export function propGeo(t: number): Geo {
     case PROP.chair: g.tex(TX.metal, .5); for (const x of [-.24, .24]) for (const z of [-.2, .2]) g.cyl(.025, .025, .46, 6, '#f2efe4', { x, y: -.22, z }); g.tex(TX.cloth, .4); for (let i = 0; i < 5; i++) g.box(.52, .03, .075, i % 2 ? '#fff4e2' : '#f2a08a', { y: .02, z: -.18 + i * .09 }); for (let i = 0; i < 4; i++) g.box(.52, .085, .03, i % 2 ? '#fff4e2' : '#f2a08a', { y: .14 + i * .1, z: -.25 - i * .03 }); return g; default: /* a molar: four bumps, a neck, two roots */ g.lathe([[0, -.07], [.13, -.07], [.17, 0], [.19, .1], [.165, .165], [0, .15]], 16, '#ffce4a', { sz: .88 }); for (const x of [-1, 1]) { for (const z of [-1, 1]) g.ball(.1, 1, '#ffce4a', { x: x * .08, y: .12, z: z * .068, sy: .8 }); g.lathe([[0, -.25], [.03, -.23], [.062, -.12], [.085, -.02]], 10, '#ffce4a', { x: x * .085, rz: x * .14, sz: .95 }); } return g;
   }
 }
-let gg: Mat2 | null = null; type Mat2 = THREE.Material; export const propMat = (t: number) => t === PROP.tooth ? goldMat() : gg ??= surf({ own: true }) as Mat2;
+/** What a loose thing is painted with. While you carry it, it gets what your weapons and rods get: a live picture of its surroundings, and the beams of the sun. */
+const near: { any?: Mat; gold?: Mat } = {}, live = (o: MatOpt): Mat => { const m = surf({ ...o, held: true }), was = m.onBeforeCompile; m.onBeforeCompile = (s, r) => { was.call(m, s, r); lookAround(s); }; return m; };
+export const propMat = (t: number, held = false): Mat => t === PROP.tooth ? held ? near.gold ??= live(GOLD) : goldMat() : held ? near.any ??= live({}) : base();
