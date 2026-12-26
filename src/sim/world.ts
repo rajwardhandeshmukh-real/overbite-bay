@@ -33,6 +33,8 @@ const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), G
 export const MAX_FISH = 12, HIST = 32;
 let ready: Promise<void> | null = null; export const initPhysics = () => ready ??= RAPIER.init();
 const r2 = (v: number) => Math.round(v * 100) / 100;
+/** What a flare does to whatever it meets: the number in the weapon table, times the upgrade of whoever fired it. A spit ball that a machete has sent back flies on as one too, but nobody fired that, and it keeps a number of its own. */
+const SENT_BACK = 26, flareHit = (e: Ent) => (e.shot ? WEAPONS[W.flare]!.dmg : SENT_BACK) * e.size;
 
 export class World {
   phys: RAPIER.World; level!: Level; tick = 0; time = 0; ents: Ent[] = []; players: Player[] = []; shoals: Shoal[] = []; fxq: number[][] = []; rng: Rng; nextEnt = 1; statics: RAPIER.Collider[] = []; boss: BossFight | null = null;
@@ -275,9 +277,9 @@ export class World {
     if (e.sub === PROJ.fizz) { e.data += DT; if (e.body && e.data > .1 && (this.boss?.near(e.x, e.y, e.z, .5) ?? false)) this.fizzGo(e); return; }
     const g = e.sub === PROJ.flare ? 5 : e.sub === PROJ.spit ? 13 : 0, L = this.level, ox = e.x, oy = e.y, oz = e.z; e.vy -= g * DT; e.x += e.vx * DT; e.y += e.vy * DT; e.z += e.vz * DT; const l = Math.hypot(e.x - ox, e.y - oy, e.z - oz) || 1e-6, d = { x: (e.x - ox) / l, y: (e.y - oy) / l, z: (e.z - oz) / l };
     if (e.sub === PROJ.flare) {
-      const lag = Math.max(0, e.data - e.age * TICK), h = this.rayEnts({ x: ox, y: oy, z: oz }, d, l + .1, lag, [], .16), b = this.boss?.ray({ x: ox, y: oy, z: oz }, d, l + .2); if (b) { this.boss!.hit(b, 26 * e.size, e.owner, d); this.remove(e); return; }
+      const lag = Math.max(0, e.data - e.age * TICK), h = this.rayEnts({ x: ox, y: oy, z: oz }, d, l + .1, lag, [], .16), b = this.boss?.ray({ x: ox, y: oy, z: oz }, d, l + .2); if (b) { this.boss!.hit(b, flareHit(e), e.owner, d); this.remove(e); return; }
       const q = e.mult === 2 ? this.up.find(o => Math.hypot(o.mv.x - e.x, o.mv.z - e.z) < .5 && e.y > o.mv.y && e.y < o.mv.y + P_HEIGHT) : undefined; if (q) { if (q.hp > 6) this.hurt(q, Math.min(4, q.hp - 2), d.x * 4, 2, d.z * 4); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; } /* one that came back off an islander */
-      if (h) { const p = this.players.find(q => q.id === e.owner), at = { x: ox + d.x * h.t, y: oy + d.y * h.t, z: oz + d.z * h.t }, back = e.mult === 2; h.e.burn = 4; h.e.burnBy = e.owner; if (p) this.damage(h.e, 26 * e.size, e.owner, d, 5, { shot: back && e.shot ? { ...e.shot, ads: true, quick: false } : e.shot, far: back || !e.from ? undefined : dist(e.from, at), head: headAt(h.e, this.past(h.e, lag), at), styles: back ? [STYLE.bank] : [] }); else this.damage(h.e, 26 * e.size, e.owner, d, 5); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
+      if (h) { const p = this.players.find(q => q.id === e.owner), at = { x: ox + d.x * h.t, y: oy + d.y * h.t, z: oz + d.z * h.t }, back = e.mult === 2; h.e.burn = 4; h.e.burnBy = e.owner; if (p) this.damage(h.e, flareHit(e), e.owner, d, 5, { shot: back && e.shot ? { ...e.shot, ads: true, quick: false } : e.shot, far: back || !e.from ? undefined : dist(e.from, at), head: headAt(h.e, this.past(h.e, lag), at), styles: back ? [STYLE.bank] : [] }); else this.damage(h.e, flareHit(e), e.owner, d, 5); this.fx(FX.fire, e.x, e.y, e.z, 1); this.remove(e); return; }
     } else { const p = this.up.find(q => Math.hypot(q.mv.x - e.x, q.mv.z - e.z) < .55 && e.y > q.mv.y - .2 && e.y < q.mv.y + P_HEIGHT + .1); if (p) { this.hurt(p, e.data, d.x * 5, 3, d.z * 5); this.fx(FX.splash, e.x, e.y, e.z, 0); this.remove(e); return; } }
     const t = this.ray({ x: ox, y: oy, z: oz }, d, l + .05).t, n = t < l + .05 ? this.npcAt(ox + d.x * t, oy + d.y * t, oz + d.z * t, .08) : undefined;
     if (n) { const b = this.bounce(n, { x: ox + d.x * t, y: oy + d.y * t, z: oz + d.z * t }, d, e.owner), v = Math.hypot(e.vx, e.vy, e.vz) * .6; this.scare(n, 1, e.owner); this.fx(FX.rico, b.o.x, b.o.y, b.o.z, n.i, e.sub === PROJ.flare ? W.flare : -1); Object.assign(e, { x: b.o.x, y: b.o.y, z: b.o.z, vx: b.d.x * v, vy: b.d.y * v + 2, vz: b.d.z * v, mult: 2 }); return; }

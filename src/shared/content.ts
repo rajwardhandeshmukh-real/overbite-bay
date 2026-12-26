@@ -67,6 +67,8 @@ export const WEAPONS: readonly Weapon[] = [
   { name: 'Hunting Rifle', price: 2200, isle: 1, dmg: 150, rate: 1.25, mag: 3, reload: 2.62, range: 200, kick: 14, auto: false, blurb: 'The Last Word. One shot, one very long report.', how: 'Aim to use the scope. Bonus for hitting without it.', bag: 24, box: 6, cost: 90, round: 'Rifle rounds', pack: 'Six very final words.' },
   { name: 'Grenade', price: 90, isle: 0, dmg: 95, rate: .7, mag: 3, reload: 9, range: 0, kick: 16, auto: false, blurb: 'The pineapple from the fruit basket. No card.', how: 'Hold to pull the pin, let go to throw. Works under water and refills itself.', bag: 0, box: 0, cost: 0, round: '', pack: '' },
 ];
+/** How many things leave it with one pull of the trigger. `dmg` is what each of them does. */
+export const pellets = (id: number): number => id === W.shred ? 9 : 1;
 /** Seconds from one shot to the next, for as long as there are rounds: whoever holds a single one loads after every shot. */
 export const pace = (w: Weapon): number => w.mag === 1 ? w.rate + w.reload : w.rate;
 /** What the shop hands over for a bag with this many in it: one box, or all that still fits. You pay for what you get. */

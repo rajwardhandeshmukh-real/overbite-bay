@@ -1,6 +1,6 @@
 // Everything in slots 2 to 7. Shots are tested against where fish were on the shooter's screen.
 import RAPIER from '@dimforge/rapier3d-compat';
-import { BT, DT, EK, FX, PROJ, STYLE, TRICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
+import { BT, DT, EK, FX, pellets, PROJ, STYLE, TRICK, upgDmg, W, WEAPONS } from '../shared/content.ts';
 import { clamp, lookDir, type V3 } from '../shared/math.ts';
 import { BEATS, canFire, plan, turn, type Works } from '../shared/reload.ts';
 import { headAt, nearestOn, touch } from '../shared/reach.ts';
@@ -21,7 +21,7 @@ export function weaponTick(w: World, p: Player, buttons: number, down: number, u
   if (!--p.ammo[id]!) p.ready[id] = false; p.cd = g.rate; p.using = true; const o = w.eye(p), shot = shotOf(w, p, id, g.mag > 1 && p.ammo[id]! <= 0 && p.seated[id]!), mul = upgDmg(w.levels[id]!), ads = p.aiming;
   if (id === W.flare) { const d = lookDir(p.yaw, p.pitch + .012), e = w.mk(EK.proj, PROJ.flare, o.x + d.x * .5, o.y + d.y * .5 - .06, o.z + d.z * .5, .1); e.vx = d.x * 44; e.vy = d.y * 44; e.vz = d.z * 44; e.ttl = 3; e.owner = p.id; e.size = mul; e.data = p.lag; e.shot = shot; e.from = o; w.fx(FX.flare, o.x, o.y, o.z, p.id); }
   else if (id === W.staple) { p.heat = Math.min(1.6, p.heat + .2); const s = (ads ? .006 : .016) + p.heat * (ads ? .008 : .02); w.fx(FX.staple, o.x, o.y, o.z, p.id); shoot(w, p, o, [spread(w, p, s)], g.range, g.dmg * mul, g.kick, 1, ads, id, shot); }
-  else if (id === W.shred) { w.fx(FX.shred, o.x, o.y, o.z, p.id); const l: V3[] = []; for (let i = 0; i < 9; i++) l.push(spread(w, p, i ? ads ? .055 : .085 : .01)); shoot(w, p, o, l, g.range, g.dmg * mul, g.kick, 1, ads, id, shot); const d = lookDir(p.yaw, p.pitch), k = p.mv.ground ? 3 : 7.5; w.knock(p, -d.x * k, d.y < -.45 ? 8.6 * -d.y : 0, -d.z * k); }
+  else if (id === W.shred) { w.fx(FX.shred, o.x, o.y, o.z, p.id); const l: V3[] = []; for (let i = 0; i < pellets(id); i++) l.push(spread(w, p, i ? ads ? .055 : .085 : .01)); shoot(w, p, o, l, g.range, g.dmg * mul, g.kick, 1, ads, id, shot); const d = lookDir(p.yaw, p.pitch), k = p.mv.ground ? 3 : 7.5; w.knock(p, -d.x * k, d.y < -.45 ? 8.6 * -d.y : 0, -d.z * k); }
   else { w.fx(FX.harpoon, o.x, o.y, o.z, p.id); shoot(w, p, o, [spread(w, p, ads ? 0 : .012)], g.range, g.dmg * mul, g.kick, 4, ads, id, shot); const d = lookDir(p.yaw, 0); w.knock(p, -d.x * 2.5, 0, -d.z * 2.5); }
   if (p.ammo[id]! <= 0) p.cd = Math.max(p.cd, .35);
 }
