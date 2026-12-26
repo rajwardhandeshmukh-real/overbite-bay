@@ -14,9 +14,8 @@ export interface Wear {
   wide?: number; jaw?: number; nose?: 'bulb' | 'button' | 'long'; lids?: number; /** The left eye is the smaller one. */ lefty?: boolean; /** Corners of the mouth: up is a smile. Most people here have stopped. */ smile?: number; brow?: number; lips?: string; shadow?: string; oneTooth?: boolean;
   long?: boolean; print?: 'flowers' | 'plaid'; braces?: string; scarf?: string; gloves?: string; ear?: string; tall?: number; pose?: Pose;
 }
+/** Forty-two joints. Ten of them belong to each arm, besides upper arm and forearm: half way between body and arm, half way round the elbow, the half of the forearm that does not turn with the hand, the hand, and two each for the forefinger, the other two fingers together, and the thumb. */
 export const J = { hips: 0, torso: 1, head: 2, jaw: 3, tie: 4, armL: 5, foreL: 6, armR: 7, foreR: 8, legL: 9, shinL: 10, legR: 11, shinR: 12, footL: 13, footR: 14, fan: 15, lids: 16, browL: 17, browR: 18, gazeL: 19, prop: 20, gazeR: 21, shL: 22, elL: 23, twL: 24, handL: 25, indL: 26, midL: 28, thuL: 30, shR: 32, elR: 33, twR: 34, handR: 35, indR: 36, midR: 38, thuR: 40 } as const;
-/** How many joints there are. Ten of them belong to each arm, besides upper arm and forearm: half way between body and arm, half way round the elbow, the half of the forearm that does not turn with the hand, the hand, and two each for the forefinger, the other two fingers together, and the thumb. */
-export const JOINTS = 42;
 type P3 = [number, number, number];
 /** People are drawn squat, on handy numbers, and then pulled out to full height: long legs, long arms, a thin neck and a smallish head. These are the squat numbers. */
 const HIPD = { x: .105, y: .76 }, EY = 1.555, EX = .094, EZ = -.212, LIP = 1.366, HAT = 1.66, HS = 1.16;
