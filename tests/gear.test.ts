@@ -1,4 +1,4 @@
-// The hardware: guns, the briefcase and the rods are machined, everything else on the islands stays soft and painted.
+// The hardware: guns, the machete and the rods are machined, everything else on the islands stays soft and painted.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { insideOut } from './lib/drawn.ts';
 import { Geo } from '../src/client/gfx/geo.ts'; import { FIN, HARD } from '../src/client/gfx/steel.ts'; import { gear, PARTS, type Gear } from '../src/client/gfx/gear.ts'; import { propGeo } from '../src/client/gfx/props.ts'; import { fishShape } from '../src/client/gfx/fish.ts'; import { personGeo, npcWear } from '../src/client/gfx/body.ts'; import { PROP, SPECIES, NPCS } from '../src/shared/content.ts';
 const volume = (g: Geo) => { let v = 0; const p = g.pos; for (let i = 0; i < p.length; i += 9) v += (p[i]! * (p[i + 4]! * p[i + 8]! - p[i + 5]! * p[i + 7]!) - p[i + 1]! * (p[i + 3]! * p[i + 8]! - p[i + 5]! * p[i + 6]!) + p[i + 2]! * (p[i + 3]! * p[i + 7]! - p[i + 4]! * p[i + 6]!)) / 6; return v; };
