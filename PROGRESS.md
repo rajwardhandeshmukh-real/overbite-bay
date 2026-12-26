@@ -2,7 +2,7 @@
 The game is now Overbite Bay, and it is finished. Skyhook Diner is at the git tag `skyhook-diner`.
 
 To carry on:
-- `npm test` runs the unit tests. `node tests/play.mjs <players> <minutes> <seed>` plays a whole game with robots and no graphics.
+- `npm test` runs the unit tests. On a Mac with 8 GB the memory guard stops all of them in one go, so run them in parts, for example `scripts/guard.sh run -- node --test --test-concurrency=2 tests/[a-g]*.test.ts`, then `[h-m]`, `[n-r]` and `[s-w]`. `node tests/play.mjs <players> <minutes> <seed>` plays a whole game with robots and no graphics.
 - Real-app tests, always through the guard and one at a time: `scripts/guard.sh run -- node tests/app/controls.mjs`. The others are `mouse.mjs`, `closing.mjs`, `limits.mjs [quality]`, `laps.mjs`, `crew.mjs`, `finale.mjs`, `online.mjs host`, `online.mjs join` and `soak.mjs 10`. Put `PACKED=1` in front to test `release/Overbite Bay.app`.
 - To run an unpackaged build, unzip the cached `electron-v45.8.2-darwin-arm64.zip` from `.cache/electron` into `.tools/dev` with `ditto -xk`.
 - `node scripts/build.mjs`, then `node scripts/package.mjs mac-arm64`, `mac-x64` or `windows`, one at a time, through `scripts/guard.sh run --`. Packaging does not build; it stops if the build is older than the source. Run `scripts/guard.sh check` after each.
@@ -15,6 +15,10 @@ To carry on:
 - Lunch Break: `src/client/lunch.ts` (what it does), `src/client/gfx/cooler.ts` and `wares.ts` (the dock and the things on it), `lunchbits.ts` (springs, and the rules of the secret). `tests/app/lunch.mjs` tries all of it. `tests/app/hands.mjs` tries water, reloads and the slot machine's timing. `tests/app/torture.mjs` walks in and out of the sea with every item while hammering every key, and looks at every picture.
 - Materials: finishes and measured roughness in `src/client/gfx/steel.ts`, checked by `tests/measured.test.ts`. A finish that needs few programs is much quicker to draw; see `only`, `bare` and `grain`.
 - `tests/app/contrast.mjs` measures that the hardware never glows and the slot machine does. `tests/look.test.ts` holds what the last review found about models: hollow barrels, friends' guns, prints, wet eyes.
+- Light on what you hold: the live picture in `src/client/gfx/probe.ts`, the rays, the stripes and who gets them in `rays.ts` (`emphasis`), the material of a thing you carry in `props.ts` (`propMat`). `tests/surround.test.ts`, `light.test.ts` and `rays.test.ts` check them; `tests/app/glow.mjs` looks at them in the running game and measures what they cost.
+- `tests/app/same.mjs` checks that what the game leaves out of a picture because nobody can see it really makes no difference, to the pixel.
+- Hands: the skin in `src/client/gfx/arms.ts`. `tests/jumps.test.ts` plays like a monkey and looks for anything that moves too far from one picture to the next.
+- `tests/moved.test.ts` checks that nobody who is moved in one go, or whose keys arrive late, flings what touches them.
 - Memory: `tests/spare.test.ts` checks that nothing is kept twice (`pack`, `chipOnly`, `paint` and `Shelf` in `geo.ts`), `soak.mjs 10` looks every second and fails above 1.2 GB, `start.mjs` does the same for Continue on each island and for sailing, in a window as big as the screen allows. The engine's settings are in `src/main/main.ts` (`js-flags`). `scripts/guard.sh` holds my cap against the real cost, as Activity Monitor shows it. `tests/review.test.ts` holds what the reviews of 2.5.0 found about hands.
 - `tests/app/lesson.mjs` plays the whole first lesson and job two with real keys.
 - `DESIGN.md` says what the game is, `DECISIONS.md` why it is that way, `MORNING_REPORT.md` what was tested.
