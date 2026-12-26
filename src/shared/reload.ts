@@ -40,6 +40,8 @@ export function plan(id: number, g: Works): Plan | null {
   }
   return null;
 }
+/** Seconds from one shot to the next, for as long as there are rounds. Whoever holds a single one loads after every shot, and can fire again as soon as the gun is shut, a moment before the hands have come to rest. */
+export const pace = (id: number): number => { const g = WEAPONS[id]!; return g.rate + (g.mag === 1 ? plan(id, { rounds: 0, seated: true, ready: false })!.beats.at(-1)!.t : 0); };
 /** How far along a reload is that began with the gun in this state, `t` seconds ago. The screen works from this. */
 export interface Going { id: number; t: number; plan: Plan; /** 0 to 1. */ u: number; from: Works }
 /** The host tells how far a reload is 20 times a second. This runs on between two messages, so that hands and magazine do not stutter, and it never goes back, or steps would be heard twice. */
