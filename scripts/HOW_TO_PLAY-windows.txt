@@ -18,8 +18,9 @@ This game is not registered with Microsoft, so Windows will warn you once.
 
 
 PLAYING TOGETHER
-Mac and Windows players can play together. Everyone needs the same version
-of the game and an internet connection. Playing solo needs no internet.
+Mac and Windows players can play together, over the internet. Everybody needs
+the same version of the game. This is version 2.7.0, and an older one cannot
+join it: send your friends the new download. Playing solo needs no internet.
 
   To host:  choose "Host a game". A five-character room code appears. Send it
             to your friends. If you are already playing, press Escape, choose
@@ -44,12 +45,12 @@ CONTROLS (all of these can be changed in Settings, under Keys)
   Space          Jump
   Shift          Run
   E              Talk, pick up, put down, ring the bell (hold: help a friend up)
-  Left click     Cast, reel in, swing, shoot, throw (hold for more power)
-  Right click    Aim
+  Left click     Cast, reel in, slash, shoot, throw (hold for more power)
+  Right click    Aim, or wind up the machete
   R              Reload. Stop halfway and what is already in stays in
   F or I         Look over whatever you are holding
   1              Fishing rod
-  2 to 7         Weapons
+  2 to 7         Weapons, see below
   G              Dance
   Escape         Pause menu
   F11            Full screen
@@ -76,7 +77,7 @@ THE JOB
      and Fly fishing, multiply each other. "How to play" lists them all.
   4. Carry or throw it onto the big scale by the shop to get paid.
   5. Spend it on rods, bait, weapons and ammo. The whole crew shares.
-  6. When you are told to, ring the bell. Bring friends. Or a harpoon.
+  6. When you are told to, ring the bell. Bring friends. Or grenades.
 
   Swimming takes both hands: whatever you hold is put away until you can
   stand again, and you cannot shoot or fish until then.
@@ -87,16 +88,40 @@ THE JOB
 
   There are 27 achievements. The title screen and the pause menu list them.
 
+WEAPONS
+  You start with the machete. The shop sells the others, the shotgun and the
+  rifle only from the second island on. The number is the key for each of them.
+
+  2  Machete         Hold left click for one slash after another. For a home
+                     run with the flat of the blade, hold right click first,
+                     then swing. It never runs out.
+  3  Flare Pistol    One shot, then it loads itself again. Sets fish on fire.
+                     Flares drop as they fly, so aim high.
+  4  Submachine Gun  Hold to keep firing, 30 rounds in the magazine. The office
+                     calls it the Stapler.
+  5  Pump Shotgun    Best up close. It is loaded shell by shell, and you can
+                     fire between two shells. Also known as the Shredder.
+  6  Hunting Rifle   Aim to use the scope. Three rounds, and slow. Better known
+                     as the Last Word.
+  7  Grenade         Hold left click to pull the pin and wind up, let go to
+                     throw. Works under water. You carry three, and they
+                     refill by themselves.
+
+  Press F to look any of them over.
+
 AMMO
   A new gun comes with a full bag of ammo. By your belt, the big number is what
   is in the gun and the small one what is in your bag. The shop sells more on
-  its Ammo page. The briefcase never runs out, and Fizz Bombs refill by
-  themselves.
+  its Ammo page. Press R to reload, or just pull the trigger of an empty gun.
 
 IF IT RUNS SLOWLY
   Settings, Picture, Quality: Low. By default the game also lowers the quality
   by itself when it needs to.
 
 YOUR SAVE
+  Saves from older versions still work. The office supplies you used to fight
+  with have been replaced by proper equipment: every one you had bought is now
+  the new weapon in the same place, with the same upgrades.
+
   It is kept in %APPDATA%\Overbite Bay. Deleting the game folder does not
   delete it.

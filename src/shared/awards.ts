@@ -15,7 +15,7 @@ export const AWARDS: readonly Award[] = [
   { id: 'sell1', name: 'Paid by weight', text: 'Sell a fish. Anywhere that will take it', pin: 'scale', n: 1, of: s => s.tally.sell },
   { id: 'eat1', name: 'Destroying the evidence', text: 'Grill a fish and eat it', pin: 'flame', n: 1, of: s => s.tally.eat },
   { id: 'air', name: 'Died in transit', text: 'Finish off a fish while it is in the air', pin: 'wing', n: 1, of: trick(STYLE.air) },
-  { id: 'home', name: 'Out of the park', text: 'Finish off a fish with a home run swing', pin: 'case', n: 1, of: trick(STYLE.home) },
+  { id: 'home', name: 'Out of the park', text: 'Finish off a fish with a home run swing', pin: 'wing', n: 1, of: trick(STYLE.home) },
   { id: 'dunk', name: 'Nothing but scale', text: 'Throw a fish onto the big scale from five steps away', pin: 'scale', n: 1, of: trick(STYLE.dunk) },
   { id: 'wet', name: 'No swimming out of it', text: 'Finish off a fish in the water', pin: 'wave', n: 1, of: s => s.tally.wet },
   { id: 'gold', name: 'Gold standard', text: 'Land a gold-toothed fish', pin: 'tooth', n: 1, of: s => sum(s.guide.map(e => e.g)) },
