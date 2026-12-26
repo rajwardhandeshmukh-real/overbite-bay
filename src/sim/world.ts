@@ -29,6 +29,8 @@ export interface Shoal { sp: number; x: number; z: number; dir: number; t: numbe
 /** How high on each building is out of anybody's reach. */
 const HIGH: Record<string, number> = { hut: 2.4, cabin: 2.6, container: 2.3, bigtooth: 2.8, slots: 1.5, fang: 1.2, scale: 1.3, parasol: 2.1, lamp: 1.8, bell: 2.2, wreck: 3.7, tower: 7.5 };
 const G = { stat: 1, player: 2, dyn: 4, held: 8 }, groups = (m: number, f: number) => (m << 16) | f;
+/** Nobody walks or falls this far in one tick. Whoever does (goes down, is helped up, is put somewhere else) is simply there: on the way the physics would hit everything with 180 metres a second. */
+const LEAP = 1.3;
 const GR_STATIC = groups(G.stat, 0xffff), GR_PLAYER = groups(G.player, G.dyn), GR_DYN = groups(G.dyn, G.stat | G.player | G.dyn), GR_HELD = groups(G.held, G.stat), GR_FREE = groups(G.held, 0), RAY_STATIC = groups(0xffff, G.stat);
 export const MAX_FISH = 12, HIST = 32;
 let ready: Promise<void> | null = null; export const initPhysics = () => ready ??= RAPIER.init();
@@ -245,7 +247,7 @@ export class World {
       if (Math.abs(p.mv.t - this.time) > .25) p.mv.t = this.time; p.cd = p.cd < 1.01 * DT ? 0 : p.cd - DT; /* what is left over from adding up sixtieths must not cost a whole tick */ p.hurtT = Math.max(0, p.hurtT - DT); p.emote = Math.max(0, p.emote - DT); p.heat = Math.max(0, p.heat - DT * 2.2); p.buff = Math.max(0, p.buff - DT); p.shock = Math.max(0, p.shock - DT); p.hitT = Math.max(0, p.hitT - DT);
       reloadTick(this, p); if (p.ammo[W.fizz]! < WEAPONS[W.fizz]!.mag && (p.fizzT += DT) >= WEAPONS[W.fizz]!.reload) { p.fizzT = 0; p.ammo[W.fizz]!++; }
       if (p.burn > 0) { p.burn -= DT; if (p.mv.swim) p.burn = 0; p.hp -= 6 * DT; if (p.hp <= 0) { p.hp = .1; p.hurtT = 0; this.hurt(p, 2); } } if (p.hitT <= 0 && p.hp < 100 && p.downT <= 0) p.hp = Math.min(100, p.hp + 9 * DT);
-      if (p.downT > 0 && (p.downT -= DT) <= 0) { this.place(p); this.fx(FX.respawn, p.mv.x, p.mv.y, p.mv.z, p.id); } p.body.setNextKinematicTranslation({ x: p.mv.x, y: p.mv.y + (p.downT > 0 ? -2 : P_HEIGHT / 2), z: p.mv.z });
+      if (p.downT > 0 && (p.downT -= DT) <= 0) { this.place(p); this.fx(FX.respawn, p.mv.x, p.mv.y, p.mv.z, p.id); } { const b = p.body.translation(), to = { x: p.mv.x, y: p.mv.y + (p.downT > 0 ? -2 : P_HEIGHT / 2), z: p.mv.z }; if (Math.hypot(to.x - b.x, to.y - b.y, to.z - b.z) > LEAP) p.body.setTranslation(to, true); else p.body.setNextKinematicTranslation(to); }
     }
   }
   /** Floating, sinking and drifting back to the beach. */
