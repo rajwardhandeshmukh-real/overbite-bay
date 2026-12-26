@@ -170,9 +170,9 @@ export class WorldView {
   }
   private limpY = 0; private limpR = 0; private meId = -1;
   /** What a friend carries lies in the friend's arms: how far it has got there, and where that is, seen from where it really is. In the rules it is held further out, where it looks right from their own eyes. What needs two to lift stays there in the picture, too, because somebody has to aim at it to help. */
-  private laps = new Map<number, { w: number; on: boolean; p: THREE.Vector3 }>();
+  private laps = new Map<number, { w: number; on: boolean; p: THREE.Vector3; by: number }>();
   private inArms(V: View, s: PSnap, p: Person) {
-    if (!this.holds(s) || V.players.some(q => q !== s && q.held === s.held)) return; const e = V.ents.find(o => o.id === s.held); if (!e) return; const S = SPECIES[e.sub], pr = PROPS[e.sub]; if (e.kind === EK.fish ? S!.mass * e.size * e.size > 26 : e.kind !== EK.prop) return; let l = this.laps.get(e.id); if (!l) this.laps.set(e.id, l = { w: 0, on: true, p: new THREE.Vector3() }); l.on = true; p.root.updateMatrixWorld(true); p.lap(e.kind === EK.fish ? S!.r * e.size : pr?.hx ?? .3, l.p, e.kind === EK.fish || pr?.k === 'ball' ? undefined : pr?.hy);
+    if (!this.holds(s) || V.players.some(q => q !== s && q.held === s.held)) return; const e = V.ents.find(o => o.id === s.held); if (!e) return; const S = SPECIES[e.sub], pr = PROPS[e.sub]; if (e.kind === EK.fish ? S!.mass * e.size * e.size > 26 : e.kind !== EK.prop) return; let l = this.laps.get(e.id); if (l && l.by !== s.id) /* first all the way out of the arms it was in */ return; if (!l) this.laps.set(e.id, l = { w: 0, on: true, p: new THREE.Vector3(), by: s.id }); l.on = true; p.root.updateMatrixWorld(true); p.lap(e.kind === EK.fish ? S!.r * e.size : pr?.hx ?? .3, l.p, e.kind === EK.fish || pr?.k === 'ball' ? undefined : pr?.hy);
   }
   private bring(id: number, o: THREE.Object3D) { const l = this.laps.get(id), N = this.near; if (l) { /* let go of, it flies its own way, and what is left of the distance dies away on top of that */ if (l.on) l.p.sub(o.position); o.position.addScaledVector(l.p, l.w * l.w * (3 - 2 * l.w)); } if (N.id !== id) return false; o.position.lerp(N.p, N.w); o.quaternion.slerp(N.q, N.w); o.scale.multiplyScalar(lerp(1, N.k, N.w)); o.visible = true; return true; }
   private aFish(e: ESnap, dt: number) {
